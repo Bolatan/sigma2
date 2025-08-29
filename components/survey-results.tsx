@@ -1,0 +1,236 @@
+"use client"
+
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Progress } from "@/components/ui/progress"
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts"
+import { Download, Share2, ArrowLeft, Users, Clock, Target } from "lucide-react"
+import Link from "next/link"
+
+interface SurveyResultsProps {
+  survey: {
+    id: string
+    title: string
+    description: string
+    status: string
+    created_at: string
+    questions: Array<{
+      id: string
+      question_text: string
+      question_type: string
+      options: string[]
+      order_index: number
+    }>
+    survey_responses: Array<{
+      id: string
+      created_at: string
+      completed_at: string
+      question_responses: Array<{
+        question_id: string
+        answer_text: string
+        answer_data: any
+      }>
+    }>
+  }
+}
+
+const COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#00ff00", "#ff00ff"]
+
+export function SurveyResults({ survey }: SurveyResultsProps) {
+  const totalResponses = survey.survey_responses.length
+  const completedResponses = survey.survey_responses.filter((r) => r.completed_at).length
+  const completionRate = totalResponses > 0 ? (completedResponses / totalResponses) * 100 : 0
+
+  // Process question results
+  const questionResults = survey.questions.map((question) => {
+    const responses = survey.survey_responses.flatMap((response) =>
+      response.question_responses.filter((qr) => qr.question_id === question.id),
+    )
+
+    const answerCounts = responses.reduce((acc: Record<string, number>, response) => {
+      const answer = response.answer_text || JSON.stringify(response.answer_data)
+      acc[answer] = (acc[answer] || 0) + 1
+      return acc
+    }, {})
+
+    return {
+      ...question,
+      responses: responses.length,
+      answerData: Object.entries(answerCounts).map(([answer, count]) => ({
+        answer: answer.length > 30 ? answer.substring(0, 30) + "..." : answer,
+        count,
+        percentage: ((count / responses.length) * 100).toFixed(1),
+      })),
+    }
+  })
+
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="border-b bg-card">
+        <div className="container mx-auto px-4 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/client">
+                  <ArrowLeft className="w-4 h-4 mr-2" />
+                  Back to Dashboard
+                </Link>
+              </Button>
+              <div>
+                <h1 className="text-2xl font-bold text-foreground">{survey.title}</h1>
+                <p className="text-muted-foreground">Survey Results & Analytics</p>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline">
+                <Download className="w-4 h-4 mr-2" />
+                Export Results
+              </Button>
+              <Button variant="outline">
+                <Share2 className="w-4 h-4 mr-2" />
+                Share Report
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="container mx-auto px-4 py-8 max-w-6xl">
+        <div className="space-y-8">
+          {/* Overview Stats */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+            <Card className="border-l-4 border-l-primary">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Responses</CardTitle>
+                <Users className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-primary">{totalResponses}</div>
+                <p className="text-xs text-muted-foreground">Survey participants</p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-l-4 border-l-chart-2">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Completion Rate</CardTitle>
+                <Target className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-chart-2">{Math.round(completionRate)}%</div>
+                <p className="text-xs text-muted-foreground">Completed surveys</p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-l-4 border-l-chart-3">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Questions</CardTitle>
+                <Clock className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-chart-3">{survey.questions.length}</div>
+                <p className="text-xs text-muted-foreground">Total questions</p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-l-4 border-l-chart-4">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Status</CardTitle>
+                <Badge className="capitalize">{survey.status}</Badge>
+              </CardHeader>
+              <CardContent>
+                <div className="text-sm text-muted-foreground">
+                  Created {new Date(survey.created_at).toLocaleDateString()}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Completion Progress */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Response Progress</CardTitle>
+              <CardDescription>Survey completion overview</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <div className="flex justify-between text-sm">
+                  <span>Completion Rate</span>
+                  <span className="font-medium">{Math.round(completionRate)}%</span>
+                </div>
+                <Progress value={completionRate} className="h-3" />
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="text-muted-foreground">Completed: </span>
+                    <span className="font-medium">{completedResponses}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Started: </span>
+                    <span className="font-medium">{totalResponses}</span>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Question Results */}
+          <div className="space-y-6">
+            <h2 className="text-xl font-semibold">Question Analysis</h2>
+            {questionResults.map((question, index) => (
+              <Card key={question.id}>
+                <CardHeader>
+                  <div className="flex items-start justify-between">
+                    <div className="space-y-2">
+                      <CardTitle className="text-lg">
+                        Q{question.order_index + 1}: {question.question_text}
+                      </CardTitle>
+                      <div className="flex gap-2">
+                        <Badge variant="outline">{question.question_type.replace("_", " ")}</Badge>
+                        <Badge variant="secondary">{question.responses} responses</Badge>
+                      </div>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {question.answerData.length > 0 ? (
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                      <div>
+                        <h4 className="font-medium mb-4">Response Distribution</h4>
+                        <ResponsiveContainer width="100%" height={250}>
+                          <BarChart data={question.answerData}>
+                            <CartesianGrid strokeDasharray="3 3" />
+                            <XAxis dataKey="answer" />
+                            <YAxis />
+                            <Tooltip />
+                            <Bar dataKey="count" fill={COLORS[index % COLORS.length]} />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+
+                      <div>
+                        <h4 className="font-medium mb-4">Response Breakdown</h4>
+                        <div className="space-y-3">
+                          {question.answerData.map((item, idx) => (
+                            <div key={idx} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                              <span className="text-sm">{item.answer}</span>
+                              <div className="flex items-center gap-2">
+                                <span className="text-sm font-medium">{item.count}</span>
+                                <Badge variant="outline">{item.percentage}%</Badge>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-center py-8 text-muted-foreground">No responses for this question yet</div>
+                  )}
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
