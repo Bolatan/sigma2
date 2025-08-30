@@ -1,45 +1,63 @@
--- Create a default admin user.
--- IMPORTANT: This script only creates the user and their profile. The password must be set through the Supabase dashboard or API.
--- The provided password is "Ogbogbo123$".
-
--- 1. Create the user in auth.users
--- This step requires manual intervention through the Supabase dashboard or a server-side script with admin privileges.
--- Go to Authentication -> Users -> Add user in your Supabase dashboard.
--- Use the following details:
--- Email: admin@marketingsurvey.com
--- Password: Ogbogbo123$
-
--- 2. After creating the user in Supabase Auth, get the user's ID (UUID).
--- Then, run the following SQL to create the user's profile and set their role to 'admin'.
--- Replace 'the-admin-uuid-from-supabase' with the actual UUID.
+-- Create a default admin user and their profile automatically.
+-- This script is designed to be idempotent and safe to run multiple times.
 
 DO $$
 DECLARE
-    admin_uuid uuid;
+    admin_email TEXT := 'admin@marketingsurvey.com';
+    admin_pass TEXT := 'Ogbogbo123$'; -- This should be a secure password.
+    admin_user_id UUID;
 BEGIN
-    -- This is a placeholder for the actual UUID you get from Supabase Auth
-    -- For a real-world scenario, you would fetch this dynamically or replace it manually.
-    -- For this script, we'll assume a user has been created and we're linking the profile.
-    -- In a seeded environment, you might have a known UUID.
+    -- Ensure the pgcrypto extension is enabled for password hashing
+    CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
-    -- As an example, we'll try to find the user by email. If they exist, we update their profile.
-    -- This part of the script assumes you've already created the user via Supabase UI or API.
+    -- Check if the user already exists in auth.users
+    SELECT id INTO admin_user_id FROM auth.users WHERE email = admin_email;
 
-    SELECT id INTO admin_uuid FROM auth.users WHERE email = 'admin@marketingsurvey.com';
+    -- If the user does not exist, create them
+    IF admin_user_id IS NULL THEN
+        -- Insert the new user into auth.users
+        INSERT INTO auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, recovery_token, recovery_sent_at, last_sign_in_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, email_change, email_change_sent_at, confirmed_at)
+        VALUES (
+            '00000000-0000-0000-0000-000000000000',
+            gen_random_uuid(),
+            'authenticated',
+            'authenticated',
+            admin_email,
+            crypt(admin_pass, gen_salt('bf')),
+            NOW(),
+            '',
+            NULL,
+            NULL,
+            '{"provider":"email","providers":["email"]}',
+            '{}',
+            NOW(),
+            NOW(),
+            '',
+            '',
+            NULL,
+            NOW()
+        ) RETURNING id INTO admin_user_id;
 
-    IF admin_uuid IS NOT NULL THEN
-        -- Insert the profile for the admin user
-        INSERT INTO public.profiles (id, username, email, full_name, role, company_name)
-        VALUES (admin_uuid, 'admin', 'admin@marketingsurvey.com', 'Admin User', 'admin', 'Survey Corp')
-        ON CONFLICT (id) DO UPDATE
-        SET
-            username = 'admin',
-            full_name = 'Admin User',
-            role = 'admin',
-            company_name = 'Survey Corp';
+        RAISE NOTICE 'Admin user created with email: %', admin_email;
     ELSE
-        -- If the user doesn't exist, this script won't create the auth.users entry due to security restrictions.
-        -- The user must be created via Supabase authentication features first.
-        RAISE NOTICE 'Admin user with email admin@marketingsurvey.com not found in auth.users. Please create it first.';
+        RAISE NOTICE 'Admin user with email % already exists.', admin_email;
     END IF;
+
+    -- Now, handle the profile creation or update.
+    -- The handle_new_user trigger will create a profile with the 'client' role.
+    -- We need to update it to 'admin'.
+
+    -- Upsert the profile for the admin user to ensure their role is 'admin'
+    INSERT INTO public.profiles (id, username, email, full_name, role, company_name)
+    VALUES (admin_user_id, 'admin', admin_email, 'Admin User', 'admin', 'Survey Corp')
+    ON CONFLICT (id) DO UPDATE
+    SET
+        username = 'admin',
+        full_name = 'Admin User',
+        role = 'admin',
+        company_name = 'Survey Corp',
+        updated_at = NOW();
+
+    RAISE NOTICE 'Admin profile created/updated for user ID: %', admin_user_id;
+
 END $$;
