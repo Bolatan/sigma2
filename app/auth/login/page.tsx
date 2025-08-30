@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation"
 import { useState } from "react"
 
 export default function LoginPage() {
-  const [email, setEmail] = useState("")
+  const [identifier, setIdentifier] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -25,6 +25,22 @@ export default function LoginPage() {
     setError(null)
 
     try {
+      let email = identifier
+      // Basic check to see if the identifier is a username or email
+      if (!identifier.includes("@")) {
+        // It's a username, so we need to get the email from the profiles table
+        const { data: profile, error: profileError } = await supabase
+          .from("profiles")
+          .select("email")
+          .eq("username", identifier)
+          .single()
+
+        if (profileError || !profile) {
+          throw new Error("User not found")
+        }
+        email = profile.email
+      }
+
       const { error } = await supabase.auth.signInWithPassword({
         email,
         password,
@@ -62,14 +78,14 @@ export default function LoginPage() {
           <CardContent>
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="identifier">Username or Email</Label>
                 <Input
-                  id="email"
-                  type="email"
-                  placeholder="Enter your email"
+                  id="identifier"
+                  type="text"
+                  placeholder="Enter your username or email"
                   required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
                   className="h-11"
                 />
               </div>

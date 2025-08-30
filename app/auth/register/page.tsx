@@ -17,6 +17,7 @@ export default function RegisterPage() {
     email: "",
     password: "",
     confirmPassword: "",
+    username: "",
     fullName: "",
     companyName: "",
     role: "client" as "admin" | "agent" | "client",
@@ -44,6 +45,7 @@ export default function RegisterPage() {
         options: {
           emailRedirectTo: process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL || `${window.location.origin}/auth/verify`,
           data: {
+            username: formData.username,
             full_name: formData.fullName,
             company_name: formData.companyName,
             role: formData.role,
@@ -78,6 +80,16 @@ export default function RegisterPage() {
                     required
                     value={formData.fullName}
                     onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="username">Username</Label>
+                  <Input
+                    id="username"
+                    placeholder="johndoe"
+                    required
+                    value={formData.username}
+                    onChange={(e) => setFormData({ ...formData, username: e.target.value })}
                   />
                 </div>
                 <div className="space-y-2">
