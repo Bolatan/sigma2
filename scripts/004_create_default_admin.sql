@@ -1,22 +1,45 @@
--- Create a default admin user for testing
--- Note: This user will need to be created through Supabase Auth first
--- Then this script will update their role to admin
+-- Create a default admin user.
+-- IMPORTANT: This script only creates the user and their profile. The password must be set through the Supabase dashboard or API.
+-- The provided password is "Ogbogbo123$".
 
--- Insert default admin profile (assuming the user has already registered through Supabase Auth)
--- You'll need to replace 'your-admin-uuid' with the actual UUID from Supabase Auth after registration
+-- 1. Create the user in auth.users
+-- This step requires manual intervention through the Supabase dashboard or a server-side script with admin privileges.
+-- Go to Authentication -> Users -> Add user in your Supabase dashboard.
+-- Use the following details:
+-- Email: admin@marketingsurvey.com
+-- Password: Ogbogbo123$
 
--- For testing purposes, here's the default admin credentials:
--- Email: admin@marketingsurvey.com  
--- Password: Admin123!
--- Role: admin
+-- 2. After creating the user in Supabase Auth, get the user's ID (UUID).
+-- Then, run the following SQL to create the user's profile and set their role to 'admin'.
+-- Replace 'the-admin-uuid-from-supabase' with the actual UUID.
 
--- After the user registers with the above credentials, run this to make them an admin:
--- UPDATE public.profiles 
--- SET role = 'admin', full_name = 'System Administrator', company_name = 'Marketing Survey Platform'
--- WHERE email = 'admin@marketingsurvey.com';
+DO $$
+DECLARE
+    admin_uuid uuid;
+BEGIN
+    -- This is a placeholder for the actual UUID you get from Supabase Auth
+    -- For a real-world scenario, you would fetch this dynamically or replace it manually.
+    -- For this script, we'll assume a user has been created and we're linking the profile.
+    -- In a seeded environment, you might have a known UUID.
 
--- Or you can create additional test users:
--- Agent: agent@test.com / Agent123!
--- Client: client@test.com / Client123!
+    -- As an example, we'll try to find the user by email. If they exist, we update their profile.
+    -- This part of the script assumes you've already created the user via Supabase UI or API.
 
--- Note: Users must first register through the /auth/register page, then their roles can be updated here
+    SELECT id INTO admin_uuid FROM auth.users WHERE email = 'admin@marketingsurvey.com';
+
+    IF admin_uuid IS NOT NULL THEN
+        -- Insert the profile for the admin user
+        INSERT INTO public.profiles (id, username, email, full_name, role, company_name)
+        VALUES (admin_uuid, 'admin', 'admin@marketingsurvey.com', 'Admin User', 'admin', 'Survey Corp')
+        ON CONFLICT (id) DO UPDATE
+        SET
+            username = 'admin',
+            full_name = 'Admin User',
+            role = 'admin',
+            company_name = 'Survey Corp';
+    ELSE
+        -- If the user doesn't exist, this script won't create the auth.users entry due to security restrictions.
+        -- The user must be created via Supabase authentication features first.
+        RAISE NOTICE 'Admin user with email admin@marketingsurvey.com not found in auth.users. Please create it first.';
+    END IF;
+END $$;

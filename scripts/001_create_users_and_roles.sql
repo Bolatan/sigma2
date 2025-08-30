@@ -4,6 +4,7 @@ CREATE TYPE user_role AS ENUM ('admin', 'agent', 'client');
 -- Create profiles table that extends auth.users
 CREATE TABLE IF NOT EXISTS public.profiles (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  username TEXT UNIQUE NOT NULL,
   email TEXT NOT NULL,
   full_name TEXT,
   role user_role NOT NULL DEFAULT 'client',
@@ -52,10 +53,11 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
-  INSERT INTO public.profiles (id, email, full_name, role, company_name)
+  INSERT INTO public.profiles (id, email, username, full_name, role, company_name)
   VALUES (
     NEW.id,
     NEW.email,
+    NEW.raw_user_meta_data ->> 'username',
     COALESCE(NEW.raw_user_meta_data ->> 'full_name', ''),
     COALESCE((NEW.raw_user_meta_data ->> 'role')::user_role, 'client'),
     COALESCE(NEW.raw_user_meta_data ->> 'company_name', '')
