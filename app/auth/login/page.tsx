@@ -28,17 +28,16 @@ export default function LoginPage() {
       let email = identifier
       // Basic check to see if the identifier is a username or email
       if (!identifier.includes("@")) {
-        // It's a username, so we need to get the email from the profiles table
-        const { data: profile, error: profileError } = await supabase
-          .from("profiles")
-          .select("email")
-          .eq("username", identifier)
-          .single()
+        // It's a username, so we need to get the email from the profiles table using the secure RPC function
+        const { data: foundEmail, error: rpcError } = await supabase.rpc(
+          "get_email_for_username",
+          { p_username: identifier }
+        )
 
-        if (profileError || !profile) {
+        if (rpcError || !foundEmail) {
           throw new Error("User not found")
         }
-        email = profile.email
+        email = foundEmail
       }
 
       const { error } = await supabase.auth.signInWithPassword({
