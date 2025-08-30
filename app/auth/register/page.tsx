@@ -43,7 +43,6 @@ export default function RegisterPage() {
         email: formData.email,
         password: formData.password,
         options: {
-          emailRedirectTo: process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL || `${window.location.origin}/auth/verify`,
           data: {
             username: formData.username,
             full_name: formData.fullName,
@@ -53,7 +52,7 @@ export default function RegisterPage() {
         },
       })
       if (error) throw error
-      router.push("/auth/verify")
+      router.push("/auth/login")
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "An error occurred")
     } finally {
