@@ -44,18 +44,24 @@ export async function updateSession(request: NextRequest) {
   if (user) {
     const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
     const userRole = profile?.role
-
     const url = request.nextUrl.clone()
+    const { pathname } = request.nextUrl
 
-    if (userRole === "admin" && !request.nextUrl.pathname.startsWith("/admin")) {
-      url.pathname = "/admin"
-      return NextResponse.redirect(url)
-    } else if (userRole === "agent" && !request.nextUrl.pathname.startsWith("/agent")) {
-      url.pathname = "/agent"
-      return NextResponse.redirect(url)
-    } else if (userRole === "client" && !request.nextUrl.pathname.startsWith("/client")) {
-      url.pathname = "/client"
-      return NextResponse.redirect(url)
+    if (userRole === "admin") {
+      if (!pathname.startsWith("/admin")) {
+        url.pathname = "/admin"
+        return NextResponse.redirect(url)
+      }
+    } else if (userRole === "agent") {
+      if (!pathname.startsWith("/agent")) {
+        url.pathname = "/agent"
+        return NextResponse.redirect(url)
+      }
+    } else {
+      if (!pathname.startsWith("/client")) {
+        url.pathname = "/client"
+        return NextResponse.redirect(url)
+      }
     }
   } else if (!isPublicRoute && !request.nextUrl.pathname.startsWith("/survey/")) {
     const url = request.nextUrl.clone()
