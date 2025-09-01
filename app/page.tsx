@@ -1,10 +1,10 @@
 import { Button } from "@/components/ui/button"
-import { createSupabaseServerClient } from "@/lib/supabase/server"
+import { createClient } from "@/lib/supabase/server"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 
 export default async function HomePage() {
-  const supabase = createSupabaseServerClient()
+  const supabase = createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
