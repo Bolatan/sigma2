@@ -2,11 +2,6 @@ import { updateSession } from "@/lib/supabase/middleware"
 import type { NextRequest } from "next/server"
 
 export async function middleware(request: NextRequest) {
-  // Allow public access to survey pages
-  if (request.nextUrl.pathname.startsWith("/survey/")) {
-    return
-  }
-
   return await updateSession(request)
 }
 
