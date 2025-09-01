@@ -11,6 +11,7 @@ import { UserManagement } from "@/components/user-management"
 import { SystemMonitoring } from "@/components/system-monitoring"
 import { PlatformSettings } from "@/components/platform-settings"
 import { AuditLogs } from "@/components/audit-logs"
+import { UserProfile } from "@/components/user-profile"
 
 export function AdminDashboard() {
   const router = useRouter()
@@ -43,6 +44,7 @@ export function AdminDashboard() {
                   Create Survey
                 </Link>
               </Button>
+              <UserProfile />
               <Button onClick={handleSignOut} variant="destructive">
                 <LogOut className="w-4 h-4 mr-2" />
                 Sign Out

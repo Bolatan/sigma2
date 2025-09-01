@@ -10,6 +10,7 @@ import { BarChart3, FileText, TrendingUp, Download, Calendar, LogOut } from "luc
 import { ClientSurveyList } from "@/components/client-survey-list"
 import { SurveyAnalytics } from "@/components/survey-analytics"
 import { ReportsPanel } from "@/components/reports-panel"
+import { UserProfile } from "@/components/user-profile"
 
 interface DashboardStats {
   activeSurveys: number
@@ -86,6 +87,7 @@ export function ClientDashboard() {
                 <Calendar className="w-4 h-4 mr-2" />
                 Schedule Report
               </Button>
+              <UserProfile />
               <Button onClick={handleSignOut} variant="destructive">
                 <LogOut className="w-4 h-4 mr-2" />
                 Sign Out

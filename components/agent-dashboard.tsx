@@ -8,6 +8,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { SurveyList } from "@/components/survey-list"
+import { UserProfile } from "@/components/user-profile"
 
 export function AgentDashboard() {
   const router = useRouter()
@@ -34,6 +35,7 @@ export function AgentDashboard() {
                   Create Survey
                 </Link>
               </Button>
+              <UserProfile />
               <Button onClick={handleSignOut} variant="destructive">
                 <LogOut className="w-4 h-4 mr-2" />
                 Sign Out
