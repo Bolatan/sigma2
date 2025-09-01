@@ -7,13 +7,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { BarChart3, Users, FileText, LogOut } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
-import { SurveyList } from "@/components/survey-list"
-import { User } from "@supabase/supabase-js"
+import { UserProfile } from "@/components/user-profile"
+import { AgentSurveyList } from "@/components/agent-survey-list"
 
-interface DashboardStats {
-  assignedSurveys: number
-  totalResponses: number
-}
 
 
 export function AgentDashboard() {
