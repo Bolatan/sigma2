@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { User } from "lucide-react"
+import { User as AuthUser } from "@supabase/supabase-js"
 
 interface Profile {
   full_name: string
@@ -12,6 +13,7 @@ interface Profile {
 
 export function UserProfile() {
   const [profile, setProfile] = useState<Profile | null>(null)
+  const [user, setUser] = useState<AuthUser | null>(null)
   const [loading, setLoading] = useState(true)
   const supabase = createClient()
 
@@ -19,6 +21,8 @@ export function UserProfile() {
     const fetchProfile = async () => {
       try {
         const { data: { user } } = await supabase.auth.getUser()
+        setUser(user)
+
         if (user) {
           const { data, error } = await supabase
             .from("profiles")
@@ -26,7 +30,10 @@ export function UserProfile() {
             .eq("id", user.id)
             .single()
 
-          if (error) throw error
+          if (error && error.code !== 'PGRST116') {
+            console.error("Error fetching user profile:", error)
+          }
+
           if (data) setProfile(data)
         }
       } catch (error) {
@@ -43,15 +50,24 @@ export function UserProfile() {
     return <div className="text-sm text-muted-foreground">Loading...</div>
   }
 
-  if (!profile) {
-    return null
+  if (profile) {
+    return (
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <User className="w-4 h-4" />
+        <span>{profile.full_name} ({profile.role})</span>
+        {profile.company_name && <span>- {profile.company_name}</span>}
+      </div>
+    )
   }
 
-  return (
-    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-      <User className="w-4 h-4" />
-      <span>{profile.full_name} ({profile.role})</span>
-      {profile.company_name && <span>- {profile.company_name}</span>}
-    </div>
-  )
+  if (user) {
+    return (
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <User className="w-4 h-4" />
+        <span>{user.email}</span>
+      </div>
+    )
+  }
+
+  return null
 }
