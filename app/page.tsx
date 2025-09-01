@@ -1,7 +1,30 @@
 import { Button } from "@/components/ui/button"
+import { createSupabaseServerClient } from "@/lib/supabase/server"
 import Link from "next/link"
+import { redirect } from "next/navigation"
 
 export default async function HomePage() {
+  const supabase = createSupabaseServerClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (user) {
+    const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
+
+    if (profile) {
+      switch (profile.role) {
+        case "admin":
+          redirect("/admin")
+        case "agent":
+          redirect("/agent")
+        case "client":
+          redirect("/client")
+        default:
+          break
+      }
+    }
+  }
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-muted/50 to-background">
       <div className="container mx-auto px-4 py-16">
