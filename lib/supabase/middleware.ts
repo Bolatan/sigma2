@@ -44,8 +44,8 @@ export async function updateSession(request: NextRequest) {
   if (user) {
     const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
     const userRole = profile?.role
-
     const url = request.nextUrl.clone()
+    const { pathname } = request.nextUrl
 
     if (userRole === "admin" && !request.nextUrl.pathname.startsWith("/admin")) {
       url.pathname = "/admin"
@@ -60,6 +60,7 @@ export async function updateSession(request: NextRequest) {
     } else if (userRole === "client" && !request.nextUrl.pathname.startsWith("/client")) {
       url.pathname = "/client"
       return NextResponse.redirect(url)
+
     }
   } else if (!isPublicRoute) {
     const url = request.nextUrl.clone()
