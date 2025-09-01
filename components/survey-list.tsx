@@ -5,9 +5,10 @@ import { createClient } from "@/lib/supabase/client"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { MoreHorizontal, Edit, Trash2, BarChart3, Copy } from "lucide-react"
+import { MoreHorizontal, Edit, Trash2, BarChart3, Copy, Users } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import Link from "next/link"
+import { AssignClientsDialog } from "./assign-clients-dialog"
 
 interface Survey {
   id: string
@@ -24,6 +25,13 @@ interface Survey {
 export function SurveyList() {
   const [surveys, setSurveys] = useState<Survey[]>([])
   const [loading, setLoading] = useState(true)
+  const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false)
+  const [selectedSurveyId, setSelectedSurveyId] = useState<string | null>(null)
+
+  const handleOpenAssignDialog = (surveyId: string) => {
+    setSelectedSurveyId(surveyId)
+    setIsAssignDialogOpen(true)
+  }
 
   useEffect(() => {
     fetchSurveys()
@@ -125,6 +133,10 @@ export function SurveyList() {
                       <Copy className="w-4 h-4 mr-2" />
                       Duplicate
                     </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleOpenAssignDialog(survey.id)}>
+                      <Users className="w-4 h-4 mr-2" />
+                      Assign Clients
+                    </DropdownMenuItem>
                     <DropdownMenuItem className="text-destructive">
                       <Trash2 className="w-4 h-4 mr-2" />
                       Delete
@@ -145,6 +157,11 @@ export function SurveyList() {
           </CardContent>
         </Card>
       ))}
+      <AssignClientsDialog
+        surveyId={selectedSurveyId}
+        isOpen={isAssignDialogOpen}
+        onClose={() => setIsAssignDialogOpen(false)}
+      />
     </div>
   )
 }

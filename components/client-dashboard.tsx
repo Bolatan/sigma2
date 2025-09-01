@@ -36,25 +36,24 @@ export function ClientDashboard() {
 
   const fetchDashboardStats = async () => {
     try {
-      // Get user's surveys
-      const { data: surveys } = await supabase
-        .from("surveys")
-        .select(`
-          id,
-          status,
-          survey_responses(count)
-        `)
-        .eq("client_id", (await supabase.auth.getUser()).data.user?.id)
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) throw new Error("User not found")
+
+      const { data: surveys, error } = await supabase.rpc("get_surveys_for_client", { p_client_id: user.id })
+
+      if (error) throw error
 
       if (surveys) {
-        const activeSurveys = surveys.filter((s) => s.status === "active").length
-        const totalResponses = surveys.reduce((sum, survey) => sum + (survey.survey_responses?.length || 0), 0)
+        const activeSurveys = surveys.filter((s: any) => s.status === "active").length
+        const totalResponses = surveys.reduce((sum: number, survey: any) => sum + (survey.responses_count || 0), 0)
 
         setStats({
           activeSurveys,
           totalResponses,
           avgCompletion: activeSurveys > 0 ? Math.round((totalResponses / activeSurveys) * 100) / 100 : 0,
-          recentActivity: surveys.filter((s) => s.status === "active").length,
+          recentActivity: surveys.filter((s: any) => s.status === "active").length,
         })
       }
     } catch (error) {

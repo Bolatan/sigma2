@@ -7,8 +7,8 @@ import { Plus, BarChart3, Users, FileText, LogOut } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
-import { SurveyList } from "@/components/survey-list"
-import { UserProfile } from "@/components/user-profile"
+import { AgentSurveyList } from "@/components/agent-survey-list"
+
 
 export function AgentDashboard() {
   const router = useRouter()
@@ -88,7 +88,7 @@ export function AgentDashboard() {
           </TabsList>
 
           <TabsContent value="surveys">
-            <SurveyList />
+            <AgentSurveyList />
           </TabsContent>
 
           <TabsContent value="clients">

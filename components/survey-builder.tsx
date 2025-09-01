@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -43,6 +43,21 @@ export function SurveyBuilder() {
   const [questions, setQuestions] = useState<Question[]>([])
   const [saving, setSaving] = useState(false)
   const router = useRouter()
+  const [projects, setProjects] = useState<{ id: string; name: string }[]>([])
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null)
+
+  useEffect(() => {
+    const fetchProjects = async () => {
+      const supabase = createClient()
+      const { data, error } = await supabase.from("projects").select("id, name")
+      if (error) {
+        console.error("Error fetching projects:", error)
+      } else if (data) {
+        setProjects(data)
+      }
+    }
+    fetchProjects()
+  }, [])
 
   const addQuestion = () => {
     const newQuestion: Question = {
@@ -116,6 +131,7 @@ export function SurveyBuilder() {
           title: survey.title,
           description: survey.description,
           status,
+          project_id: selectedProjectId,
         })
         .select()
         .single()
@@ -201,6 +217,25 @@ export function SurveyBuilder() {
                   value={survey.description}
                   onChange={(e) => setSurvey({ ...survey, description: e.target.value })}
                 />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="project">Project</Label>
+                <Select
+                  value={selectedProjectId || ""}
+                  onValueChange={(value) => setSelectedProjectId(value === "" ? null : value)}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a project (optional)" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">No Project</SelectItem>
+                    {projects.map((project) => (
+                      <SelectItem key={project.id} value={project.id}>
+                        {project.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </CardContent>
           </Card>
