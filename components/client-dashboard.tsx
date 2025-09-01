@@ -1,11 +1,12 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
-import { BarChart3, FileText, TrendingUp, Download, Calendar } from "lucide-react"
+import { BarChart3, FileText, TrendingUp, Download, Calendar, LogOut } from "lucide-react"
 import { ClientSurveyList } from "@/components/client-survey-list"
 import { SurveyAnalytics } from "@/components/survey-analytics"
 import { ReportsPanel } from "@/components/reports-panel"
@@ -25,14 +26,14 @@ export function ClientDashboard() {
     recentActivity: 0,
   })
   const [loading, setLoading] = useState(true)
+  const router = useRouter()
+  const supabase = createClient()
 
   useEffect(() => {
     fetchDashboardStats()
   }, [])
 
   const fetchDashboardStats = async () => {
-    const supabase = createClient()
-
     try {
       // Get user's surveys
       const { data: surveys } = await supabase
@@ -62,6 +63,11 @@ export function ClientDashboard() {
     }
   }
 
+  const handleSignOut = async () => {
+    await supabase.auth.signOut()
+    router.push("/auth/login")
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <div className="border-b bg-card">
@@ -79,6 +85,10 @@ export function ClientDashboard() {
               <Button variant="outline">
                 <Calendar className="w-4 h-4 mr-2" />
                 Schedule Report
+              </Button>
+              <Button onClick={handleSignOut} variant="destructive">
+                <LogOut className="w-4 h-4 mr-2" />
+                Sign Out
               </Button>
             </div>
           </div>

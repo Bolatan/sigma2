@@ -3,11 +3,21 @@
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Plus, BarChart3, Users, FileText } from "lucide-react"
+import { Plus, BarChart3, Users, FileText, LogOut } from "lucide-react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { createClient } from "@/lib/supabase/client"
 import { SurveyList } from "@/components/survey-list"
 
 export function AgentDashboard() {
+  const router = useRouter()
+  const supabase = createClient()
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut()
+    router.push("/auth/login")
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <div className="border-b bg-card">
@@ -17,12 +27,18 @@ export function AgentDashboard() {
               <h1 className="text-2xl font-bold text-foreground">Agent Dashboard</h1>
               <p className="text-muted-foreground">Create and manage surveys for your clients</p>
             </div>
-            <Button asChild>
-              <Link href="/surveys/create">
-                <Plus className="w-4 h-4 mr-2" />
-                Create Survey
-              </Link>
-            </Button>
+            <div className="flex gap-2">
+              <Button asChild>
+                <Link href="/surveys/create">
+                  <Plus className="w-4 h-4 mr-2" />
+                  Create Survey
+                </Link>
+              </Button>
+              <Button onClick={handleSignOut} variant="destructive">
+                <LogOut className="w-4 h-4 mr-2" />
+                Sign Out
+              </Button>
+            </div>
           </div>
         </div>
       </div>

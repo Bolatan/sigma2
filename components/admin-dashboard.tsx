@@ -2,8 +2,10 @@
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Plus, BarChart3, Users, Settings, TrendingUp } from "lucide-react"
+import { Plus, BarChart3, Users, Settings, TrendingUp, LogOut } from "lucide-react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { createClient } from "@/lib/supabase/client"
 import { SurveyList } from "@/components/survey-list"
 import { UserManagement } from "@/components/user-management"
 import { SystemMonitoring } from "@/components/system-monitoring"
@@ -11,6 +13,14 @@ import { PlatformSettings } from "@/components/platform-settings"
 import { AuditLogs } from "@/components/audit-logs"
 
 export function AdminDashboard() {
+  const router = useRouter()
+  const supabase = createClient()
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut()
+    router.push("/auth/login")
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <div className="border-b bg-card">
@@ -32,6 +42,10 @@ export function AdminDashboard() {
                   <Plus className="w-4 h-4 mr-2" />
                   Create Survey
                 </Link>
+              </Button>
+              <Button onClick={handleSignOut} variant="destructive">
+                <LogOut className="w-4 h-4 mr-2" />
+                Sign Out
               </Button>
             </div>
           </div>
