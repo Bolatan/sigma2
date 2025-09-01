@@ -12,47 +12,32 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { AddClientDialog } from "./add-client-dialog"
+import { AddCompanyDialog } from "./add-company-dialog"
 
-type Profile = {
+type Company = {
   id: string
-  full_name: string
-  company_name: string
-  email: string
+  name: string
+  created_at: string
 }
 
-export function ClientManagement() {
-  const [clients, setClients] = useState<Profile[]>([])
+export function CompanyManagement() {
+  const [companies, setCompanies] = useState<Company[]>([])
   const [loading, setLoading] = useState(true)
   const supabase = createClient()
 
   useEffect(() => {
-    fetchClients()
+    fetchCompanies()
   }, [])
 
-  const fetchClients = async () => {
+  const fetchCompanies = async () => {
     try {
       setLoading(true)
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (!user) throw new Error("Agent not found")
-
-      const { data, error } = await supabase
-        .from("agent_clients")
-        .select(
-          `
-          client:profiles(id, full_name, company_name, email)
-        `
-        )
-        .eq("agent_id", user.id)
+      const { data, error } = await supabase.from("companies").select("id, name, created_at")
 
       if (error) throw error
-
-      const clientData = data.map((item: any) => item.client)
-      if (clientData) setClients(clientData)
+      if (data) setCompanies(data)
     } catch (error) {
-      console.error("Error fetching clients:", error)
+      console.error("Error fetching companies:", error)
     } finally {
       setLoading(false)
     }
@@ -62,30 +47,28 @@ export function ClientManagement() {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
-          <CardTitle>Client Management</CardTitle>
-          <CardDescription>Manage your client relationships and survey assignments</CardDescription>
+          <CardTitle>Company Management</CardTitle>
+          <CardDescription>Manage client companies.</CardDescription>
         </div>
-        <AddClientDialog onClientAdded={fetchClients} />
+        <AddCompanyDialog onCompanyAdded={fetchCompanies} />
       </CardHeader>
       <CardContent>
         {loading ? (
-          <p>Loading clients...</p>
+          <p>Loading companies...</p>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
-                <TableHead>Company</TableHead>
-                <TableHead>Email</TableHead>
+                <TableHead>Created At</TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {clients.map((client) => (
-                <TableRow key={client.id}>
-                  <TableCell>{client.full_name}</TableCell>
-                  <TableCell>{client.company_name}</TableCell>
-                  <TableCell>{client.email}</TableCell>
+              {companies.map((company) => (
+                <TableRow key={company.id}>
+                  <TableCell>{company.name}</TableCell>
+                  <TableCell>{new Date(company.created_at).toLocaleDateString()}</TableCell>
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -95,8 +78,8 @@ export function ClientManagement() {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem>View Details</DropdownMenuItem>
-                        <DropdownMenuItem>Assign Survey</DropdownMenuItem>
+                        <DropdownMenuItem>Edit</DropdownMenuItem>
+                        <DropdownMenuItem className="text-destructive">Delete</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>

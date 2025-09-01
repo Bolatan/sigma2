@@ -17,10 +17,8 @@ interface ClientSurvey {
   created_at: string
   published_at: string
   expires_at: string
-  _count: {
-    questions: number
-    survey_responses: number
-  }
+  survey_responses: { count: number }[]
+  questions: { count: number }[]
 }
 
 export function ClientSurveyList() {
@@ -33,13 +31,33 @@ export function ClientSurveyList() {
 
   const fetchClientSurveys = async () => {
     const supabase = createClient()
-    const { data: user } = await supabase.auth.getUser()
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
 
-    if (!user.user) return
+    if (!user) {
+      setLoading(false)
+      return
+    }
 
+    // First, get the client's company_id from their profile
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("company_id")
+      .eq("id", user.id)
+      .single()
+
+    if (profileError || !profile || !profile.company_id) {
+      console.error("Could not fetch client profile or company_id:", profileError)
+      setLoading(false)
+      return
+    }
+
+    // Now, fetch surveys assigned to that company
     const { data, error } = await supabase
       .from("surveys")
-      .select(`
+      .select(
+        `
         id,
         title,
         description,
@@ -49,8 +67,9 @@ export function ClientSurveyList() {
         expires_at,
         questions(count),
         survey_responses(count)
-      `)
-      .eq("client_id", user.user.id)
+      `
+      )
+      .eq("company_id", profile.company_id)
       .order("created_at", { ascending: false })
 
     if (!error && data) {
@@ -94,9 +113,9 @@ export function ClientSurveyList() {
       <Card>
         <CardContent className="p-6">
           <div className="text-center space-y-4">
-            <div className="text-muted-foreground">No surveys assigned to you yet</div>
+            <div className="text-muted-foreground">No surveys assigned to your company yet</div>
             <p className="text-sm text-muted-foreground">
-              Contact your account manager to get surveys assigned to your account.
+              Contact your administrator if you believe this is an error.
             </p>
           </div>
         </CardContent>
@@ -107,7 +126,10 @@ export function ClientSurveyList() {
   return (
     <div className="space-y-6">
       {surveys.map((survey) => {
-        const completionRate = getCompletionRate(survey._count?.survey_responses || 0, survey._count?.questions || 0)
+        const completionRate = getCompletionRate(
+          survey.survey_responses[0]?.count || 0,
+          survey.questions[0]?.count || 0
+        )
         const isExpired = survey.expires_at && new Date(survey.expires_at) < new Date()
 
         return (
@@ -143,11 +165,11 @@ export function ClientSurveyList() {
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                 <div>
                   <span className="text-muted-foreground">Questions:</span>
-                  <div className="font-medium">{survey._count?.questions || 0}</div>
+                  <div className="font-medium">{survey.questions[0]?.count || 0}</div>
                 </div>
                 <div>
                   <span className="text-muted-foreground">Responses:</span>
-                  <div className="font-medium">{survey._count?.survey_responses || 0}</div>
+                  <div className="font-medium">{survey.survey_responses[0]?.count || 0}</div>
                 </div>
                 <div>
                   <span className="text-muted-foreground">Created:</span>

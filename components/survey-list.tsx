@@ -5,9 +5,11 @@ import { createClient } from "@/lib/supabase/client"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { MoreHorizontal, Edit, Trash2, BarChart3, Copy } from "lucide-react"
+import { MoreHorizontal, Edit, Trash2, BarChart3, Copy, UserPlus, Building } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import Link from "next/link"
+import { AssignSurveyDialog } from "./assign-survey-dialog"
+import { AssignToCompanyDialog } from "./assign-to-company-dialog"
 
 interface Survey {
   id: string
@@ -22,11 +24,15 @@ interface Survey {
 interface SurveyListProps {
   userId?: string
   agentId?: string
+  isAdmin?: boolean
 }
 
-export function SurveyList({ userId, agentId }: SurveyListProps) {
+export function SurveyList({ userId, agentId, isAdmin = false }: SurveyListProps) {
   const [surveys, setSurveys] = useState<Survey[]>([])
   const [loading, setLoading] = useState(true)
+  const [selectedSurvey, setSelectedSurvey] = useState<string | null>(null)
+  const [isAssignAgentDialogOpen, setIsAssignAgentDialogOpen] = useState(false)
+  const [isAssignCompanyDialogOpen, setIsAssignCompanyDialogOpen] = useState(false)
 
   useEffect(() => {
     fetchSurveys()
@@ -64,6 +70,16 @@ export function SurveyList({ userId, agentId }: SurveyListProps) {
     setLoading(false)
   }
 
+  const handleAssignAgentClick = (surveyId: string) => {
+    setSelectedSurvey(surveyId)
+    setIsAssignAgentDialogOpen(true)
+  }
+
+  const handleAssignCompanyClick = (surveyId: string) => {
+    setSelectedSurvey(surveyId)
+    setIsAssignCompanyDialogOpen(true)
+  }
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case "active":
@@ -95,9 +111,11 @@ export function SurveyList({ userId, agentId }: SurveyListProps) {
         <CardContent className="p-6">
           <div className="text-center space-y-4">
             <div className="text-muted-foreground">No surveys found</div>
-            <Button asChild>
-              <Link href="/surveys/create">Create Your First Survey</Link>
-            </Button>
+            {isAdmin && (
+              <Button asChild>
+                <Link href="/surveys/create">Create Your First Survey</Link>
+              </Button>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -105,60 +123,90 @@ export function SurveyList({ userId, agentId }: SurveyListProps) {
   }
 
   return (
-    <div className="space-y-4">
-      {surveys.map((survey) => (
-        <Card key={survey.id}>
-          <CardHeader>
-            <div className="flex items-start justify-between">
-              <div className="space-y-1">
-                <CardTitle className="text-lg">{survey.title}</CardTitle>
-                <CardDescription>{survey.description || "No description"}</CardDescription>
+    <>
+      <div className="space-y-4">
+        {surveys.map((survey) => (
+          <Card key={survey.id}>
+            <CardHeader>
+              <div className="flex items-start justify-between">
+                <div className="space-y-1">
+                  <CardTitle className="text-lg">{survey.title}</CardTitle>
+                  <CardDescription>{survey.description || "No description"}</CardDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge className={getStatusColor(survey.status)}>{survey.status}</Badge>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="sm">
+                        <MoreHorizontal className="w-4 h-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem asChild>
+                        <Link href={`/surveys/${survey.id}/edit`}>
+                          <Edit className="w-4 h-4 mr-2" />
+                          Edit
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link href={`/surveys/${survey.id}/results`}>
+                          <BarChart3 className="w-4 h-4 mr-2" />
+                          Results
+                        </Link>
+                      </DropdownMenuItem>
+                      {isAdmin && (
+                        <>
+                          <DropdownMenuItem onClick={() => handleAssignAgentClick(survey.id)}>
+                            <UserPlus className="w-4 h-4 mr-2" />
+                            Assign to Agent
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleAssignCompanyClick(survey.id)}>
+                            <Building className="w-4 h-4 mr-2" />
+                            Assign to Company
+                          </DropdownMenuItem>
+                        </>
+                      )}
+                      <DropdownMenuItem>
+                        <Copy className="w-4 h-4 mr-2" />
+                        Duplicate
+                      </DropdownMenuItem>
+                      <DropdownMenuItem className="text-destructive">
+                        <Trash2 className="w-4 h-4 mr-2" />
+                        Delete
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <Badge className={getStatusColor(survey.status)}>{survey.status}</Badge>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="sm">
-                      <MoreHorizontal className="w-4 h-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem asChild>
-                      <Link href={`/surveys/${survey.id}/edit`}>
-                        <Edit className="w-4 h-4 mr-2" />
-                        Edit
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link href={`/surveys/${survey.id}/results`}>
-                        <BarChart3 className="w-4 h-4 mr-2" />
-                        Results
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem>
-                      <Copy className="w-4 h-4 mr-2" />
-                      Duplicate
-                    </DropdownMenuItem>
-                    <DropdownMenuItem className="text-destructive">
-                      <Trash2 className="w-4 h-4 mr-2" />
-                      Delete
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center justify-between text-sm text-muted-foreground">
+                <div className="flex items-center gap-4">
+                  <span>{survey.questions[0]?.count || 0} questions</span>
+                  <span>{survey.survey_responses[0]?.count || 0} responses</span>
+                </div>
+                <span>Created {new Date(survey.created_at).toLocaleDateString()}</span>
               </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center justify-between text-sm text-muted-foreground">
-              <div className="flex items-center gap-4">
-                <span>{survey.questions[0]?.count || 0} questions</span>
-                <span>{survey.survey_responses[0]?.count || 0} responses</span>
-              </div>
-              <span>Created {new Date(survey.created_at).toLocaleDateString()}</span>
-            </div>
-          </CardContent>
-        </Card>
-      ))}
-    </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+      {selectedSurvey && (
+        <>
+          <AssignSurveyDialog
+            surveyId={selectedSurvey}
+            isOpen={isAssignAgentDialogOpen}
+            onOpenChange={setIsAssignAgentDialogOpen}
+            onSurveyAssigned={fetchSurveys}
+          />
+          <AssignToCompanyDialog
+            surveyId={selectedSurvey}
+            isOpen={isAssignCompanyDialogOpen}
+            onOpenChange={setIsAssignCompanyDialogOpen}
+            onSurveyAssigned={fetchSurveys}
+          />
+        </>
+      )}
+    </>
   )
 }

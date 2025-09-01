@@ -2,15 +2,16 @@
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Plus, BarChart3, Users, Settings, TrendingUp, LogOut } from "lucide-react"
+import { Plus, BarChart3, Users, Settings, TrendingUp, LogOut, Building } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { SurveyList } from "@/components/survey-list"
-import { UserManagement } from "@/components/user-management"
 import { SystemMonitoring } from "@/components/system-monitoring"
 import { PlatformSettings } from "@/components/platform-settings"
 import { AuditLogs } from "@/components/audit-logs"
+import { CompanyManagement } from "./company-management"
+import { ClientManagementAdmin } from "./client-management-admin"
 
 export function AdminDashboard() {
   const router = useRouter()
@@ -95,25 +96,30 @@ export function AdminDashboard() {
             <CardContent>
               <div className="text-2xl font-bold">87%</div>
               <p className="text-xs text-muted-foreground">+3% from last month</p>
-            </CardContent>
+            </cardContent>
           </Card>
         </div>
 
         <Tabs defaultValue="surveys" className="space-y-6">
           <TabsList>
             <TabsTrigger value="surveys">Surveys</TabsTrigger>
-            <TabsTrigger value="users">Users</TabsTrigger>
+            <TabsTrigger value="companies">Companies</TabsTrigger>
+            <TabsTrigger value="clients">Clients</TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>
             <TabsTrigger value="monitoring">System</TabsTrigger>
             <TabsTrigger value="audit">Audit Logs</TabsTrigger>
           </TabsList>
 
           <TabsContent value="surveys">
-            <SurveyList />
+            <SurveyList isAdmin={true} />
           </TabsContent>
 
-          <TabsContent value="users">
-            <UserManagement />
+          <TabsContent value="companies">
+            <CompanyManagement />
+          </TabsContent>
+
+          <TabsContent value="clients">
+            <ClientManagementAdmin />
           </TabsContent>
 
           <TabsContent value="settings">

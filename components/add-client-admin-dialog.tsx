@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { createClient } from "@/lib/supabase/client"
 import {
   Dialog,
@@ -13,37 +13,50 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { PlusCircle } from "lucide-react"
 
-export function AddClientDialog({ onClientAdded }: { onClientAdded: () => void }) {
+type Company = {
+  id: string
+  name: string
+}
+
+export function AddClientAdminDialog({ onClientAdded }: { onClientAdded: () => void }) {
   const [isOpen, setIsOpen] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [fullName, setFullName] = useState("")
   const [email, setEmail] = useState("")
-  const [company, setCompany] = useState("")
   const [password, setPassword] = useState("")
+  const [selectedCompany, setSelectedCompany] = useState<string | null>(null)
+  const [companies, setCompanies] = useState<Company[]>([])
   const supabase = createClient()
 
+  useEffect(() => {
+    if (isOpen) {
+      fetchCompanies()
+    }
+  }, [isOpen])
+
+  const fetchCompanies = async () => {
+    const { data, error } = await supabase.from("companies").select("id, name")
+    if (data) setCompanies(data)
+  }
+
   const handleAddClient = async () => {
-    if (!fullName || !email || !company || !password) {
+    if (!fullName || !email || !password || !selectedCompany) {
       alert("Please fill out all fields.")
       return
     }
 
     setIsSaving(true)
     try {
-      const {
-        data: { user: agent },
-      } = await supabase.auth.getUser()
-      if (!agent) throw new Error("Agent not found")
-
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
           data: {
             full_name: fullName,
-            company_name: company,
+            company_id: selectedCompany,
             role: "client",
             username: email,
           },
@@ -51,13 +64,6 @@ export function AddClientDialog({ onClientAdded }: { onClientAdded: () => void }
       })
 
       if (error) throw error
-      if (!data.user) throw new Error("Client could not be created.")
-
-      const { error: linkError } = await supabase
-        .from("agent_clients")
-        .insert({ agent_id: agent.id, client_id: data.user.id })
-
-      if (linkError) throw linkError
 
       alert("Client added successfully!")
       onClientAdded()
@@ -80,7 +86,7 @@ export function AddClientDialog({ onClientAdded }: { onClientAdded: () => void }
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Add New Client</DialogTitle>
-          <DialogDescription>Enter the details for the new client.</DialogDescription>
+          <DialogDescription>Enter the details for the new client user.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div>
@@ -92,12 +98,23 @@ export function AddClientDialog({ onClientAdded }: { onClientAdded: () => void }
             <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           <div>
-            <Label htmlFor="company">Company Name</Label>
-            <Input id="company" value={company} onChange={(e) => setCompany(e.target.value)} />
-          </div>
-          <div>
             <Label htmlFor="password">Password</Label>
             <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </div>
+          <div>
+            <Label htmlFor="company">Company</Label>
+            <Select onValueChange={setSelectedCompany}>
+              <SelectTrigger id="company">
+                <SelectValue placeholder="Select a company" />
+              </SelectTrigger>
+              <SelectContent>
+                {companies.map((company) => (
+                  <SelectItem key={company.id} value={company.id}>
+                    {company.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <Button onClick={handleAddClient} disabled={isSaving} className="w-full">
             {isSaving ? "Adding Client..." : "Add Client"}
