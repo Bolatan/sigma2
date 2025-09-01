@@ -1,27 +1,7 @@
-import { createClient } from "@/lib/supabase/server"
-import { redirect } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
 
 export default async function HomePage() {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  // If user is logged in, redirect to appropriate dashboard
-  if (user) {
-    const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
-
-    if (profile?.role === "admin") {
-      redirect("/admin")
-    } else if (profile?.role === "agent") {
-      redirect("/agent")
-    } else {
-      redirect("/client")
-    }
-  }
-
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-muted/50 to-background">
       <div className="container mx-auto px-4 py-16">
