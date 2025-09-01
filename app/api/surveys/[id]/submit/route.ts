@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server"
+import { createSupabaseServerClient } from "@/lib/supabase/server"
 import { type NextRequest, NextResponse } from "next/server"
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -7,7 +7,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const body = await request.json()
     const { responses, respondentData } = body
 
-    const supabase = await createClient()
+    const supabase = createSupabaseServerClient()
 
     // Verify survey exists and is active
     const { data: survey, error: surveyError } = await supabase

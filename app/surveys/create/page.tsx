@@ -1,9 +1,9 @@
-import { createClient } from "@/lib/supabase/server"
+import { createSupabaseServerClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { SurveyBuilder } from "@/components/survey-builder"
 
 export default async function CreateSurveyPage() {
-  const supabase = await createClient()
+  const supabase = createSupabaseServerClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()

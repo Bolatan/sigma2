@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server"
+import { createSupabaseServerClient } from "@/lib/supabase/server"
 import { notFound } from "next/navigation"
 import { SurveyTaker } from "@/components/survey-taker"
 
@@ -8,7 +8,7 @@ interface SurveyPageProps {
 
 export default async function SurveyPage({ params }: SurveyPageProps) {
   const { id } = await params
-  const supabase = await createClient()
+  const supabase = createSupabaseServerClient()
 
   // Fetch survey data without authentication (public access)
   const { data: survey, error } = await supabase
