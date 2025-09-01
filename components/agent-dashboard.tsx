@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { UserProfile } from "@/components/user-profile"
 import { Plus, BarChart3, Users, FileText, LogOut } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
