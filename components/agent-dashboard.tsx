@@ -15,6 +15,7 @@ interface DashboardStats {
   totalResponses: number
 }
 
+
 export function AgentDashboard() {
   const [stats, setStats] = useState<DashboardStats>({
     assignedSurveys: 0,
@@ -81,7 +82,21 @@ export function AgentDashboard() {
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-2xl font-bold text-foreground">Agent Dashboard</h1>
-              <p className="text-muted-foreground">View your assigned surveys and track responses.</p>
+
+              <p className="text-muted-foreground">Create and manage surveys for your clients</p>
+            </div>
+            <div className="flex gap-2">
+              <Button asChild>
+                <Link href="/surveys/create">
+                  <Plus className="w-4 h-4 mr-2" />
+                  Create Survey
+                </Link>
+              </Button>
+              <UserProfile />
+              <Button onClick={handleSignOut} variant="destructive">
+                <LogOut className="w-4 h-4 mr-2" />
+                Sign Out
+              </Button>
             </div>
             <Button onClick={handleSignOut} variant="destructive">
               <LogOut className="w-4 h-4 mr-2" />
@@ -121,6 +136,7 @@ export function AgentDashboard() {
 
           <TabsContent value="surveys">
             <SurveyList agentId={user?.id} />
+
           </TabsContent>
         </Tabs>
       </div>

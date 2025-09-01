@@ -13,6 +13,7 @@ import { AuditLogs } from "@/components/audit-logs"
 import { CompanyManagement } from "./company-management"
 import { ClientManagementAdmin } from "./client-management-admin"
 
+
 export function AdminDashboard() {
   const router = useRouter()
   const supabase = createClient()
@@ -44,6 +45,7 @@ export function AdminDashboard() {
                   Create Survey
                 </Link>
               </Button>
+              <UserProfile />
               <Button onClick={handleSignOut} variant="destructive">
                 <LogOut className="w-4 h-4 mr-2" />
                 Sign Out

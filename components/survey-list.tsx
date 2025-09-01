@@ -11,6 +11,7 @@ import Link from "next/link"
 import { AssignSurveyDialog } from "./assign-survey-dialog"
 import { AssignToCompanyDialog } from "./assign-to-company-dialog"
 
+
 interface Survey {
   id: string
   title: string
@@ -33,6 +34,7 @@ export function SurveyList({ userId, agentId, isAdmin = false }: SurveyListProps
   const [selectedSurvey, setSelectedSurvey] = useState<string | null>(null)
   const [isAssignAgentDialogOpen, setIsAssignAgentDialogOpen] = useState(false)
   const [isAssignCompanyDialogOpen, setIsAssignCompanyDialogOpen] = useState(false)
+
 
   useEffect(() => {
     fetchSurveys()
@@ -177,6 +179,7 @@ export function SurveyList({ userId, agentId, isAdmin = false }: SurveyListProps
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
+
               </div>
             </CardHeader>
             <CardContent>
@@ -208,5 +211,6 @@ export function SurveyList({ userId, agentId, isAdmin = false }: SurveyListProps
         </>
       )}
     </>
+
   )
 }

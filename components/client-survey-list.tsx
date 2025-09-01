@@ -19,6 +19,7 @@ interface ClientSurvey {
   expires_at: string
   survey_responses: { count: number }[]
   questions: { count: number }[]
+
 }
 
 export function ClientSurveyList() {
@@ -72,6 +73,7 @@ export function ClientSurveyList() {
       .eq("company_id", profile.company_id)
       .order("created_at", { ascending: false })
 
+
     if (!error && data) {
       setSurveys(data as any)
     }
@@ -97,6 +99,18 @@ export function ClientSurveyList() {
     if (questions === 0) return 0
     return Math.min((responses / (questions * 10)) * 100, 100) // Assuming target of 10 responses per question
   }
+
+  const groupedSurveys = surveys.reduce(
+    (acc, survey) => {
+      const project = survey.project_name || "General"
+      if (!acc[project]) {
+        acc[project] = []
+      }
+      acc[project].push(survey)
+      return acc
+    },
+    {} as Record<string, ClientSurvey[]>,
+  )
 
   if (loading) {
     return (
@@ -205,6 +219,7 @@ export function ClientSurveyList() {
           </Card>
         )
       })}
+
     </div>
   )
 }
