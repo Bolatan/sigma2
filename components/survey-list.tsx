@@ -15,25 +15,29 @@ interface Survey {
   description: string
   status: "draft" | "active" | "paused" | "completed"
   created_at: string
-  _count?: {
-    questions: number
-    survey_responses: number
-  }
+  questions: { count: number }[]
+  survey_responses: { count: number }[]
 }
 
-export function SurveyList() {
+interface SurveyListProps {
+  userId?: string
+  agentId?: string
+}
+
+export function SurveyList({ userId, agentId }: SurveyListProps) {
   const [surveys, setSurveys] = useState<Survey[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     fetchSurveys()
-  }, [])
+  }, [userId, agentId])
 
   const fetchSurveys = async () => {
     const supabase = createClient()
-    const { data, error } = await supabase
+    let query = supabase
       .from("surveys")
-      .select(`
+      .select(
+        `
         id,
         title,
         description,
@@ -41,8 +45,18 @@ export function SurveyList() {
         created_at,
         questions(count),
         survey_responses(count)
-      `)
+      `
+      )
       .order("created_at", { ascending: false })
+
+    if (userId) {
+      query = query.eq("created_by", userId)
+    }
+    if (agentId) {
+      query = query.eq("agent_id", agentId)
+    }
+
+    const { data, error } = await query
 
     if (!error && data) {
       setSurveys(data as any)
@@ -137,8 +151,8 @@ export function SurveyList() {
           <CardContent>
             <div className="flex items-center justify-between text-sm text-muted-foreground">
               <div className="flex items-center gap-4">
-                <span>{survey._count?.questions || 0} questions</span>
-                <span>{survey._count?.survey_responses || 0} responses</span>
+                <span>{survey.questions[0]?.count || 0} questions</span>
+                <span>{survey.survey_responses[0]?.count || 0} responses</span>
               </div>
               <span>Created {new Date(survey.created_at).toLocaleDateString()}</span>
             </div>
