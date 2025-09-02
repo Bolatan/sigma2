@@ -40,16 +40,14 @@ export default function LoginPage() {
         email = foundEmail
       }
 
-      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+      const { error } = await supabase.auth.signInWithPassword({
         email,
         password,
       })
-      if (signInError) throw signInError
-      if (!signInData.user) throw new Error("User not found after sign in")
+      if (error) throw error
 
-      // Refresh the page to trigger the middleware, which will handle the
-      // redirection based on the user's role.
-      router.refresh()
+      router.push("/")
+
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "An error occurred")
     } finally {
