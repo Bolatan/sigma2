@@ -25,8 +25,7 @@ export function AdminDashboard() {
   }
 
   return (
-    <>
-      <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background">
         <div className="border-b bg-card">
           <div className="container mx-auto px-4 py-4">
             <div className="flex items-center justify-between">
@@ -143,6 +142,5 @@ export function AdminDashboard() {
         </div>
 
       </div>
-    </>
   )
 }
