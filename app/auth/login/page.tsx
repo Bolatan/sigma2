@@ -42,14 +42,34 @@ export default function LoginPage() {
         email = foundEmail
       }
 
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
         email: email.toLowerCase(),
         password,
       })
-      if (error) throw error
+      if (signInError) throw signInError
+      if (!signInData.user) throw new Error("User not found after sign in.")
 
-      router.refresh()
+      // Fetch user profile to get the role
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", signInData.user.id)
+        .single()
 
+      if (profileError) {
+        setError("Your account is not fully set up. Please contact support.")
+        setIsLoading(false)
+        return
+      }
+
+      const userRole = profile?.role
+      const roleRedirects: { [key: string]: string } = {
+        admin: "/admin",
+        agent: "/agent",
+        client: "/client",
+      }
+      const redirectUrl = userRole && roleRedirects[userRole] ? roleRedirects[userRole] : "/"
+      router.push(redirectUrl)
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "An error occurred")
     } finally {
