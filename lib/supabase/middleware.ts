@@ -56,6 +56,12 @@ export async function updateSession(request: NextRequest) {
     const publicRoutes = ["/auth/login", "/auth/register", "/"]
 
     if (pathname === "/") {
+      // If user has no role, let them stay on the public homepage.
+      // This prevents a redirect loop for users who are authenticated but have no profile.
+      if (!userRole) {
+        return null // Do not redirect
+      }
+
       switch (userRole) {
         case "admin":
           return NextResponse.redirect(new URL("/admin", request.url))
@@ -64,8 +70,9 @@ export async function updateSession(request: NextRequest) {
         case "client":
           return NextResponse.redirect(new URL("/client", request.url))
         default:
-          // If user has no role and is at the root, send them to login.
-          return NextResponse.redirect(new URL("/auth/login", request.url))
+          // This case should ideally not be hit if the above check is in place.
+          // But as a fallback, we can avoid the redirect loop by not redirecting.
+          return null
       }
     }
 
