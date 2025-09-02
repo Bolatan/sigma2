@@ -39,8 +39,9 @@ export default function RegisterPage() {
     }
 
     try {
-      const { error } = await supabase.auth.signUp({
-        email: formData.email.toLowerCase(),
+      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+        email: formData.email,
+
         password: formData.password,
         options: {
           data: {
@@ -51,10 +52,24 @@ export default function RegisterPage() {
           },
         },
       })
-      if (error) throw error
-      router.push("/auth/login")
+
+      if (signUpError) throw signUpError
+      if (!signUpData.user) throw new Error("User not created")
+
+      const { error: profileError } = await supabase.from("profiles").insert({
+        id: signUpData.user.id,
+        email: formData.email,
+        username: formData.username,
+        full_name: formData.fullName,
+        role: formData.role,
+        company_name: formData.companyName,
+      })
+
+      if (profileError) throw profileError
+
+      router.push("/auth/login?message=Registration successful. Please sign in.")
     } catch (error: unknown) {
-      setError(error instanceof Error ? error.message : "An error occurred")
+      setError(error instanceof Error ? error.message : "An error occurred during registration.")
     } finally {
       setIsLoading(false)
     }

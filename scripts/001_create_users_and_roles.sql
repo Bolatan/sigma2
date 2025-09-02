@@ -58,6 +58,7 @@ BEGIN
     NEW.id,
     NEW.email,
     COALESCE(NEW.raw_user_meta_data ->> 'username', NEW.id::text),
+
     COALESCE(NEW.raw_user_meta_data ->> 'full_name', ''),
     COALESCE((NEW.raw_user_meta_data ->> 'role')::user_role, 'client'),
     COALESCE(NEW.raw_user_meta_data ->> 'company_name', '')
