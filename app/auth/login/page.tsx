@@ -31,7 +31,7 @@ export default function LoginPage() {
         // It's a username, so we need to get the email from the profiles table using the secure RPC function
         const { data: foundEmail, error: rpcError } = await supabase.rpc(
           "get_email_for_username",
-          { p_username: identifier.toLowerCase() }
+          { p_username: identifier }
         )
 
         if (rpcError || !foundEmail) {
