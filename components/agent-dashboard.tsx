@@ -10,7 +10,7 @@ import Link from "next/link"
 
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
-import { AgentSurveyList } from "@/components/agent-survey-list"
+
 import { SurveyList } from "@/components/survey-list"
 
 

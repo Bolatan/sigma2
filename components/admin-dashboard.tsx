@@ -25,119 +25,124 @@ export function AdminDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="border-b bg-card">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-foreground">Admin Dashboard</h1>
-              <p className="text-muted-foreground">Manage surveys, users, and platform settings</p>
-            </div>
-            <div className="flex gap-2">
-              <Button asChild variant="outline">
-                <Link href="/admin/analytics">
-                  <TrendingUp className="w-4 h-4 mr-2" />
-                  Advanced Analytics
-                </Link>
-              </Button>
-              <Button asChild>
-                <Link href="/surveys/create">
-                  <Plus className="w-4 h-4 mr-2" />
-                  Create Survey
-                </Link>
-              </Button>
-              <UserProfile />
-              <Button onClick={handleSignOut} variant="destructive">
-                <LogOut className="w-4 h-4 mr-2" />
-                Sign Out
-              </Button>
+    <>
+      <div className="min-h-screen bg-background">
+        <div className="border-b bg-card">
+          <div className="container mx-auto px-4 py-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h1 className="text-2xl font-bold text-foreground">Admin Dashboard</h1>
+                <p className="text-muted-foreground">Manage surveys, users, and platform settings</p>
+              </div>
+              <div className="flex gap-2">
+                <Button asChild variant="outline">
+                  <Link href="/admin/analytics">
+                    <TrendingUp className="w-4 h-4 mr-2" />
+                    Advanced Analytics
+                  </Link>
+                </Button>
+                <Button asChild>
+                  <Link href="/surveys/create">
+                    <Plus className="w-4 h-4 mr-2" />
+                    Create Survey
+                  </Link>
+                </Button>
+                <UserProfile />
+                <Button onClick={handleSignOut} variant="destructive">
+                  <LogOut className="w-4 h-4 mr-2" />
+                  Sign Out
+                </Button>
+              </div>
             </div>
           </div>
         </div>
+
+        <div className="container mx-auto px-4 py-8">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Surveys</CardTitle>
+                <BarChart3 className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">24</div>
+                <p className="text-xs text-muted-foreground">+2 from last month</p>
+              </CardContent>
+            </Card>
+
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Active Users</CardTitle>
+                <Users className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">156</div>
+                <p className="text-xs text-muted-foreground">+12 from last month</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Responses</CardTitle>
+                <BarChart3 className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">2,847</div>
+                <p className="text-xs text-muted-foreground">+18% from last month</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Completion Rate</CardTitle>
+                <Settings className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">87%</div>
+                <p className="text-xs text-muted-foreground">+3% from last month</p>
+              </CardContent>
+            </Card>
+          </div>
+
+          <Tabs defaultValue="surveys" className="space-y-6">
+            <TabsList>
+              <TabsTrigger value="surveys">Surveys</TabsTrigger>
+              <TabsTrigger value="companies">Companies</TabsTrigger>
+              <TabsTrigger value="clients">Clients</TabsTrigger>
+              <TabsTrigger value="settings">Settings</TabsTrigger>
+              <TabsTrigger value="monitoring">System</TabsTrigger>
+              <TabsTrigger value="audit">Audit Logs</TabsTrigger>
+            </TabsList>
+
+
+            <TabsContent value="surveys">
+              <SurveyList isAdmin={true} />
+            </TabsContent>
+
+            <TabsContent value="companies">
+              <CompanyManagement />
+            </TabsContent>
+
+            <TabsContent value="clients">
+              <ClientManagementAdmin />
+            </TabsContent>
+
+            <TabsContent value="settings">
+              <PlatformSettings />
+            </TabsContent>
+
+            <TabsContent value="monitoring">
+              <SystemMonitoring />
+            </TabsContent>
+
+            <TabsContent value="audit">
+              <AuditLogs />
+            </TabsContent>
+          </Tabs>
+        </div>
+
       </div>
-
-      <div className="container mx-auto px-4 py-8">
-        {/* <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Surveys</CardTitle>
-              <BarChart3 className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">24</div>
-              <p className="text-xs text-muted-foreground">+2 from last month</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Active Users</CardTitle>
-              <Users className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">156</div>
-              <p className="text-xs text-muted-foreground">+12 from last month</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Responses</CardTitle>
-              <BarChart3 className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">2,847</div>
-              <p className="text-xs text-muted-foreground">+18% from last month</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Completion Rate</CardTitle>
-              <Settings className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">87%</div>
-              <p className="text-xs text-muted-foreground">+3% from last month</p>
-            </cardContent>
-          </Card>
-        </div> */}
-
-        {/* <Tabs defaultValue="surveys" className="space-y-6">
-          <TabsList>
-            <TabsTrigger value="surveys">Surveys</TabsTrigger>
-            <TabsTrigger value="companies">Companies</TabsTrigger>
-            <TabsTrigger value="clients">Clients</TabsTrigger>
-            <TabsTrigger value="settings">Settings</TabsTrigger>
-            <TabsTrigger value="monitoring">System</Trian/TabsTrigger>
-            <Triaudit"}>Audit Logs</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="surveys">
-            <SurveyList isAdmin={true} />
-          </TabsContent>
-
-          <TabsContent value="companies">
-            <CompanyManagement />
-          </TabsContent>
-
-          <TabsContent value="clients">
-            <ClientManagementAdmin />
-          </TabsContent>
-
-          <TabsContent value="settings">
-            <PlatformSettings />
-          </TabsContent>
-
-          <TabsContent value="monitoring">
-            <SystemMonitoring />
-          </TabsContent>
-
-          <TabsContent value="audit">
-            <AuditLogs />
-          </TabsContent>
-        </Tabs> */}
-      </div>
-    </div>
+    </>
   )
 }
