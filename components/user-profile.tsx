@@ -50,21 +50,15 @@ export function UserProfile() {
     return <div className="text-sm text-muted-foreground">Loading...</div>
   }
 
-  if (profile) {
-    return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <User className="w-4 h-4" />
-        <span>{profile.full_name} ({profile.role})</span>
-        {profile.company_name && <span>- {profile.company_name}</span>}
-      </div>
-    )
-  }
-
   if (user) {
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <User className="w-4 h-4" />
-        <span>{user.email}</span>
+        <span>
+          {profile?.full_name || user.email}
+          {profile?.role && ` (${profile.role})`}
+        </span>
+        {profile?.company_name && <span>- {profile.company_name}</span>}
       </div>
     )
   }
