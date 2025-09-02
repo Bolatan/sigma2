@@ -53,6 +53,7 @@ export async function updateSession(request: NextRequest) {
 
   const handleRoleBasedRedirect = () => {
     const { pathname } = request.nextUrl
+    const publicRoutes = ["/auth/login", "/auth/register", "/"]
 
     if (pathname === "/") {
       switch (userRole) {
@@ -63,6 +64,7 @@ export async function updateSession(request: NextRequest) {
         case "client":
           return NextResponse.redirect(new URL("/client", request.url))
         default:
+          // If user has no role and is at the root, send them to login.
           return NextResponse.redirect(new URL("/auth/login", request.url))
       }
     }
@@ -84,7 +86,11 @@ export async function updateSession(request: NextRequest) {
         }
         break
       default:
-        return NextResponse.redirect(new URL("/auth/login", request.url))
+        // For users without a role, or an unknown role.
+        // Prevent redirect loop if they are already on a public page.
+        if (!publicRoutes.includes(pathname)) {
+          return NextResponse.redirect(new URL("/auth/login", request.url))
+        }
     }
 
     return null
