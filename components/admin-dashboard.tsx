@@ -70,6 +70,7 @@ export function AdminDashboard() {
               </CardContent>
             </Card>
 
+
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Active Users</CardTitle>
@@ -114,6 +115,7 @@ export function AdminDashboard() {
               <TabsTrigger value="audit">Audit Logs</TabsTrigger>
             </TabsList>
 
+
             <TabsContent value="surveys">
               <SurveyList isAdmin={true} />
             </TabsContent>
@@ -139,6 +141,7 @@ export function AdminDashboard() {
             </TabsContent>
           </Tabs>
         </div>
+
       </div>
     </>
   )

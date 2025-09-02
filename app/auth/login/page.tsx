@@ -46,17 +46,7 @@ export default function LoginPage() {
       })
       if (error) throw error
 
-      // Get user profile to determine redirect
-      const { data: profile } = await supabase.from("profiles").select("role").single()
-
-      // Redirect based on role
-      if (profile?.role === "admin") {
-        router.push("/admin")
-      } else if (profile?.role === "agent") {
-        router.push("/agent")
-      } else {
-        router.push("/client")
-      }
+      router.push("/")
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "An error occurred")
     } finally {
