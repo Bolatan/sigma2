@@ -42,13 +42,20 @@ export default function LoginPage() {
         email = foundEmail
       }
 
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data: signInData, error } = await supabase.auth.signInWithPassword({
         email: email.toLowerCase(),
         password,
       })
-      if (error) throw error
+      if (error) {
+        throw error
+      }
+
+      if (!signInData.user) {
+        throw new Error("User not found after sign in.")
+      }
 
       router.refresh()
+
 
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "An error occurred")
