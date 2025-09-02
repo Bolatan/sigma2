@@ -1,6 +1,6 @@
 -- Create a function to securely get the email for a given username
 -- This is needed for the login form, as RLS prevents unauthenticated users from reading the profiles table.
-CREATE OR REPLACE FUNCTION public.get_email_for_username(p_username TEXT)
+CREATE OR REPLACE FUNCTION public.get_email_for_username(p_username CITEXT)
 RETURNS TEXT
 LANGUAGE plpgsql
 SECURITY DEFINER
