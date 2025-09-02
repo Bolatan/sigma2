@@ -34,38 +34,65 @@ export async function updateSession(request: NextRequest) {
     },
   )
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { data: { user } } = await supabase.auth.getUser()
 
-  const publicRoutes = ["/auth/login", "/auth/register", "/"]
-  const isPublicRoute = publicRoutes.includes(request.nextUrl.pathname)
+  if (!user) {
+    const publicRoutes = ["/auth/login", "/auth/register", "/"]
+    const isPublicRoute = publicRoutes.includes(request.nextUrl.pathname)
+    if (!isPublicRoute) {
+      const url = request.nextUrl.clone()
+      url.pathname = "/auth/login"
+      return NextResponse.redirect(url)
+    }
+    return supabaseResponse
+  }
 
-  if (user) {
-    const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
-    const userRole = profile?.role
-    const url = request.nextUrl.clone()
+  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
+  const userRole = profile?.role
+  const url = request.nextUrl.clone()
+
+  const handleRoleBasedRedirect = () => {
     const { pathname } = request.nextUrl
 
-    if (userRole === "admin" && !request.nextUrl.pathname.startsWith("/admin")) {
-      url.pathname = "/admin"
-      return NextResponse.redirect(url)
-    } else if (
-      userRole === "agent" &&
-      !request.nextUrl.pathname.startsWith("/agent") &&
-      !request.nextUrl.pathname.startsWith("/survey")
-    ) {
-      url.pathname = "/agent"
-      return NextResponse.redirect(url)
-    } else if (userRole === "client" && !request.nextUrl.pathname.startsWith("/client")) {
-      url.pathname = "/client"
-      return NextResponse.redirect(url)
-
+    if (pathname === "/") {
+      switch (userRole) {
+        case "admin":
+          return NextResponse.redirect(new URL("/admin", request.url))
+        case "agent":
+          return NextResponse.redirect(new URL("/agent", request.url))
+        case "client":
+          return NextResponse.redirect(new URL("/client", request.url))
+        default:
+          return NextResponse.redirect(new URL("/auth/login", request.url))
+      }
     }
-  } else if (!isPublicRoute) {
-    const url = request.nextUrl.clone()
-    url.pathname = "/auth/login"
-    return NextResponse.redirect(url)
+
+    switch (userRole) {
+      case "admin":
+        if (!pathname.startsWith("/admin")) {
+          return NextResponse.redirect(new URL("/admin", request.url))
+        }
+        break
+      case "agent":
+        if (!pathname.startsWith("/agent") && !pathname.startsWith("/survey")) {
+          return NextResponse.redirect(new URL("/agent", request.url))
+        }
+        break
+      case "client":
+        if (!pathname.startsWith("/client")) {
+          return NextResponse.redirect(new URL("/client", request.url))
+        }
+        break
+      default:
+        return NextResponse.redirect(new URL("/auth/login", request.url))
+    }
+
+    return null
+  }
+
+  const redirectResponse = handleRoleBasedRedirect()
+  if (redirectResponse) {
+    return redirectResponse
   }
 
   return supabaseResponse
