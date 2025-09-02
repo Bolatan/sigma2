@@ -40,7 +40,7 @@ export default function RegisterPage() {
 
     try {
       const { error } = await supabase.auth.signUp({
-        email: formData.email,
+        email: formData.email.toLowerCase(),
         password: formData.password,
         options: {
           data: {
