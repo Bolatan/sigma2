@@ -47,20 +47,19 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone()
     const { pathname } = request.nextUrl
 
-    if (userRole === "admin" && !request.nextUrl.pathname.startsWith("/admin")) {
+    if (userRole?.toLowerCase() === "admin" && !request.nextUrl.pathname.startsWith("/admin")) {
       url.pathname = "/admin"
       return NextResponse.redirect(url)
     } else if (
-      userRole === "agent" &&
+      userRole?.toLowerCase() === "agent" &&
       !request.nextUrl.pathname.startsWith("/agent") &&
       !request.nextUrl.pathname.startsWith("/survey")
     ) {
       url.pathname = "/agent"
       return NextResponse.redirect(url)
-    } else if (userRole === "client" && !request.nextUrl.pathname.startsWith("/client")) {
+    } else if (userRole?.toLowerCase() === "client" && !request.nextUrl.pathname.startsWith("/client")) {
       url.pathname = "/client"
       return NextResponse.redirect(url)
-
     }
   } else if (!isPublicRoute) {
     const url = request.nextUrl.clone()

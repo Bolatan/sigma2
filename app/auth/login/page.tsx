@@ -55,16 +55,21 @@ export default function LoginPage() {
 
       if (profileError) throw profileError
 
-      const role = profile?.role
+      const role = profile?.role?.toLowerCase()
 
-      if (role === "admin") {
-        router.push("/admin")
-      } else if (role === "agent") {
-        router.push("/agent")
-      } else if (role === "client") {
-        router.push("/client")
-      } else {
-        router.push("/") // Fallback to home page if role is not defined
+      switch (role) {
+        case "admin":
+          router.push("/admin")
+          break
+        case "agent":
+          router.push("/agent")
+          break
+        case "client":
+          router.push("/client")
+          break
+        default:
+          router.push("/") // Fallback to home page if role is not defined
+          break
       }
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "An error occurred")

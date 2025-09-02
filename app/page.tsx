@@ -13,13 +13,16 @@ export default async function HomePage() {
     const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
 
     if (profile) {
-      switch (profile.role) {
+      switch (profile.role.toLowerCase()) {
         case "admin":
           redirect("/admin")
+          break
         case "agent":
           redirect("/agent")
+          break
         case "client":
           redirect("/client")
+          break
         default:
           break
       }
