@@ -54,28 +54,8 @@ export default function LoginPage() {
         throw new Error("User not found after sign in.")
       }
 
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", signInData.user.id)
-        .single()
+      router.refresh()
 
-      const userRole = profile?.role
-
-      switch (userRole) {
-        case "admin":
-          router.push("/admin")
-          break
-        case "agent":
-          router.push("/agent")
-          break
-        case "client":
-          router.push("/client")
-          break
-        default:
-          router.push("/")
-          break
-      }
 
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "An error occurred")
