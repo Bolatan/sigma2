@@ -25,25 +25,25 @@ export default function LoginPage() {
     setError(null)
 
     try {
-      const lowercasedIdentifier = identifier.toLowerCase()
-      let email = lowercasedIdentifier
-
+      let email: string;
       // Basic check to see if the identifier is a username or email
-      if (!lowercasedIdentifier.includes("@")) {
+      if (!identifier.includes("@")) {
         // It's a username, so we need to get the email from the profiles table using the secure RPC function
         const { data: foundEmail, error: rpcError } = await supabase.rpc(
           "get_email_for_username",
-          { p_username: lowercasedIdentifier }
+          { p_username: identifier.toLowerCase() }
         )
 
         if (rpcError || !foundEmail) {
           throw new Error("User not found")
         }
         email = foundEmail
+      } else {
+        email = identifier
       }
 
       const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
-        email: email.toLowerCase(),
+        email: email,
         password,
       })
       if (signInError) throw signInError
