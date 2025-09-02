@@ -62,6 +62,7 @@ export default function LoginPage() {
         return
       }
 
+
       const userRole = profile?.role
       const roleRedirects: { [key: string]: string } = {
         admin: "/admin",
