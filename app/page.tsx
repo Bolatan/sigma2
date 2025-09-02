@@ -19,12 +19,16 @@ export default async function HomePage() {
           </div>
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Button asChild size="lg" className="h-12 px-8">
-              <Link href="/auth/login">Sign In</Link>
-            </Button>
-            <Button asChild variant="outline" size="lg" className="h-12 px-8 bg-transparent">
-              <Link href="/auth/register">Get Started</Link>
-            </Button>
+            <Link href="/auth/login">
+              <Button size="lg" className="h-12 px-8">
+                Sign In
+              </Button>
+            </Link>
+            <Link href="/auth/register">
+              <Button variant="outline" size="lg" className="h-12 px-8 bg-transparent">
+                Get Started
+              </Button>
+            </Link>
           </div>
 
           <div className="grid md:grid-cols-3 gap-8 mt-16">
