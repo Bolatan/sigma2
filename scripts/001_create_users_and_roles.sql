@@ -57,7 +57,7 @@ BEGIN
   VALUES (
     NEW.id,
     NEW.email,
-    NEW.raw_user_meta_data ->> 'username',
+    COALESCE(NEW.raw_user_meta_data ->> 'username', split_part(NEW.email, '@', 1)),
     COALESCE(NEW.raw_user_meta_data ->> 'full_name', ''),
     COALESCE((NEW.raw_user_meta_data ->> 'role')::user_role, 'client'),
     COALESCE(NEW.raw_user_meta_data ->> 'company_name', '')
