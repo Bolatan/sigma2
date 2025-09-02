@@ -40,13 +40,32 @@ export default function LoginPage() {
         email = foundEmail
       }
 
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
         email,
         password,
       })
-      if (error) throw error
+      if (signInError) throw signInError
+      if (!signInData.user) throw new Error("User not found after sign in")
 
-      router.push("/")
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", signInData.user.id)
+        .single()
+
+      if (profileError) throw profileError
+
+      const role = profile?.role
+
+      if (role === "admin") {
+        router.push("/admin")
+      } else if (role === "agent") {
+        router.push("/agent")
+      } else if (role === "client") {
+        router.push("/client")
+      } else {
+        router.push("/") // Fallback to home page if role is not defined
+      }
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "An error occurred")
     } finally {
