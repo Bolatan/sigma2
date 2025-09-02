@@ -12,7 +12,7 @@ BEGIN
   -- to fetch the email for the login process.
   SELECT email INTO v_email
   FROM public.profiles
-  WHERE LOWER(username) = LOWER(p_username);
+  WHERE username = p_username;
 
   RETURN v_email;
 END;
