@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { createCompany, updateCompany } from "@/app/admin/companies/actions"
+import { toast } from "sonner"
 
 type Company = {
   id: string
@@ -47,11 +48,11 @@ export function CompanyFormDialog({ isOpen, onOpenChange, onCompanyAction, compa
 
       const result = await action(formData)
       if (result.success) {
-        alert(result.message)
+        toast.success(result.message)
         onCompanyAction()
         onOpenChange(false)
       } else {
-        alert(`Error: ${result.message}`)
+        toast.error(result.message)
       }
     })
   }

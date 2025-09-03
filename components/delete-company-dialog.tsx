@@ -12,6 +12,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { deleteCompany } from "@/app/admin/companies/actions"
+import { toast } from "sonner"
 
 interface DeleteCompanyDialogProps {
   companyId: string
@@ -34,11 +35,11 @@ export function DeleteCompanyDialog({
     startTransition(async () => {
       const result = await deleteCompany(companyId)
       if (result.success) {
-        alert(result.message)
+        toast.success(result.message)
         onCompanyDeleted()
         onOpenChange(false)
       } else {
-        alert(`Error: ${result.message}`)
+        toast.error(result.message)
       }
     })
   }
