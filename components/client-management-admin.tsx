@@ -12,12 +12,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { AddClientAdminDialog } from "./add-client-admin-dialog"
+import { ClientFormDialog } from "./client-form-dialog"
+import { DeleteClientDialog } from "./delete-client-dialog"
 
 type Client = {
   id: string
   full_name: string
   email: string
+  company_id: string | null
   companies: {
     name: string
   } | null
@@ -26,6 +28,9 @@ type Client = {
 export function ClientManagementAdmin() {
   const [clients, setClients] = useState<Client[]>([])
   const [loading, setLoading] = useState(true)
+  const [isFormOpen, setIsFormOpen] = useState(false)
+  const [editingClient, setEditingClient] = useState<Client | null>(null)
+  const [deletingClient, setDeletingClient] = useState<Client | null>(null)
   const supabase = createClient()
 
   useEffect(() => {
@@ -42,7 +47,9 @@ export function ClientManagementAdmin() {
           id,
           full_name,
           email,
-          companies!company_id(name)
+          company_id,
+          companies(name)
+
         `
         )
         .eq("role", "client")
@@ -56,6 +63,20 @@ export function ClientManagementAdmin() {
     }
   }
 
+  const handleAddClick = () => {
+    setEditingClient(null)
+    setIsFormOpen(true)
+  }
+
+  const handleEditClick = (client: Client) => {
+    setEditingClient(client)
+    setIsFormOpen(true)
+  }
+
+  const handleDeleteClick = (client: Client) => {
+    setDeletingClient(client)
+  }
+
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
@@ -63,7 +84,7 @@ export function ClientManagementAdmin() {
           <CardTitle>Client User Management</CardTitle>
           <CardDescription>Manage client users and their company assignments.</CardDescription>
         </div>
-        <AddClientAdminDialog onClientAdded={fetchClients} />
+        <Button onClick={handleAddClick}>Add Client</Button>
       </CardHeader>
       <CardContent>
         {loading ? (
@@ -93,8 +114,13 @@ export function ClientManagementAdmin() {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem>Edit</DropdownMenuItem>
-                        <DropdownMenuItem className="text-destructive">Delete</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleEditClick(client)}>Edit</DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="text-destructive"
+                          onClick={() => handleDeleteClick(client)}
+                        >
+                          Delete
+                        </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>
@@ -104,6 +130,21 @@ export function ClientManagementAdmin() {
           </Table>
         )}
       </CardContent>
+      <ClientFormDialog
+        isOpen={isFormOpen}
+        onOpenChange={setIsFormOpen}
+        onClientAdded={fetchClients}
+        client={editingClient}
+      />
+      {deletingClient && (
+        <DeleteClientDialog
+          isOpen={!!deletingClient}
+          onOpenChange={(isOpen) => !isOpen && setDeletingClient(null)}
+          clientId={deletingClient.id}
+          clientName={deletingClient.full_name}
+          onClientDeleted={fetchClients}
+        />
+      )}
     </Card>
   )
 }

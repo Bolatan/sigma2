@@ -115,7 +115,7 @@ export function CompanyManagement() {
       <CompanyFormDialog
         isOpen={isFormOpen}
         onOpenChange={setIsFormOpen}
-        onCompanyAdded={fetchCompanies}
+        onCompanyAction={fetchCompanies}
         company={editingCompany}
       />
       {deletingCompany && (

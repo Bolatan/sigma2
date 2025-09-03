@@ -1,7 +1,6 @@
 "use client"
 
-import { useState } from "react"
-import { createClient } from "@/lib/supabase/client"
+import { useTransition } from "react"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,7 +11,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Button } from "./ui/button"
+import { deleteCompany } from "@/app/admin/companies/actions"
 
 interface DeleteCompanyDialogProps {
   companyId: string
@@ -29,22 +28,19 @@ export function DeleteCompanyDialog({
   isOpen,
   onOpenChange,
 }: DeleteCompanyDialogProps) {
-  const [isDeleting, setIsDeleting] = useState(false)
-  const supabase = createClient()
+  const [isPending, startTransition] = useTransition()
 
   const handleDelete = async () => {
-    setIsDeleting(true)
-    try {
-      const { error } = await supabase.from("companies").delete().eq("id", companyId)
-      if (error) throw error
-      alert("Company deleted successfully!")
-      onCompanyDeleted()
-      onOpenChange(false)
-    } catch (error: any) {
-      alert(error.message)
-    } finally {
-      setIsDeleting(false)
-    }
+    startTransition(async () => {
+      const result = await deleteCompany(companyId)
+      if (result.success) {
+        alert(result.message)
+        onCompanyDeleted()
+        onOpenChange(false)
+      } else {
+        alert(`Error: ${result.message}`)
+      }
+    })
   }
 
   return (
@@ -57,9 +53,9 @@ export function DeleteCompanyDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={handleDelete} disabled={isDeleting}>
-            {isDeleting ? "Deleting..." : "Yes, delete company"}
+          <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={handleDelete} disabled={isPending}>
+            {isPending ? "Deleting..." : "Yes, delete company"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
