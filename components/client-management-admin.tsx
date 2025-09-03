@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import { useRouter } from "next/navigation"
+import { useState, useEffect } from "react"
+import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -25,20 +25,41 @@ type Client = {
   } | null
 }
 
-type ClientManagementAdminProps = {
-  initialClients: Client[]
-}
-
-export function ClientManagementAdmin({ initialClients }: ClientManagementAdminProps) {
-  const router = useRouter()
+export function ClientManagementAdmin() {
+  const [clients, setClients] = useState<Client[]>([])
+  const [loading, setLoading] = useState(true)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingClient, setEditingClient] = useState<Client | null>(null)
   const [deletingClient, setDeletingClient] = useState<Client | null>(null)
+  const supabase = createClient()
 
-  const clients = initialClients || []
+  useEffect(() => {
+    fetchClients()
+  }, [])
 
-  const refreshClients = () => {
-    router.refresh()
+  const fetchClients = async () => {
+    try {
+      setLoading(true)
+      const { data, error } = await supabase
+        .from("profiles")
+        .select(
+          `
+          id,
+          full_name,
+          email,
+          company_id,
+          companies(name)
+        `
+        )
+        .eq("role", "client")
+
+      if (error) throw error
+      if (data) setClients(data as any)
+    } catch (error) {
+      console.error("Error fetching clients:", error)
+    } finally {
+      setLoading(false)
+    }
   }
 
   const handleAddClick = () => {
@@ -65,49 +86,53 @@ export function ClientManagementAdmin({ initialClients }: ClientManagementAdminP
         <Button onClick={handleAddClick}>Add Client</Button>
       </CardHeader>
       <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Company</TableHead>
-              <TableHead>Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {clients.map((client) => (
-              <TableRow key={client.id}>
-                <TableCell>{client.full_name}</TableCell>
-                <TableCell>{client.email}</TableCell>
-                <TableCell>{client.companies?.name || "N/A"}</TableCell>
-                <TableCell>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" className="h-8 w-8 p-0">
-                        <span className="sr-only">Open menu</span>
-                        <MoreHorizontal className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={() => handleEditClick(client)}>Edit</DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="text-destructive"
-                        onClick={() => handleDeleteClick(client)}
-                      >
-                        Delete
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableCell>
+        {loading ? (
+          <p>Loading clients...</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Company</TableHead>
+                <TableHead>Actions</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {clients.map((client) => (
+                <TableRow key={client.id}>
+                  <TableCell>{client.full_name}</TableCell>
+                  <TableCell>{client.email}</TableCell>
+                  <TableCell>{client.companies?.name || "N/A"}</TableCell>
+                  <TableCell>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" className="h-8 w-8 p-0">
+                          <span className="sr-only">Open menu</span>
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => handleEditClick(client)}>Edit</DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="text-destructive"
+                          onClick={() => handleDeleteClick(client)}
+                        >
+                          Delete
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
       </CardContent>
       <ClientFormDialog
         isOpen={isFormOpen}
         onOpenChange={setIsFormOpen}
-        onClientAdded={refreshClients}
+        onClientAdded={fetchClients}
         client={editingClient}
       />
       {deletingClient && (
@@ -116,7 +141,7 @@ export function ClientManagementAdmin({ initialClients }: ClientManagementAdminP
           onOpenChange={(isOpen) => !isOpen && setDeletingClient(null)}
           clientId={deletingClient.id}
           clientName={deletingClient.full_name}
-          onClientDeleted={refreshClients}
+          onClientDeleted={fetchClients}
         />
       )}
     </Card>

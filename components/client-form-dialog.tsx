@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useTransition } from "react"
-import { createClient as createSupabaseClient } from "@/lib/supabase/client"
+import { createClient } from "@/lib/supabase/client"
 import {
   Dialog,
   DialogContent,
@@ -15,7 +15,6 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { createClient as createClientAction, updateClient } from "@/app/admin/clients/actions"
 import { toast } from "sonner"
-
 
 type Company = {
   id: string
@@ -43,7 +42,7 @@ export function ClientFormDialog({ isOpen, onOpenChange, onClientAdded, client }
   const [password, setPassword] = useState("")
   const [selectedCompany, setSelectedCompany] = useState<string | undefined>(undefined)
   const [companies, setCompanies] = useState<Company[]>([])
-  const supabase = createSupabaseClient()
+  const supabase = createClient()
 
   const isEditMode = client !== null
 

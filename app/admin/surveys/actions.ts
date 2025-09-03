@@ -2,6 +2,7 @@
 
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
+import { logAdminAction } from "@/lib/audit"
 
 export async function deleteSurvey(surveyId: string) {
   const supabase = createSupabaseServerClient()
@@ -20,6 +21,7 @@ export async function deleteSurvey(surveyId: string) {
     return { success: false, message: `Failed to delete survey: ${error.message}` }
   }
 
+  await logAdminAction(supabase, user.id, "delete_survey", { surveyId })
   revalidatePath("/admin")
   return { success: true, message: "Survey deleted successfully." }
 }
