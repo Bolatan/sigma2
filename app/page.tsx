@@ -21,12 +21,7 @@ export default async function HomePage() {
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link href="/auth/login">
               <Button size="lg" className="h-12 px-8">
-                Sign In
-              </Button>
-            </Link>
-            <Link href="/auth/register">
-              <Button variant="outline" size="lg" className="h-12 px-8 bg-transparent">
-                Get Started
+                Sign In & Get Started
               </Button>
             </Link>
           </div>

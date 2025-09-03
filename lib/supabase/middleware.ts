@@ -37,6 +37,8 @@ export async function updateSession(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
 
   if (!user) {
+    // Public routes that do not require authentication
+    // Self-registration is disabled, so /auth/register is not included here
     const publicRoutes = ["/auth/login", "/"]
     const isPublicRoute = publicRoutes.includes(request.nextUrl.pathname)
     if (!isPublicRoute) {
@@ -53,7 +55,9 @@ export async function updateSession(request: NextRequest) {
 
   const handleRoleBasedRedirect = () => {
     const { pathname } = request.nextUrl
-    const publicRoutes = ["/auth/login", "/auth/register", "/"]
+    // Public routes for authenticated users without a role
+    // Self-registration is disabled, so /auth/register is not included here
+    const publicRoutes = ["/auth/login", "/"]
 
     if (pathname === "/") {
       // If user has no role, let them stay on the public homepage.
