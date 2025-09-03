@@ -124,6 +124,15 @@ export function SurveyBuilder() {
     const supabase = createClient()
 
     try {
+      // Get current user
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+
+      if (!user) {
+        throw new Error("User not authenticated")
+      }
+
       // Create survey
       const { data: surveyData, error: surveyError } = await supabase
         .from("surveys")
@@ -132,6 +141,7 @@ export function SurveyBuilder() {
           description: survey.description,
           status,
           project_id: selectedProjectId,
+          agent_id: user.id,
         })
         .select()
         .single()
