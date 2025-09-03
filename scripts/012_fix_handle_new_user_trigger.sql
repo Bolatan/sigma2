@@ -20,8 +20,8 @@ BEGIN
 
     -- If company does not exist, create it
     IF v_company_id IS NULL THEN
-      INSERT INTO public.companies (name)
-      VALUES (NEW.raw_user_meta_data ->> 'company_name')
+      INSERT INTO public.companies (name, created_by)
+      VALUES (NEW.raw_user_meta_data ->> 'company_name', NEW.id)
       RETURNING id INTO v_company_id;
     END IF;
   END IF;
