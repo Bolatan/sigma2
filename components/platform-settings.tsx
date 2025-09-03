@@ -8,33 +8,73 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Save, Globe, Mail, Shield, Database, Palette } from "lucide-react"
+import { Save, Globe, Mail, Shield, Database, Palette, Loader2 } from "lucide-react"
 
 export function PlatformSettings() {
-  const [initialSettings, setInitialSettings] = useState({
-    siteName: "Marketing Survey Platform",
-    siteDescription: "Professional survey and analytics platform",
-    allowRegistration: true,
-    requireEmailVerification: true,
-    maxSurveysPerUser: 50,
-    dataRetentionDays: 365,
-    enableAnalytics: true,
-    maintenanceMode: false,
-  });
-
-  const [settings, setSettings] = useState(initialSettings);
+  const [initialSettings, setInitialSettings] = useState<any>({});
+  const [settings, setSettings] = useState<any>({});
   const [isChanged, setIsChanged] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    const fetchSettings = async () => {
+      setIsLoading(true);
+      try {
+        const response = await fetch('/api/platform-settings');
+        const data = await response.json();
+        setSettings(data);
+        setInitialSettings(data);
+      } catch (error) {
+        console.error("Failed to fetch settings", error);
+        // Handle error (e.g., show a toast message)
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchSettings();
+  }, []);
 
   useEffect(() => {
     const hasChanged = JSON.stringify(initialSettings) !== JSON.stringify(settings);
     setIsChanged(hasChanged);
   }, [settings, initialSettings]);
 
-  const handleSaveChanges = () => {
-    console.log("Saving settings:", settings);
-    setInitialSettings(settings);
-    // Here you would typically make an API call to save the settings
+  const handleSaveChanges = async () => {
+    setIsSaving(true);
+    try {
+      const response = await fetch('/api/platform-settings', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(settings),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to save settings');
+      }
+
+      const data = await response.json();
+      if (data.success) {
+        setInitialSettings(settings);
+      }
+    } catch (error) {
+      console.error("Failed to save settings", error);
+      // Handle error (e.g., show a toast message)
+    } finally {
+      setIsSaving(false);
+    }
   };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="w-8 h-8 animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -43,9 +83,18 @@ export function PlatformSettings() {
           <h2 className="text-2xl font-bold">Platform Settings</h2>
           <p className="text-muted-foreground">Configure global platform settings and preferences</p>
         </div>
-        <Button onClick={handleSaveChanges} disabled={!isChanged}>
-          <Save className="w-4 h-4 mr-2" />
-          Save Changes
+        <Button onClick={handleSaveChanges} disabled={!isChanged || isSaving}>
+          {isSaving ? (
+            <>
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              Saving...
+            </>
+          ) : (
+            <>
+              <Save className="w-4 h-4 mr-2" />
+              Save Changes
+            </>
+          )}
         </Button>
       </div>
 
@@ -72,7 +121,7 @@ export function PlatformSettings() {
                 <Label htmlFor="siteName">Site Name</Label>
                 <Input
                   id="siteName"
-                  value={settings.siteName}
+                  value={settings.siteName || ''}
                   onChange={(e) => setSettings({ ...settings, siteName: e.target.value })}
                 />
               </div>
@@ -80,7 +129,7 @@ export function PlatformSettings() {
                 <Label htmlFor="siteDescription">Site Description</Label>
                 <Textarea
                   id="siteDescription"
-                  value={settings.siteDescription}
+                  value={settings.siteDescription || ''}
                   onChange={(e) => setSettings({ ...settings, siteDescription: e.target.value })}
                 />
               </div>
@@ -201,7 +250,7 @@ export function PlatformSettings() {
                 <Palette className="w-5 h-5" />
                 Branding & Appearance
               </CardTitle>
-              <CardDescription>Customize the platform&apos;s visual appearance</CardDescription>
+              <CardDescription>Customize the platform's visual appearance</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-2">
@@ -235,7 +284,7 @@ export function PlatformSettings() {
                 <Input
                   id="maxSurveys"
                   type="number"
-                  value={settings.maxSurveysPerUser}
+                  value={settings.maxSurveysPerUser || 0}
                   onChange={(e) => setSettings({ ...settings, maxSurveysPerUser: Number.parseInt(e.target.value) })}
                 />
               </div>
@@ -248,7 +297,7 @@ export function PlatformSettings() {
                 <Input
                   id="dataRetention"
                   type="number"
-                  value={settings.dataRetentionDays}
+                  value={settings.dataRetentionDays || 0}
                   onChange={(e) => setSettings({ ...settings, dataRetentionDays: Number.parseInt(e.target.value) })}
                 />
               </div>
