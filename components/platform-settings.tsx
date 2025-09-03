@@ -1,5 +1,5 @@
 "use client"
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Save, Globe, Mail, Shield, Database, Palette } from "lucide-react"
 
 export function PlatformSettings() {
-  const [settings, setSettings] = useState({
+  const [initialSettings, setInitialSettings] = useState({
     siteName: "Marketing Survey Platform",
     siteDescription: "Professional survey and analytics platform",
     allowRegistration: true,
@@ -20,7 +20,21 @@ export function PlatformSettings() {
     dataRetentionDays: 365,
     enableAnalytics: true,
     maintenanceMode: false,
-  })
+  });
+
+  const [settings, setSettings] = useState(initialSettings);
+  const [isChanged, setIsChanged] = useState(false);
+
+  useEffect(() => {
+    const hasChanged = JSON.stringify(initialSettings) !== JSON.stringify(settings);
+    setIsChanged(hasChanged);
+  }, [settings, initialSettings]);
+
+  const handleSaveChanges = () => {
+    console.log("Saving settings:", settings);
+    setInitialSettings(settings);
+    // Here you would typically make an API call to save the settings
+  };
 
   return (
     <div className="space-y-6">
@@ -29,7 +43,7 @@ export function PlatformSettings() {
           <h2 className="text-2xl font-bold">Platform Settings</h2>
           <p className="text-muted-foreground">Configure global platform settings and preferences</p>
         </div>
-        <Button>
+        <Button onClick={handleSaveChanges} disabled={!isChanged}>
           <Save className="w-4 h-4 mr-2" />
           Save Changes
         </Button>
@@ -187,7 +201,7 @@ export function PlatformSettings() {
                 <Palette className="w-5 h-5" />
                 Branding & Appearance
               </CardTitle>
-              <CardDescription>Customize the platform's visual appearance</CardDescription>
+              <CardDescription>Customize the platform&apos;s visual appearance</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-2">
