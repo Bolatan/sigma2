@@ -1,5 +1,5 @@
 "use client"
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -8,67 +8,83 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Search, Filter, Download, Eye } from "lucide-react"
 
-interface AuditLog {
-  timestamp: string
-  event_message: string
-}
-
 export function AuditLogs() {
   const [searchTerm, setSearchTerm] = useState("")
-  const [logs, setLogs] = useState<AuditLog[]>([])
-  const [loading, setLoading] = useState(true)
+  const [actionFilter, setActionFilter] = useState("all")
+  const [userFilter, setUserFilter] = useState("all")
 
-  useEffect(() => {
-    async function fetchLogs() {
-      try {
-        setLoading(true)
-        const response = await fetch("/api/audit-logs")
-        if (!response.ok) {
-          throw new Error("Failed to fetch audit logs")
-        }
-        const data = await response.json()
-        setLogs(data)
-      } catch (error) {
-        console.error(error)
-      } finally {
-        setLoading(false)
-      }
-    }
-    fetchLogs()
-  }, [])
+  // Mock audit log data
+  const auditLogs = [
+    {
+      id: 1,
+      timestamp: "2024-01-15 14:30:25",
+      user: "john@company.com",
+      action: "survey_created",
+      resource: "Customer Satisfaction Survey",
+      details: "Created new survey with 12 questions",
+      ipAddress: "192.168.1.100",
+      userAgent: "Chrome 120.0.0.0",
+    },
+    {
+      id: 2,
+      timestamp: "2024-01-15 14:25:12",
+      user: "sarah@agency.com",
+      action: "user_login",
+      resource: "Authentication",
+      details: "Successful login",
+      ipAddress: "192.168.1.101",
+      userAgent: "Firefox 121.0.0.0",
+    },
+    {
+      id: 3,
+      timestamp: "2024-01-15 14:20:45",
+      user: "admin@platform.com",
+      action: "user_role_changed",
+      resource: "mike@client.com",
+      details: "Changed role from client to agent",
+      ipAddress: "192.168.1.102",
+      userAgent: "Safari 17.2.0",
+    },
+    {
+      id: 4,
+      timestamp: "2024-01-15 14:15:33",
+      user: "lisa@client2.com",
+      action: "survey_response",
+      resource: "Product Feedback Survey",
+      details: "Submitted survey response",
+      ipAddress: "192.168.1.103",
+      userAgent: "Chrome 120.0.0.0",
+    },
+    {
+      id: 5,
+      timestamp: "2024-01-15 14:10:18",
+      user: "john@company.com",
+      action: "settings_updated",
+      resource: "Platform Settings",
+      details: "Updated email configuration",
+      ipAddress: "192.168.1.100",
+      userAgent: "Chrome 120.0.0.0",
+    },
+  ]
 
-  const parseAuditMessage = (message: string) => {
-    const parts = message.split(",")
-    const auditType = parts[0]?.split(":")[1]?.trim()
-    const statementType = parts[3]?.trim()
-    const objectType = parts[4]?.trim()
-    const objectName = parts[5]?.trim()
-    const statement = parts[7]?.trim()
-    return {
-      auditType,
-      statementType,
-      objectType,
-      objectName,
-      statement,
+  const getActionBadgeColor = (action: string) => {
+    switch (action) {
+      case "user_login":
+        return "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+      case "survey_created":
+        return "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
+      case "user_role_changed":
+        return "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200"
+      case "settings_updated":
+        return "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200"
+      case "survey_response":
+        return "bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-200"
+      default:
+        return "bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200"
     }
   }
 
-  const getActionBadgeColor = (action?: string) => {
-    if (!action) return "bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200"
-    if (action.includes("SELECT")) {
-      return "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
-    }
-    if (action.includes("INSERT") || action.includes("UPDATE") || action.includes("DELETE")) {
-      return "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-    }
-    if (action.includes("CREATE") || action.includes("ALTER") || action.includes("DROP")) {
-      return "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200"
-    }
-    return "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200"
-  }
-
-  const formatAction = (action?: string) => {
-    if (!action) return "Unknown"
+  const formatAction = (action: string) => {
     return action
       .split("_")
       .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
@@ -104,45 +120,68 @@ export function AuditLogs() {
                 className="pl-10"
               />
             </div>
+            <Select value={actionFilter} onValueChange={setActionFilter}>
+              <SelectTrigger className="w-40">
+                <Filter className="w-4 h-4 mr-2" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Actions</SelectItem>
+                <SelectItem value="user_login">Login</SelectItem>
+                <SelectItem value="survey_created">Survey Created</SelectItem>
+                <SelectItem value="user_role_changed">Role Changed</SelectItem>
+                <SelectItem value="settings_updated">Settings</SelectItem>
+                <SelectItem value="survey_response">Responses</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={userFilter} onValueChange={setUserFilter}>
+              <SelectTrigger className="w-40">
+                <SelectValue placeholder="All Users" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Users</SelectItem>
+                <SelectItem value="admin">Admins</SelectItem>
+                <SelectItem value="agent">Agents</SelectItem>
+                <SelectItem value="client">Clients</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Timestamp</TableHead>
+                <TableHead>User</TableHead>
                 <TableHead>Action</TableHead>
-                <TableHead>Type</TableHead>
                 <TableHead>Resource</TableHead>
-                <TableHead>Statement</TableHead>
+                <TableHead>IP Address</TableHead>
+                <TableHead className="w-12"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {loading ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center">
-                    Loading...
+              {auditLogs.map((log) => (
+                <TableRow key={log.id}>
+                  <TableCell className="font-mono text-sm">{log.timestamp}</TableCell>
+                  <TableCell>
+                    <div className="font-medium">{log.user}</div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge className={getActionBadgeColor(log.action)}>{formatAction(log.action)}</Badge>
+                  </TableCell>
+                  <TableCell>
+                    <div>
+                      <div className="font-medium">{log.resource}</div>
+                      <div className="text-sm text-muted-foreground">{log.details}</div>
+                    </div>
+                  </TableCell>
+                  <TableCell className="font-mono text-sm">{log.ipAddress}</TableCell>
+                  <TableCell>
+                    <Button variant="ghost" size="sm">
+                      <Eye className="w-4 h-4" />
+                    </Button>
                   </TableCell>
                 </TableRow>
-              ) : (
-                logs
-                  .filter((log) => log.event_message.toLowerCase().includes(searchTerm.toLowerCase()))
-                  .map((log) => {
-                    const parsed = parseAuditMessage(log.event_message)
-                    return (
-                      <TableRow key={log.timestamp}>
-                        <TableCell className="font-mono text-sm">{new Date(log.timestamp).toLocaleString()}</TableCell>
-                        <TableCell>
-                          <Badge className={getActionBadgeColor(parsed.statementType)}>
-                            {formatAction(parsed.statementType)}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>{parsed.objectType}</TableCell>
-                        <TableCell>{parsed.objectName}</TableCell>
-                        <TableCell className="font-mono text-sm">{parsed.statement}</TableCell>
-                      </TableRow>
-                    )
-                  })
-              )}
+              ))}
             </TableBody>
           </Table>
         </CardContent>

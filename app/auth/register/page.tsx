@@ -19,6 +19,7 @@ export default function RegisterPage() {
     confirmPassword: "",
     username: "",
     fullName: "",
+    companyName: "",
     role: "client" as "admin" | "agent" | "client",
   })
   const [error, setError] = useState<string | null>(null)
@@ -46,6 +47,7 @@ export default function RegisterPage() {
           data: {
             username: formData.username,
             full_name: formData.fullName,
+            company_name: formData.companyName,
             role: formData.role,
           },
         },
@@ -109,6 +111,15 @@ export default function RegisterPage() {
                     </SelectContent>
                   </Select>
                 </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="companyName">Company Name</Label>
+                <Input
+                  id="companyName"
+                  placeholder="Acme Corp"
+                  value={formData.companyName}
+                  onChange={(e) => setFormData({ ...formData, companyName: e.target.value })}
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>

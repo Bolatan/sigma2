@@ -231,14 +231,14 @@ export function SurveyBuilder() {
               <div className="space-y-2">
                 <Label htmlFor="project">Project</Label>
                 <Select
-                  value={selectedProjectId || "no-project"}
-                  onValueChange={(value) => setSelectedProjectId(value === "no-project" ? null : value)}
+                  value={selectedProjectId || ""}
+                  onValueChange={(value) => setSelectedProjectId(value === "" ? null : value)}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Select a project (optional)" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="no-project">No Project</SelectItem>
+                    <SelectItem value="">No Project</SelectItem>
                     {projects.map((project) => (
                       <SelectItem key={project.id} value={project.id}>
                         {project.name}
