@@ -17,11 +17,12 @@ export default async function AdminPage() {
 
   if (error) {
     console.error("Error fetching dashboard stats:", error)
+
     // Render a friendly error message for the user
     return (
       <div className="flex justify-center items-center h-screen">
         <div className="text-center">
-          <h1 className="text-2xl font-bold">Could not load dashboard data</h1>
+          <h1 className="text-2xl font-bold">Could not load client data</h1>
           <p className="text-muted-foreground">Please try again later.</p>
         </div>
       </div>
@@ -29,4 +30,5 @@ export default async function AdminPage() {
   }
 
   return <AdminDashboard initialStats={stats} />
+
 }

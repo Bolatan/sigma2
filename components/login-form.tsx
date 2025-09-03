@@ -131,12 +131,6 @@ export function LoginForm() {
                 {isLoading ? "Signing in..." : "Sign In"}
               </Button>
             </form>
-            <div className="mt-6 text-center text-sm">
-              <span className="text-muted-foreground">Don't have an account? </span>
-              <Link href="/auth/register" className="text-primary hover:underline font-medium">
-                Register here
-              </Link>
-            </div>
           </CardContent>
         </Card>
       </div>
