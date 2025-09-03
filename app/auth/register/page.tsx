@@ -56,18 +56,7 @@ export default function RegisterPage() {
       if (signUpError) throw signUpError
       if (!signUpData.user) throw new Error("User not created")
 
-      const { error: profileError } = await supabase.from("profiles").insert({
-        id: signUpData.user.id,
-        email: formData.email,
-        username: formData.username,
-        full_name: formData.fullName,
-        role: formData.role,
-        company_name: formData.companyName,
-      })
-
-      if (profileError) throw profileError
-
-      router.push("/auth/login?message=Registration successful. Please sign in.")
+      router.push("/auth/login?message=Registration successful. Please check your email to confirm your account.")
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "An error occurred during registration.")
     } finally {
