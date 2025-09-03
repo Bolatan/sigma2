@@ -45,6 +45,7 @@ export function SurveyBuilder() {
   const router = useRouter()
   const [projects, setProjects] = useState<{ id: string; name: string }[]>([])
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null)
+  const [userRole, setUserRole] = useState<string | null>(null)
 
   useEffect(() => {
     const fetchProjects = async () => {
@@ -56,7 +57,23 @@ export function SurveyBuilder() {
         setProjects(data)
       }
     }
+    const fetchUserRole = async () => {
+      const supabase = createClient()
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (user) {
+        const { data: profile, error } = await supabase.from("profiles").select("role").eq("id", user.id).single()
+        if (error) {
+          console.error("Error fetching user role:", error)
+        } else if (profile) {
+          setUserRole(profile.role)
+        }
+      }
+    }
+
     fetchProjects()
+    fetchUserRole()
   }, [])
 
   const addQuestion = () => {
@@ -141,7 +158,8 @@ export function SurveyBuilder() {
           description: survey.description,
           status,
           project_id: selectedProjectId,
-          agent_id: user.id,
+          created_by: user.id,
+          agent_id: userRole === "agent" ? user.id : null,
         })
         .select()
         .single()
