@@ -15,7 +15,18 @@ import { ClientManagementAdmin } from "./client-management-admin"
 import { UserProfile } from "./user-profile"
 import { CreateSurveyDialog } from "./create-survey-dialog"
 
-export function AdminDashboard() {
+interface DashboardStats {
+  total_surveys: number
+  active_users: number
+  total_responses: number
+  completion_rate: number
+}
+
+interface AdminDashboardProps {
+  initialStats: DashboardStats | null
+}
+
+export function AdminDashboard({ initialStats }: AdminDashboardProps) {
   const router = useRouter()
   const supabase = createClient()
 
@@ -59,8 +70,7 @@ export function AdminDashboard() {
                 <BarChart3 className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">24</div>
-                <p className="text-xs text-muted-foreground">+2 from last month</p>
+                <div className="text-2xl font-bold">{initialStats?.total_surveys ?? 0}</div>
               </CardContent>
             </Card>
 
@@ -71,8 +81,7 @@ export function AdminDashboard() {
                 <Users className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">156</div>
-                <p className="text-xs text-muted-foreground">+12 from last month</p>
+                <div className="text-2xl font-bold">{initialStats?.active_users ?? 0}</div>
               </CardContent>
             </Card>
 
@@ -82,8 +91,7 @@ export function AdminDashboard() {
                 <BarChart3 className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">2,847</div>
-                <p className="text-xs text-muted-foreground">+18% from last month</p>
+                <div className="text-2xl font-bold">{initialStats?.total_responses ?? 0}</div>
               </CardContent>
             </Card>
 
@@ -93,8 +101,9 @@ export function AdminDashboard() {
                 <Settings className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">87%</div>
-                <p className="text-xs text-muted-foreground">+3% from last month</p>
+                <div className="text-2xl font-bold">
+                  {(initialStats?.completion_rate ?? 0).toFixed(1)}%
+                </div>
               </CardContent>
             </Card>
           </div>
