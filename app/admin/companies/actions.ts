@@ -3,6 +3,7 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
+import { logAdminAction } from "@/lib/audit"
 
 const CompanySchema = z.object({
   name: z.string().min(1, "Company name is required."),
@@ -22,15 +23,16 @@ export async function createCompany(formData: FormData) {
     return { success: false, message: "Invalid data." }
   }
 
-  const { error } = await supabase.from("companies").insert({
+  const { data, error } = await supabase.from("companies").insert({
     name: validated.data.name,
     created_by: user.id
-  })
+  }).select().single()
 
   if (error) {
     return { success: false, message: `Failed to create company: ${error.message}` }
   }
 
+  await logAdminAction(supabase, user.id, "create_company", { companyId: data.id, companyName: data.name })
   revalidatePath("/admin")
   return { success: true, message: "Company created successfully." }
 }
@@ -59,6 +61,7 @@ export async function updateCompany(formData: FormData) {
     return { success: false, message: `Failed to update company: ${error.message}` }
   }
 
+  await logAdminAction(supabase, user.id, "update_company", { companyId, newName: validated.data.name })
   revalidatePath("/admin")
   return { success: true, message: "Company updated successfully." }
 }
@@ -80,6 +83,7 @@ export async function deleteCompany(companyId: string) {
     return { success: false, message: `Failed to delete company: ${error.message}` }
   }
 
+  await logAdminAction(supabase, user.id, "delete_company", { companyId })
   revalidatePath("/admin")
   return { success: true, message: "Company deleted successfully." }
 }

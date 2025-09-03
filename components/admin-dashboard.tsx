@@ -24,10 +24,9 @@ interface DashboardStats {
 
 interface AdminDashboardProps {
   initialStats: DashboardStats | null
-  initialClients: any[]
 }
 
-export function AdminDashboard({ initialStats, initialClients }: AdminDashboardProps) {
+export function AdminDashboard({ initialStats }: AdminDashboardProps) {
   const router = useRouter()
   const supabase = createClient()
 
@@ -132,7 +131,7 @@ export function AdminDashboard({ initialStats, initialClients }: AdminDashboardP
             </TabsContent>
 
             <TabsContent value="clients">
-              <ClientManagementAdmin initialClients={initialClients} />
+              <ClientManagementAdmin />
             </TabsContent>
 
             <TabsContent value="settings">

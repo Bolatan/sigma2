@@ -3,6 +3,7 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
+import { logAdminAction } from "@/lib/audit"
 
 const SettingsSchema = z.object({
   site_title: z.string().min(1, "Site title is required."),
@@ -54,6 +55,7 @@ export async function updateSettings(formData: FormData) {
     return { success: false, message: `Failed to update settings: ${error.message}` }
   }
 
+  await logAdminAction(supabase, user.id, "update_settings", { updatedSettings: validated.data })
   revalidatePath("/admin")
   return { success: true, message: "Settings updated successfully." }
 }

@@ -37,7 +37,7 @@ export async function updateSession(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
 
   if (!user) {
-    const publicRoutes = ["/auth/login", "/"]
+    const publicRoutes = ["/auth/login", "/auth/register", "/"]
     const isPublicRoute = publicRoutes.includes(request.nextUrl.pathname)
     if (!isPublicRoute) {
       const url = request.nextUrl.clone()

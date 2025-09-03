@@ -1,6 +1,5 @@
 "use client"
-import { useState, useTransition } from "react"
-import { createUser } from "@/app/admin/users/actions"
+import { useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -20,94 +19,65 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Search, Plus, Edit, Trash2, UserCheck, UserX, Mail, Shield } from "lucide-react"
 
-function AddUserDialog({ open, onOpenChange, onUserAdded }: any) {
-  const [isPending, startTransition] = useTransition()
-  const [error, setError] = useState<string | null>(null)
-
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const formData = new FormData(event.currentTarget)
-
-    startTransition(async () => {
-      const result = await createUser(formData)
-      if (result.success) {
-        onUserAdded()
-        onOpenChange(false)
-      } else {
-        setError(result.message ?? "An unexpected error occurred.")
-      }
-    })
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Add New User</DialogTitle>
-          <DialogDescription>Create a new user account and assign their role</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="grid gap-4 py-4">
-          <div className="grid gap-2">
-            <Label htmlFor="fullName">Full Name</Label>
-            <Input id="fullName" name="fullName" placeholder="Enter full name" />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="username">Username</Label>
-            <Input id="username" name="username" placeholder="Enter username" />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="email">Email Address</Label>
-            <Input id="email" name="email" type="email" placeholder="Enter email address" />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="password">Password</Label>
-            <Input id="password" name="password" type="password" placeholder="Create a password" />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="role">Role</Label>
-            <Select name="role">
-              <SelectTrigger>
-                <SelectValue placeholder="Select role" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="admin">Admin</SelectItem>
-                <SelectItem value="agent">Agent</SelectItem>
-                <SelectItem value="client">Client</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          {error && <p className="text-red-500 text-sm">{error}</p>}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => onOpenChange(false)} type="button">
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isPending}>
-              {isPending ? "Creating User..." : "Create User"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-import { getUsers } from "@/app/admin/users/actions"
-import { useEffect } from "react"
 export function UserManagement() {
   const [searchTerm, setSearchTerm] = useState("")
   const [roleFilter, setRoleFilter] = useState("all")
   const [statusFilter, setStatusFilter] = useState("all")
   const [isAddUserOpen, setIsAddUserOpen] = useState(false)
-  const [users, setUsers] = useState<any[]>([])
 
-  const fetchUsers = async () => {
-    const userList = await getUsers()
-    setUsers(userList)
-  }
-
-  useEffect(() => {
-    fetchUsers()
-  }, [])
+  // Mock user data
+  const users = [
+    {
+      id: 1,
+      name: "John Smith",
+      email: "john@company.com",
+      role: "admin",
+      status: "active",
+      lastLogin: "2024-01-15 14:30",
+      surveysCreated: 12,
+      joinDate: "2023-06-15",
+    },
+    {
+      id: 2,
+      name: "Sarah Johnson",
+      email: "sarah@agency.com",
+      role: "agent",
+      status: "active",
+      lastLogin: "2024-01-15 13:45",
+      surveysCreated: 8,
+      joinDate: "2023-08-22",
+    },
+    {
+      id: 3,
+      name: "Mike Wilson",
+      email: "mike@client.com",
+      role: "client",
+      status: "active",
+      lastLogin: "2024-01-14 16:20",
+      surveysCreated: 0,
+      joinDate: "2023-11-10",
+    },
+    {
+      id: 4,
+      name: "Lisa Brown",
+      email: "lisa@client2.com",
+      role: "client",
+      status: "inactive",
+      lastLogin: "2024-01-10 09:15",
+      surveysCreated: 0,
+      joinDate: "2023-12-05",
+    },
+    {
+      id: 5,
+      name: "David Chen",
+      email: "david@agency2.com",
+      role: "agent",
+      status: "pending",
+      lastLogin: "Never",
+      surveysCreated: 0,
+      joinDate: "2024-01-14",
+    },
+  ]
 
   const getRoleBadgeColor = (role: string) => {
     switch (role) {
@@ -144,13 +114,49 @@ export function UserManagement() {
           <h2 className="text-2xl font-bold">User Management</h2>
           <p className="text-muted-foreground">Manage platform users, roles, and permissions</p>
         </div>
-        <div>
-          <Button onClick={() => setIsAddUserOpen(true)}>
-            <Plus className="w-4 h-4 mr-2" />
-            Add User
-          </Button>
-          <AddUserDialog open={isAddUserOpen} onOpenChange={setIsAddUserOpen} onUserAdded={fetchUsers} />
-        </div>
+        <Dialog open={isAddUserOpen} onOpenChange={setIsAddUserOpen}>
+          <DialogTrigger asChild>
+            <Button>
+              <Plus className="w-4 h-4 mr-2" />
+              Add User
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Add New User</DialogTitle>
+              <DialogDescription>Create a new user account and assign their role</DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="grid gap-2">
+                <Label htmlFor="name">Full Name</Label>
+                <Input id="name" placeholder="Enter full name" />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="email">Email Address</Label>
+                <Input id="email" type="email" placeholder="Enter email address" />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="role">Role</Label>
+                <Select>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select role" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="admin">Admin</SelectItem>
+                    <SelectItem value="agent">Agent</SelectItem>
+                    <SelectItem value="client">Client</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsAddUserOpen(false)}>
+                Cancel
+              </Button>
+              <Button onClick={() => setIsAddUserOpen(false)}>Create User</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
 
       <Tabs defaultValue="users" className="space-y-4">
@@ -218,22 +224,22 @@ export function UserManagement() {
                     <TableRow key={user.id}>
                       <TableCell>
                         <div>
-                          <div className="font-medium">{user.user_metadata?.full_name}</div>
+                          <div className="font-medium">{user.name}</div>
                           <div className="text-sm text-muted-foreground">{user.email}</div>
                         </div>
                       </TableCell>
                       <TableCell>
-                        <Badge className={getRoleBadgeColor(user.user_metadata?.role)}>
-                          {user.user_metadata?.role?.charAt(0).toUpperCase() + user.user_metadata?.role?.slice(1)}
+                        <Badge className={getRoleBadgeColor(user.role)}>
+                          {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        <Badge className={getStatusBadgeColor("active")}>Active</Badge>
+                        <Badge className={getStatusBadgeColor(user.status)}>
+                          {user.status.charAt(0).toUpperCase() + user.status.slice(1)}
+                        </Badge>
                       </TableCell>
-                      <TableCell className="text-sm">
-                        {user.last_sign_in_at ? new Date(user.last_sign_in_at).toLocaleString() : "Never"}
-                      </TableCell>
-                      <TableCell>N/A</TableCell>
+                      <TableCell className="text-sm">{user.lastLogin}</TableCell>
+                      <TableCell>{user.surveysCreated}</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <Button variant="ghost" size="sm">
@@ -243,7 +249,11 @@ export function UserManagement() {
                             <Mail className="w-4 h-4" />
                           </Button>
                           <Button variant="ghost" size="sm">
-                            <UserX className="w-4 h-4" />
+                            {user.status === "active" ? (
+                              <UserX className="w-4 h-4" />
+                            ) : (
+                              <UserCheck className="w-4 h-4" />
+                            )}
                           </Button>
                           <Button variant="ghost" size="sm" className="text-red-600">
                             <Trash2 className="w-4 h-4" />

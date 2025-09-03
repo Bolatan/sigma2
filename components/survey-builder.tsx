@@ -141,7 +141,6 @@ export function SurveyBuilder() {
           description: survey.description,
           status,
           project_id: selectedProjectId,
-          created_by: user.id,
           agent_id: user.id,
         })
         .select()

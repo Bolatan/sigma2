@@ -16,10 +16,10 @@ BEGIN
         (
             SELECT
                 CASE
-                    WHEN (SELECT COUNT(*) FROM public.survey_responses) > 0 THEN
+                    WHEN (SELECT COUNT(*) FROM public.surveys WHERE status = 'completed' OR status = 'active') > 0 THEN
                         (
-                            (SELECT COUNT(*) FROM public.survey_responses WHERE completed_at IS NOT NULL)::FLOAT /
-                            (SELECT COUNT(*) FROM public.survey_responses)::FLOAT
+                            (SELECT COUNT(*) FROM public.surveys WHERE status = 'completed')::FLOAT /
+                            (SELECT COUNT(*) FROM public.surveys WHERE status = 'completed' OR status = 'active')::FLOAT
                         ) * 100
                     ELSE
                         0
