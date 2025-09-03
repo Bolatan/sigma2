@@ -1,7 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { createClient } from "@/lib/supabase/client"
+import { useState, useEffect, useTransition } from "react"
 import {
   Dialog,
   DialogContent,
@@ -12,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { createCompany, updateCompany } from "@/app/admin/companies/actions"
 
 type Company = {
   id: string
@@ -22,64 +22,38 @@ type Company = {
 interface CompanyFormDialogProps {
   isOpen: boolean
   onOpenChange: (isOpen: boolean) => void
-  onCompanyAdded: () => void
+  onCompanyAction: () => void
   company: Company | null
 }
 
-export function CompanyFormDialog({ isOpen, onOpenChange, onCompanyAdded, company }: CompanyFormDialogProps) {
-  const [isSaving, setIsSaving] = useState(false)
+export function CompanyFormDialog({ isOpen, onOpenChange, onCompanyAction, company }: CompanyFormDialogProps) {
   const [companyName, setCompanyName] = useState("")
-  const supabase = createClient()
-
+  const [isPending, startTransition] = useTransition()
   const isEditMode = company !== null
 
   useEffect(() => {
-    if (isEditMode) {
-      setCompanyName(company.name)
-    } else {
-      setCompanyName("")
-    }
-  }, [isOpen, company])
+    setCompanyName(isEditMode ? company.name : "")
+  }, [isOpen, company, isEditMode])
 
-  const handleSave = async () => {
-    if (!companyName) {
-      alert("Please enter a company name.")
-      return
-    }
+  const handleSubmit = async () => {
+    startTransition(async () => {
+      const formData = new FormData()
+      formData.append("name", companyName)
 
-    setIsSaving(true)
-    try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (!user) throw new Error("User not found")
-
-      let error
-
+      const action = isEditMode ? updateCompany : createCompany
       if (isEditMode) {
-        const { error: updateError } = await supabase
-          .from("companies")
-          .update({ name: companyName })
-          .eq("id", company.id)
-        error = updateError
-      } else {
-        const { error: insertError } = await supabase.from("companies").insert({
-          name: companyName,
-          created_by: user.id,
-        })
-        error = insertError
+        formData.append("companyId", company.id)
       }
 
-      if (error) throw error
-
-      alert(`Company ${isEditMode ? "updated" : "added"} successfully!`)
-      onCompanyAdded()
-      onOpenChange(false)
-    } catch (error: any) {
-      alert(error.message)
-    } finally {
-      setIsSaving(false)
-    }
+      const result = await action(formData)
+      if (result.success) {
+        alert(result.message)
+        onCompanyAction()
+        onOpenChange(false)
+      } else {
+        alert(`Error: ${result.message}`)
+      }
+    })
   }
 
   return (
@@ -93,11 +67,11 @@ export function CompanyFormDialog({ isOpen, onOpenChange, onCompanyAdded, compan
         </DialogHeader>
         <div className="space-y-4">
           <div>
-            <Label htmlFor="company-name">Company Name</Label>
-            <Input id="company-name" value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
+            <Label htmlFor="name">Company Name</Label>
+            <Input id="name" name="name" value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
           </div>
-          <Button onClick={handleSave} disabled={isSaving} className="w-full">
-            {isSaving ? (isEditMode ? "Saving Changes..." : "Adding Company...") : (isEditMode ? "Save Changes" : "Add Company")}
+          <Button onClick={handleSubmit} disabled={isPending} className="w-full">
+             {isPending ? (isEditMode ? "Saving..." : "Creating...") : (isEditMode ? "Save Changes" : "Add Company")}
           </Button>
         </div>
       </DialogContent>
