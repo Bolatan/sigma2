@@ -8,7 +8,7 @@ import { User as AuthUser } from "@supabase/supabase-js"
 interface Profile {
   full_name: string
   role: string
-  companies: { name: string } | null
+  company_name?: string
 }
 
 export function UserProfile() {
@@ -26,7 +26,7 @@ export function UserProfile() {
         if (user) {
           const { data, error } = await supabase
             .from("profiles")
-            .select("full_name, role, companies!profiles_company_id_fkey(name)")
+            .select("full_name, role, company_name")
             .eq("id", user.id)
             .single()
 
@@ -58,7 +58,7 @@ export function UserProfile() {
           {profile?.full_name || user.email}
           {profile?.role && ` (${profile.role})`}
         </span>
-        {profile?.companies?.name && <span>- {profile.companies.name}</span>}
+        {profile?.company_name && <span>- {profile.company_name}</span>}
       </div>
     )
   }
