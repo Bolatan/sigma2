@@ -16,4 +16,4 @@ begin
     t.log_time desc
   limit 100;
 end;
-$$ language plpgsql;
+$$ language plpgsql security definer;
