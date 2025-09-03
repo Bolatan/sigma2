@@ -40,11 +40,9 @@ export function AdminDashboard() {
                     Advanced Analytics
                   </Link>
                 </Button>
-                <Button asChild>
-                  <Link href="/surveys/create">
-                    <Plus className="w-4 h-4 mr-2" />
-                    Create Survey
-                  </Link>
+                <Button onClick={() => router.push("/surveys/create")}>
+                  <Plus className="w-4 h-4 mr-2" />
+                  Create Survey
                 </Button>
                 <UserProfile />
                 <Button onClick={handleSignOut} variant="destructive">
