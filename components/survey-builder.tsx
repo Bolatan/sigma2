@@ -148,7 +148,7 @@ export function SurveyBuilder() {
           status,
           project_id: selectedProjectId,
           agent_id: user.id,
-
+          created_by: user.id,
         })
         .select()
         .single()
