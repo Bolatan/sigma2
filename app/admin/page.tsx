@@ -27,18 +27,21 @@ export default async function AdminPage() {
     clientsPromise,
   ])
 
-  if (statsResult.error || clientsResult.error) {
-    console.error("Error fetching dashboard data:", statsResult.error || clientsResult.error)
+  if (statsResult.error) {
+    console.error("Error fetching dashboard stats:", statsResult.error)
+  }
+  if (clientsResult.error) {
+    console.error("Error fetching clients:", clientsResult.error)
     // Render a friendly error message for the user
     return (
       <div className="flex justify-center items-center h-screen">
         <div className="text-center">
-          <h1 className="text-2xl font-bold">Could not load dashboard data</h1>
+          <h1 className="text-2xl font-bold">Could not load client data</h1>
           <p className="text-muted-foreground">Please try again later.</p>
         </div>
       </div>
     )
   }
 
-  return <AdminDashboard initialStats={statsResult.data} initialClients={clientsResult.data} />
+  return <AdminDashboard initialStats={statsResult.data} initialClients={clientsResult.data || []} />
 }

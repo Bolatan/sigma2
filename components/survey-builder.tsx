@@ -133,6 +133,12 @@ export function SurveyBuilder() {
         throw new Error("User not authenticated")
       }
 
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .single()
+
       // Create survey
       const { data: surveyData, error: surveyError } = await supabase
         .from("surveys")
@@ -142,7 +148,7 @@ export function SurveyBuilder() {
           status,
           project_id: selectedProjectId,
           created_by: user.id,
-          agent_id: user.id,
+          agent_id: profile?.role === 'agent' ? user.id : null,
         })
         .select()
         .single()
