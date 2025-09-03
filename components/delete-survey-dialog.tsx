@@ -12,6 +12,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { deleteSurvey } from "@/app/admin/surveys/actions"
+import { toast } from "sonner"
 
 interface DeleteSurveyDialogProps {
   surveyId: string
@@ -34,11 +35,11 @@ export function DeleteSurveyDialog({
     startTransition(async () => {
       const result = await deleteSurvey(surveyId)
       if (result.success) {
-        alert(result.message)
+        toast.success(result.message)
         onSurveyDeleted()
         onOpenChange(false)
       } else {
-        alert(`Error: ${result.message}`)
+        toast.error(result.message)
       }
     })
   }

@@ -12,6 +12,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { deleteClient } from "@/app/admin/clients/actions"
+import { toast } from "sonner"
 
 interface DeleteClientDialogProps {
   clientId: string
@@ -34,11 +35,11 @@ export function DeleteClientDialog({
     startTransition(async () => {
       const result = await deleteClient(clientId)
       if (result.success) {
-        alert(result.message)
+        toast.success(result.message)
         onClientDeleted()
         onOpenChange(false)
       } else {
-        alert(`Error: ${result.message}`)
+        toast.error(result.message)
       }
     })
   }
