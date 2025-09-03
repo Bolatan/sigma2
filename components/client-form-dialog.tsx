@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { updateClient } from "@/app/admin/clients/actions"
+import { createClient as createClientAction, updateClient } from "@/app/admin/clients/actions"
 
 type Company = {
   id: string
@@ -104,7 +104,7 @@ export function ClientFormDialog({ isOpen, onOpenChange, onClientAdded, client }
       formData.append("password", password)
       formData.append("companyId", selectedCompany)
 
-      const result = await createClient(formData)
+      const result = await createClientAction(formData)
       if (result.success) {
         alert(result.message)
         onClientAdded()

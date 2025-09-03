@@ -8,10 +8,9 @@ import { Badge } from "@/components/ui/badge"
 import { MoreHorizontal, Edit, Trash2, BarChart3, Copy, UserPlus, Building } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { AssignSurveyDialog } from "./assign-survey-dialog"
 import { AssignToCompanyDialog } from "./assign-to-company-dialog"
-import { DeleteSurveyDialog } from "./delete-survey-dialog"
+import { CreateSurveyDialog } from "./create-survey-dialog"
 
 
 interface Survey {
@@ -31,11 +30,9 @@ interface SurveyListProps {
 }
 
 export function SurveyList({ userId, agentId, isAdmin = false }: SurveyListProps) {
-  const router = useRouter()
   const [surveys, setSurveys] = useState<Survey[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedSurvey, setSelectedSurvey] = useState<string | null>(null)
-  const [deletingSurvey, setDeletingSurvey] = useState<Survey | null>(null)
   const [isAssignAgentDialogOpen, setIsAssignAgentDialogOpen] = useState(false)
   const [isAssignCompanyDialogOpen, setIsAssignCompanyDialogOpen] = useState(false)
 
@@ -118,7 +115,9 @@ export function SurveyList({ userId, agentId, isAdmin = false }: SurveyListProps
           <div className="text-center space-y-4">
             <div className="text-muted-foreground">No surveys found</div>
             {isAdmin && (
-              <Button onClick={() => router.push("/surveys/create")}>Create Your First Survey</Button>
+              <CreateSurveyDialog
+                triggerButton={<Button>Create Your First Survey</Button>}
+              />
             )}
           </div>
         </CardContent>
@@ -174,10 +173,7 @@ export function SurveyList({ userId, agentId, isAdmin = false }: SurveyListProps
                         <Copy className="w-4 h-4 mr-2" />
                         Duplicate
                       </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="text-destructive"
-                        onClick={() => setDeletingSurvey(survey)}
-                      >
+                      <DropdownMenuItem className="text-destructive">
                         <Trash2 className="w-4 h-4 mr-2" />
                         Delete
                       </DropdownMenuItem>
@@ -214,15 +210,6 @@ export function SurveyList({ userId, agentId, isAdmin = false }: SurveyListProps
             onSurveyAssigned={fetchSurveys}
           />
         </>
-      )}
-      {deletingSurvey && (
-        <DeleteSurveyDialog
-          isOpen={!!deletingSurvey}
-          onOpenChange={(isOpen) => !isOpen && setDeletingSurvey(null)}
-          surveyId={deletingSurvey.id}
-          surveyTitle={deletingSurvey.title}
-          onSurveyDeleted={fetchSurveys}
-        />
       )}
     </>
 

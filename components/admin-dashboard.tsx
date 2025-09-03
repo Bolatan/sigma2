@@ -2,7 +2,7 @@
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Plus, BarChart3, Users, Settings, TrendingUp, LogOut, Building } from "lucide-react"
+import { BarChart3, Users, Settings, TrendingUp, LogOut, Building } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
@@ -13,7 +13,8 @@ import { AuditLogs } from "@/components/audit-logs"
 import { CompanyManagement } from "./company-management"
 import { ClientManagementAdmin } from "./client-management-admin"
 import { UserProfile } from "./user-profile"
-
+import { CreateSurveyDialog } from "./create-survey-dialog"
+import ProjectManagement from "./project-management"
 
 interface DashboardStats {
   total_surveys: number
@@ -38,33 +39,30 @@ export function AdminDashboard({ initialStats, initialClients }: AdminDashboardP
 
   return (
     <div className="min-h-screen bg-background">
-        <div className="border-b bg-card">
-          <div className="container mx-auto px-4 py-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="text-2xl font-bold text-foreground">Admin Dashboard</h1>
-                <p className="text-muted-foreground">Manage surveys, users, and platform settings</p>
-              </div>
-              <div className="flex gap-2">
-                <Button asChild variant="outline">
-                  <Link href="/admin/analytics">
-                    <TrendingUp className="w-4 h-4 mr-2" />
-                    Advanced Analytics
-                  </Link>
-                </Button>
-                <Button onClick={() => router.push("/surveys/create")}>
-                  <Plus className="w-4 h-4 mr-2" />
-                  Create Survey
-                </Button>
-                <UserProfile />
-                <Button onClick={handleSignOut} variant="destructive">
-                  <LogOut className="w-4 h-4 mr-2" />
-                  Sign Out
-                </Button>
-              </div>
+      <div className="border-b bg-card">
+        <div className="container mx-auto px-4 py-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl font-bold text-foreground">Admin Dashboard</h1>
+              <p className="text-muted-foreground">Manage surveys, users, and platform settings</p>
+            </div>
+            <div className="flex gap-2">
+              <Button asChild variant="outline">
+                <Link href="/admin/analytics">
+                  <TrendingUp className="w-4 h-4 mr-2" />
+                  Advanced Analytics
+                </Link>
+              </Button>
+              <CreateSurveyDialog />
+              <UserProfile />
+              <Button onClick={handleSignOut} variant="destructive">
+                <LogOut className="w-4 h-4 mr-2" />
+                Sign Out
+              </Button>
             </div>
           </div>
         </div>
+      </div>
 
         <div className="container mx-auto px-4 py-8">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
@@ -115,6 +113,7 @@ export function AdminDashboard({ initialStats, initialClients }: AdminDashboardP
           <Tabs defaultValue="surveys" className="space-y-6">
             <TabsList>
               <TabsTrigger value="surveys">Surveys</TabsTrigger>
+              <TabsTrigger value="projects">Projects</TabsTrigger>
               <TabsTrigger value="companies">Companies</TabsTrigger>
               <TabsTrigger value="clients">Clients</TabsTrigger>
               <TabsTrigger value="settings">Settings</TabsTrigger>
@@ -125,6 +124,10 @@ export function AdminDashboard({ initialStats, initialClients }: AdminDashboardP
 
             <TabsContent value="surveys">
               <SurveyList isAdmin={true} />
+            </TabsContent>
+
+            <TabsContent value="projects">
+              <ProjectManagement />
             </TabsContent>
 
             <TabsContent value="companies">

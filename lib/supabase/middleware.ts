@@ -53,6 +53,11 @@ export async function updateSession(request: NextRequest) {
 
   const handleRoleBasedRedirect = () => {
     const { pathname } = request.nextUrl
+
+    // Do not redirect API routes
+    if (pathname.startsWith("/api")) {
+      return null
+    }
     const publicRoutes = ["/auth/login", "/auth/register", "/"]
 
     if (pathname === "/") {
