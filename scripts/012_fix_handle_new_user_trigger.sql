@@ -11,6 +11,24 @@ AS $$
 DECLARE
   v_company_id UUID;
 BEGIN
+  -- First, insert the user's profile, but without the company_id yet
+  INSERT INTO public.profiles (id, email, username, full_name, role, company_name)
+  VALUES (
+    NEW.id,
+    NEW.email,
+    COALESCE(NEW.raw_user_meta_data ->> 'username', NEW.id::text),
+    COALESCE(NEW.raw_user_meta_data ->> 'full_name', ''),
+    COALESCE((NEW.raw_user_meta_data ->> 'role')::user_role, 'client'),
+    COALESCE(NEW.raw_user_meta_data ->> 'company_name', '')
+  )
+  ON CONFLICT (id) DO UPDATE SET
+    email = EXCLUDED.email,
+    username = EXCLUDED.username,
+    full_name = EXCLUDED.full_name,
+    role = EXCLUDED.role,
+    company_name = EXCLUDED.company_name,
+    updated_at = NOW();
+
   -- If company_name is provided, find or create the company
   IF NEW.raw_user_meta_data ->> 'company_name' IS NOT NULL AND (NEW.raw_user_meta_data ->> 'company_name') <> '' THEN
     -- Check if company exists
@@ -24,26 +42,12 @@ BEGIN
       VALUES (NEW.raw_user_meta_data ->> 'company_name', NEW.id)
       RETURNING id INTO v_company_id;
     END IF;
-  END IF;
 
-  INSERT INTO public.profiles (id, email, username, full_name, role, company_name, company_id)
-  VALUES (
-    NEW.id,
-    NEW.email,
-    COALESCE(NEW.raw_user_meta_data ->> 'username', NEW.id::text),
-    COALESCE(NEW.raw_user_meta_data ->> 'full_name', ''),
-    COALESCE((NEW.raw_user_meta_data ->> 'role')::user_role, 'client'),
-    COALESCE(NEW.raw_user_meta_data ->> 'company_name', ''),
-    v_company_id
-  )
-  ON CONFLICT (id) DO UPDATE SET
-    email = EXCLUDED.email,
-    username = EXCLUDED.username,
-    full_name = EXCLUDED.full_name,
-    role = EXCLUDED.role,
-    company_name = EXCLUDED.company_name,
-    company_id = EXCLUDED.company_id,
-    updated_at = NOW();
+    -- Now that the company is guaranteed to exist, update the profile with the company_id
+    UPDATE public.profiles
+    SET company_id = v_company_id
+    WHERE id = NEW.id;
+  END IF;
 
   RETURN NEW;
 END;
