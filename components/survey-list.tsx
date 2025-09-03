@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { MoreHorizontal, Edit, Trash2, BarChart3, Copy, UserPlus, Building } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { AssignSurveyDialog } from "./assign-survey-dialog"
 import { AssignToCompanyDialog } from "./assign-to-company-dialog"
 
@@ -29,6 +30,7 @@ interface SurveyListProps {
 }
 
 export function SurveyList({ userId, agentId, isAdmin = false }: SurveyListProps) {
+  const router = useRouter()
   const [surveys, setSurveys] = useState<Survey[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedSurvey, setSelectedSurvey] = useState<string | null>(null)
@@ -114,9 +116,7 @@ export function SurveyList({ userId, agentId, isAdmin = false }: SurveyListProps
           <div className="text-center space-y-4">
             <div className="text-muted-foreground">No surveys found</div>
             {isAdmin && (
-              <Button asChild>
-                <Link href="/surveys/create">Create Your First Survey</Link>
-              </Button>
+              <Button onClick={() => router.push("/surveys/create")}>Create Your First Survey</Button>
             )}
           </div>
         </CardContent>

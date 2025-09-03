@@ -133,25 +133,16 @@ export function SurveyBuilder() {
         throw new Error("User not authenticated")
       }
 
-      // Get user's profile to check their role
-      const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
-
-      const surveyInsertDetails: any = {
-        title: survey.title,
-        description: survey.description,
-        status,
-        project_id: selectedProjectId,
-        created_by: user.id,
-      }
-
-      if (profile?.role === "agent") {
-        surveyInsertDetails.agent_id = user.id
-      }
-
       // Create survey
       const { data: surveyData, error: surveyError } = await supabase
         .from("surveys")
-        .insert(surveyInsertDetails)
+        .insert({
+          title: survey.title,
+          description: survey.description,
+          status,
+          project_id: selectedProjectId,
+          agent_id: user.id,
+        })
         .select()
         .single()
 
