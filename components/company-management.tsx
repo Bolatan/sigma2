@@ -12,7 +12,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { AddCompanyDialog } from "./add-company-dialog"
+import { CompanyFormDialog } from "./company-form-dialog"
+import { DeleteCompanyDialog } from "./delete-company-dialog"
 
 type Company = {
   id: string
@@ -23,6 +24,9 @@ type Company = {
 export function CompanyManagement() {
   const [companies, setCompanies] = useState<Company[]>([])
   const [loading, setLoading] = useState(true)
+  const [isFormOpen, setIsFormOpen] = useState(false)
+  const [editingCompany, setEditingCompany] = useState<Company | null>(null)
+  const [deletingCompany, setDeletingCompany] = useState<Company | null>(null)
   const supabase = createClient()
 
   useEffect(() => {
@@ -43,6 +47,20 @@ export function CompanyManagement() {
     }
   }
 
+  const handleAddClick = () => {
+    setEditingCompany(null)
+    setIsFormOpen(true)
+  }
+
+  const handleEditClick = (company: Company) => {
+    setEditingCompany(company)
+    setIsFormOpen(true)
+  }
+
+  const handleDeleteClick = (company: Company) => {
+    setDeletingCompany(company)
+  }
+
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
@@ -50,7 +68,7 @@ export function CompanyManagement() {
           <CardTitle>Company Management</CardTitle>
           <CardDescription>Manage client companies.</CardDescription>
         </div>
-        <AddCompanyDialog onCompanyAdded={fetchCompanies} />
+        <Button onClick={handleAddClick}>Add Company</Button>
       </CardHeader>
       <CardContent>
         {loading ? (
@@ -78,8 +96,13 @@ export function CompanyManagement() {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem>Edit</DropdownMenuItem>
-                        <DropdownMenuItem className="text-destructive">Delete</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleEditClick(company)}>Edit</DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="text-destructive"
+                          onClick={() => handleDeleteClick(company)}
+                        >
+                          Delete
+                        </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>
@@ -89,6 +112,21 @@ export function CompanyManagement() {
           </Table>
         )}
       </CardContent>
+      <CompanyFormDialog
+        isOpen={isFormOpen}
+        onOpenChange={setIsFormOpen}
+        onCompanyAdded={fetchCompanies}
+        company={editingCompany}
+      />
+      {deletingCompany && (
+        <DeleteCompanyDialog
+          isOpen={!!deletingCompany}
+          onOpenChange={(isOpen) => !isOpen && setDeletingCompany(null)}
+          companyId={deletingCompany.id}
+          companyName={deletingCompany.name}
+          onCompanyDeleted={fetchCompanies}
+        />
+      )}
     </Card>
   )
 }
