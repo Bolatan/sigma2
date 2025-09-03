@@ -14,6 +14,7 @@ import { CompanyManagement } from "./company-management"
 import { ClientManagementAdmin } from "./client-management-admin"
 import { UserProfile } from "./user-profile"
 import { CreateSurveyDialog } from "./create-survey-dialog"
+import ProjectManagement from "./project-management"
 
 interface DashboardStats {
   total_surveys: number
@@ -111,6 +112,7 @@ export function AdminDashboard({ initialStats }: AdminDashboardProps) {
           <Tabs defaultValue="surveys" className="space-y-6">
             <TabsList>
               <TabsTrigger value="surveys">Surveys</TabsTrigger>
+              <TabsTrigger value="projects">Projects</TabsTrigger>
               <TabsTrigger value="companies">Companies</TabsTrigger>
               <TabsTrigger value="clients">Clients</TabsTrigger>
               <TabsTrigger value="settings">Settings</TabsTrigger>
@@ -121,6 +123,10 @@ export function AdminDashboard({ initialStats }: AdminDashboardProps) {
 
             <TabsContent value="surveys">
               <SurveyList isAdmin={true} />
+            </TabsContent>
+
+            <TabsContent value="projects">
+              <ProjectManagement />
             </TabsContent>
 
             <TabsContent value="companies">
