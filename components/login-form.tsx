@@ -66,7 +66,10 @@ export function LoginForm() {
         .single()
 
       if (profileError) {
-        setError("Your account is not fully set up. Please contact support.")
+        console.log("Profile fetch error:", profileError)
+        setError(
+          `Your account is not fully set up. DB Error: ${profileError.message}`
+        )
         setIsLoading(false)
         return
       }
