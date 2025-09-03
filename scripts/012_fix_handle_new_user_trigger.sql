@@ -10,30 +10,21 @@ SET search_path = public
 AS $$
 DECLARE
   v_company_id UUID;
+  raw_company_id TEXT;
 BEGIN
-  -- If company_name is provided, find or create the company
-  IF NEW.raw_user_meta_data ->> 'company_name' IS NOT NULL AND (NEW.raw_user_meta_data ->> 'company_name') <> '' THEN
-    -- Check if company exists
-    SELECT id INTO v_company_id
-    FROM public.companies
-    WHERE name = NEW.raw_user_meta_data ->> 'company_name';
-
-    -- If company does not exist, create it
-    IF v_company_id IS NULL THEN
-      INSERT INTO public.companies (name, created_by)
-      VALUES (NEW.raw_user_meta_data ->> 'company_name', NEW.id)
-      RETURNING id INTO v_company_id;
-    END IF;
+  -- Extract company_id from metadata if it exists
+  raw_company_id := NEW.raw_user_meta_data ->> 'company_id';
+  IF raw_company_id IS NOT NULL THEN
+    v_company_id := raw_company_id::UUID;
   END IF;
 
-  INSERT INTO public.profiles (id, email, username, full_name, role, company_name, company_id)
+  INSERT INTO public.profiles (id, email, username, full_name, role, company_id)
   VALUES (
     NEW.id,
     NEW.email,
     COALESCE(NEW.raw_user_meta_data ->> 'username', NEW.id::text),
     COALESCE(NEW.raw_user_meta_data ->> 'full_name', ''),
     COALESCE((NEW.raw_user_meta_data ->> 'role')::user_role, 'client'),
-    COALESCE(NEW.raw_user_meta_data ->> 'company_name', ''),
     v_company_id
   )
   ON CONFLICT (id) DO UPDATE SET
@@ -41,7 +32,6 @@ BEGIN
     username = EXCLUDED.username,
     full_name = EXCLUDED.full_name,
     role = EXCLUDED.role,
-    company_name = EXCLUDED.company_name,
     company_id = EXCLUDED.company_id,
     updated_at = NOW();
 
