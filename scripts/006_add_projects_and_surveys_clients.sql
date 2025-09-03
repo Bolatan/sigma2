@@ -7,14 +7,6 @@ CREATE TABLE IF NOT EXISTS public.projects (
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
--- Create companies table
-CREATE TABLE IF NOT EXISTS public.companies (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  name TEXT NOT NULL,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);
-
 -- Add company_id to profiles table
 ALTER TABLE public.profiles
 ADD COLUMN company_id UUID REFERENCES public.companies(id) ON DELETE SET NULL;
