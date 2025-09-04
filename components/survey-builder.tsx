@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
-import { Plus, Trash2, GripVertical, Save, Eye } from "lucide-react"
+import { Plus, Trash2, GripVertical, Save, Eye, ArrowLeft } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd"
 
@@ -233,11 +233,16 @@ export function SurveyBuilder({ initialData }: SurveyBuilderProps) {
       <div className="border-b bg-card">
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-foreground">{isEditMode ? "Survey Editor" : "Survey Builder"}</h1>
-              <p className="text-muted-foreground">
-                {isEditMode ? "Edit and manage your existing survey" : "Create and customize your survey"}
-              </p>
+            <div className="flex items-center gap-4">
+              <Button variant="ghost" size="icon" onClick={() => router.back()}>
+                <ArrowLeft className="w-6 h-6" />
+              </Button>
+              <div>
+                <h1 className="text-2xl font-bold text-foreground">{isEditMode ? "Survey Editor" : "Survey Builder"}</h1>
+                <p className="text-muted-foreground">
+                  {isEditMode ? "Edit and manage your existing survey" : "Create and customize your survey"}
+                </p>
+              </div>
             </div>
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => saveSurvey("draft")} disabled={saving}>
