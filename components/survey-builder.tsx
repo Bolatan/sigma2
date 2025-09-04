@@ -14,13 +14,26 @@ import { Plus, Trash2, GripVertical, Save, Eye } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd"
 
+// Keep the existing Question interface
 interface Question {
-  id: string
+  id: any // Can be number (from DB) or string (newly created)
   question_text: string
   question_type: string
   options: string[]
   required: boolean
   settings: Record<string, any>
+}
+
+// Add props for the component
+interface SurveyBuilderProps {
+  initialData?: {
+    id: string
+    title: string
+    description: string
+    status: string
+    project_id: string | null
+    questions: any[] // From DB, so might have slightly different structure
+  }
 }
 
 const questionTypes = [
@@ -35,7 +48,8 @@ const questionTypes = [
   { value: "date", label: "Date" },
 ]
 
-export function SurveyBuilder() {
+export function SurveyBuilder({ initialData }: SurveyBuilderProps) {
+  const isEditMode = !!initialData
   const [survey, setSurvey] = useState({
     title: "",
     description: "",
@@ -47,6 +61,7 @@ export function SurveyBuilder() {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null)
 
   useEffect(() => {
+    // Fetch projects on mount
     const fetchProjects = async () => {
       const supabase = createClient()
       const { data, error } = await supabase.from("projects").select("id, name")
@@ -57,7 +72,18 @@ export function SurveyBuilder() {
       }
     }
     fetchProjects()
-  }, [])
+
+    // If in edit mode, populate the form with initial data
+    if (initialData) {
+      setSurvey({
+        title: initialData.title,
+        description: initialData.description,
+      })
+      // Ensure question IDs are strings for the dnd library
+      setQuestions(initialData.questions.map((q) => ({ ...q, id: q.id.toString() })))
+      setSelectedProjectId(initialData.project_id)
+    }
+  }, [initialData])
 
   const addQuestion = () => {
     const newQuestion: Question = {
@@ -72,15 +98,15 @@ export function SurveyBuilder() {
   }
 
   const updateQuestion = (id: string, updates: Partial<Question>) => {
-    setQuestions(questions.map((q) => (q.id === id ? { ...q, ...updates } : q)))
+    setQuestions(questions.map((q) => (q.id.toString() === id ? { ...q, ...updates } : q)))
   }
 
   const deleteQuestion = (id: string) => {
-    setQuestions(questions.filter((q) => q.id !== id))
+    setQuestions(questions.filter((q) => q.id.toString() !== id))
   }
 
   const addOption = (questionId: string) => {
-    const question = questions.find((q) => q.id === questionId)
+    const question = questions.find((q) => q.id.toString() === questionId)
     if (question) {
       const newOptions = [...question.options, `Option ${question.options.length + 1}`]
       updateQuestion(questionId, { options: newOptions })
@@ -88,7 +114,7 @@ export function SurveyBuilder() {
   }
 
   const updateOption = (questionId: string, optionIndex: number, value: string) => {
-    const question = questions.find((q) => q.id === questionId)
+    const question = questions.find((q) => q.id.toString() === questionId)
     if (question) {
       const newOptions = [...question.options]
       newOptions[optionIndex] = value
@@ -97,7 +123,7 @@ export function SurveyBuilder() {
   }
 
   const removeOption = (questionId: string, optionIndex: number) => {
-    const question = questions.find((q) => q.id === questionId)
+    const question = questions.find((q) => q.id.toString() === questionId)
     if (question && question.options.length > 2) {
       const newOptions = question.options.filter((_, index) => index !== optionIndex)
       updateQuestion(questionId, { options: newOptions })
@@ -124,41 +150,57 @@ export function SurveyBuilder() {
     const supabase = createClient()
 
     try {
-      // Get current user
       const {
         data: { user },
       } = await supabase.auth.getUser()
+      if (!user) throw new Error("User not authenticated")
 
-      if (!user) {
-        throw new Error("User not authenticated")
+      let surveyId: string
+
+      if (isEditMode) {
+        // Update existing survey
+        const { data: updatedSurveyData, error: surveyUpdateError } = await supabase
+          .from("surveys")
+          .update({
+            title: survey.title,
+            description: survey.description,
+            status,
+            project_id: selectedProjectId,
+          })
+          .eq("id", initialData.id)
+          .select()
+          .single()
+
+        if (surveyUpdateError) throw surveyUpdateError
+        surveyId = updatedSurveyData.id
+
+        // Overwrite questions for simplicity. A more complex implementation
+        // could diff the questions to only update/insert/delete what's changed.
+        const { error: deleteError } = await supabase.from("questions").delete().eq("survey_id", surveyId)
+        if (deleteError) throw deleteError
+      } else {
+        // Create new survey
+        const { data: newSurveyData, error: surveyInsertError } = await supabase
+          .from("surveys")
+          .insert({
+            title: survey.title,
+            description: survey.description,
+            status,
+            project_id: selectedProjectId,
+            agent_id: user.id,
+            created_by: user.id,
+          })
+          .select()
+          .single()
+
+        if (surveyInsertError) throw surveyInsertError
+        surveyId = newSurveyData.id
       }
 
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", user.id)
-        .single()
-
-      // Create survey
-      const { data: surveyData, error: surveyError } = await supabase
-        .from("surveys")
-        .insert({
-          title: survey.title,
-          description: survey.description,
-          status,
-          project_id: selectedProjectId,
-          agent_id: user.id,
-          created_by: user.id,
-        })
-        .select()
-        .single()
-
-      if (surveyError) throw surveyError
-
-      // Create questions
+      // Insert questions for both create and update
       if (questions.length > 0) {
         const questionsToInsert = questions.map((q, index) => ({
-          survey_id: surveyData.id,
+          survey_id: surveyId,
           question_text: q.question_text,
           question_type: q.question_type,
           options: q.options,
@@ -168,11 +210,12 @@ export function SurveyBuilder() {
         }))
 
         const { error: questionsError } = await supabase.from("questions").insert(questionsToInsert)
-
         if (questionsError) throw questionsError
       }
 
-      router.push(`/surveys/${surveyData.id}/edit`)
+      // Redirect to the edit page. router.refresh() is important to refetch server-side props.
+      router.push(`/surveys/${surveyId}/edit`)
+      router.refresh()
     } catch (error) {
       console.error("Error saving survey:", error)
       alert("Error saving survey. Please try again.")
@@ -191,8 +234,10 @@ export function SurveyBuilder() {
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-2xl font-bold text-foreground">Survey Builder</h1>
-              <p className="text-muted-foreground">Create and customize your survey</p>
+              <h1 className="text-2xl font-bold text-foreground">{isEditMode ? "Survey Editor" : "Survey Builder"}</h1>
+              <p className="text-muted-foreground">
+                {isEditMode ? "Edit and manage your existing survey" : "Create and customize your survey"}
+              </p>
             </div>
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => saveSurvey("draft")} disabled={saving}>
@@ -286,7 +331,7 @@ export function SurveyBuilder() {
                     {(provided) => (
                       <div {...provided.droppableProps} ref={provided.innerRef} className="space-y-4">
                         {questions.map((question, index) => (
-                          <Draggable key={question.id} draggableId={question.id} index={index}>
+                          <Draggable key={question.id} draggableId={question.id.toString()} index={index}>
                             {(provided) => (
                               <div
                                 ref={provided.innerRef}
@@ -300,7 +345,11 @@ export function SurveyBuilder() {
                                   <div className="flex-1 space-y-4">
                                     <div className="flex items-center justify-between">
                                       <Badge variant="outline">Question {index + 1}</Badge>
-                                      <Button variant="ghost" size="sm" onClick={() => deleteQuestion(question.id)}>
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => deleteQuestion(question.id.toString())}
+                                      >
                                         <Trash2 className="w-4 h-4" />
                                       </Button>
                                     </div>
@@ -312,7 +361,9 @@ export function SurveyBuilder() {
                                           placeholder="Enter your question"
                                           value={question.question_text}
                                           onChange={(e) =>
-                                            updateQuestion(question.id, { question_text: e.target.value })
+                                            updateQuestion(question.id.toString(), {
+                                              question_text: e.target.value,
+                                            })
                                           }
                                         />
                                       </div>
@@ -321,7 +372,7 @@ export function SurveyBuilder() {
                                         <Select
                                           value={question.question_type}
                                           onValueChange={(value) =>
-                                            updateQuestion(question.id, { question_type: value })
+                                            updateQuestion(question.id.toString(), { question_type: value })
                                           }
                                         >
                                           <SelectTrigger>
@@ -342,7 +393,11 @@ export function SurveyBuilder() {
                                       <div className="space-y-2">
                                         <div className="flex items-center justify-between">
                                           <Label>Options</Label>
-                                          <Button variant="outline" size="sm" onClick={() => addOption(question.id)}>
+                                          <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => addOption(question.id.toString())}
+                                          >
                                             <Plus className="w-3 h-3 mr-1" />
                                             Add Option
                                           </Button>
@@ -353,13 +408,15 @@ export function SurveyBuilder() {
                                               <Input
                                                 placeholder={`Option ${optionIndex + 1}`}
                                                 value={option}
-                                                onChange={(e) => updateOption(question.id, optionIndex, e.target.value)}
+                                                onChange={(e) =>
+                                                  updateOption(question.id.toString(), optionIndex, e.target.value)
+                                                }
                                               />
                                               {question.options.length > 2 && (
                                                 <Button
                                                   variant="ghost"
                                                   size="sm"
-                                                  onClick={() => removeOption(question.id, optionIndex)}
+                                                  onClick={() => removeOption(question.id.toString(), optionIndex)}
                                                 >
                                                   <Trash2 className="w-4 h-4" />
                                                 </Button>
@@ -375,7 +432,7 @@ export function SurveyBuilder() {
                                         id={`required-${question.id}`}
                                         checked={question.required}
                                         onCheckedChange={(checked) =>
-                                          updateQuestion(question.id, { required: checked })
+                                          updateQuestion(question.id.toString(), { required: checked })
                                         }
                                       />
                                       <Label htmlFor={`required-${question.id}`}>Required question</Label>
