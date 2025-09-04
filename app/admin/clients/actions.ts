@@ -53,7 +53,7 @@ export async function createClient(formData: FormData) {
         return { success: false, message: `Failed to create client: ${error.message}` }
     }
 
-    await logAdminAction(supabase, adminUser.id, "create_client", { newUserId: newUser.user.id, email: newUser.user.email })
+    await logAdminAction(adminUser.id, "create_client", { newUserId: newUser.user.id, email: newUser.user.email })
     revalidatePath("/admin")
     return { success: true, message: "Client created successfully." }
 }
@@ -100,7 +100,7 @@ export async function updateClient(formData: FormData) {
     return { success: false, message: `Failed to update profile: ${profileError.message}` }
   }
 
-  await logAdminAction(supabase, user.id, "update_client", { updatedUserId: userId, updatedFields: { fullName, companyId, password: !!password }})
+  await logAdminAction(user.id, "update_client", { updatedUserId: userId, updatedFields: { fullName, companyId, password: !!password }})
   revalidatePath("/admin")
   return { success: true, message: "Client updated successfully." }
 }
@@ -125,7 +125,7 @@ export async function deleteClient(userId: string) {
       return { success: false, message: `Failed to delete client: ${error.message}` }
     }
 
-    await logAdminAction(supabase, user.id, "delete_client", { deletedUserId: userId })
+    await logAdminAction(user.id, "delete_client", { deletedUserId: userId })
     revalidatePath("/admin")
     return { success: true, message: "Client deleted successfully." }
 }

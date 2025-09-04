@@ -1,12 +1,12 @@
-import { type SupabaseClient } from "@supabase/supabase-js"
+import { createSupabaseServiceRoleClient } from "./supabase/server"
 
 export async function logAdminAction(
-  supabase: SupabaseClient,
   userId: string,
   action: string,
   details?: Record<string, any>
 ) {
   try {
+    const supabase = createSupabaseServiceRoleClient()
     const { error } = await supabase.from("audit_logs").insert({
       user_id: userId,
       action,

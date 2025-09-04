@@ -32,7 +32,7 @@ export async function createCompany(formData: FormData) {
     return { success: false, message: `Failed to create company: ${error.message}` }
   }
 
-  await logAdminAction(supabase, user.id, "create_company", { companyId: data.id, companyName: data.name })
+  await logAdminAction(user.id, "create_company", { companyId: data.id, companyName: data.name })
   revalidatePath("/admin")
   return { success: true, message: "Company created successfully." }
 }
@@ -61,7 +61,7 @@ export async function updateCompany(formData: FormData) {
     return { success: false, message: `Failed to update company: ${error.message}` }
   }
 
-  await logAdminAction(supabase, user.id, "update_company", { companyId, newName: validated.data.name })
+  await logAdminAction(user.id, "update_company", { companyId, newName: validated.data.name })
   revalidatePath("/admin")
   return { success: true, message: "Company updated successfully." }
 }
@@ -83,7 +83,7 @@ export async function deleteCompany(companyId: string) {
     return { success: false, message: `Failed to delete company: ${error.message}` }
   }
 
-  await logAdminAction(supabase, user.id, "delete_company", { companyId })
+  await logAdminAction(user.id, "delete_company", { companyId })
   revalidatePath("/admin")
   return { success: true, message: "Company deleted successfully." }
 }
