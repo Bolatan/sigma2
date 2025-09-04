@@ -41,7 +41,7 @@ export async function createProject(formData: FormData) {
             return { success: false, message: `Failed to create project: ${error.message}` }
         }
 
-        revalidatePath("/admin/projects");
+        revalidatePath("/admin");
         return { success: true, message: "Project created successfully." }
     } catch (error: any) {
         return { success: false, message: error.message }
@@ -66,7 +66,7 @@ export async function updateProject(formData: FormData) {
             return { success: false, message: `Failed to update project: ${error.message}` }
         }
 
-        revalidatePath("/admin/projects");
+        revalidatePath("/admin");
         return { success: true, message: "Project updated successfully." }
     } catch (error: any) {
         return { success: false, message: error.message }
@@ -88,7 +88,7 @@ export async function deleteProject(projectId: string) {
             return { success: false, message: `Failed to delete project: ${error.message}` }
         }
 
-        revalidatePath("/admin/projects");
+        revalidatePath("/admin");
         return { success: true, message: "Project deleted successfully." }
     } catch (error: any) {
         return { success: false, message: error.message }

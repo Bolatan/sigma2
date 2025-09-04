@@ -13,7 +13,7 @@ import { AuditLogs } from "@/components/audit-logs"
 import { CompanyManagement } from "./company-management"
 import { ClientManagementAdmin } from "./client-management-admin"
 import { UserProfile } from "./user-profile"
-
+import ProjectManagement from "./project-management"
 
 interface DashboardStats {
   total_surveys: number
@@ -22,11 +22,19 @@ interface DashboardStats {
   completion_rate: number
 }
 
+type Project = {
+  id: string;
+  name: string;
+  description: string | null;
+  created_at: string;
+};
+
 interface AdminDashboardProps {
   initialStats: DashboardStats | null
+  initialProjects: Project[]
 }
 
-export function AdminDashboard({ initialStats }: AdminDashboardProps) {
+export function AdminDashboard({ initialStats, initialProjects }: AdminDashboardProps) {
   const router = useRouter()
   const supabase = createClient()
 
@@ -45,12 +53,6 @@ export function AdminDashboard({ initialStats }: AdminDashboardProps) {
                 <p className="text-muted-foreground">Manage surveys, users, and platform settings</p>
               </div>
               <div className="flex gap-2">
-                <Button asChild variant="outline">
-                  <Link href="/admin/projects">
-                    <BarChart3 className="w-4 h-4 mr-2" />
-                    Projects
-                  </Link>
-                </Button>
                 <Button asChild variant="outline">
                   <Link href="/admin/analytics">
                     <TrendingUp className="w-4 h-4 mr-2" />
@@ -120,6 +122,7 @@ export function AdminDashboard({ initialStats }: AdminDashboardProps) {
           <Tabs defaultValue="surveys" className="space-y-6">
             <TabsList>
               <TabsTrigger value="surveys">Surveys</TabsTrigger>
+              <TabsTrigger value="projects">Projects</TabsTrigger>
               <TabsTrigger value="companies">Companies</TabsTrigger>
               <TabsTrigger value="clients">Clients</TabsTrigger>
               <TabsTrigger value="settings">Settings</TabsTrigger>
@@ -130,6 +133,10 @@ export function AdminDashboard({ initialStats }: AdminDashboardProps) {
 
             <TabsContent value="surveys">
               <SurveyList isAdmin={true} />
+            </TabsContent>
+
+            <TabsContent value="projects">
+              <ProjectManagement initialProjects={initialProjects} />
             </TabsContent>
 
             <TabsContent value="companies">

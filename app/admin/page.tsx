@@ -13,22 +13,28 @@ export default async function AdminPage() {
     return redirect("/auth/login")
   }
 
-  const { data: stats, error } = await supabase.rpc("get_dashboard_stats").single()
+  const [statsResult, projectsResult] = await Promise.all([
+    supabase.rpc("get_dashboard_stats").single(),
+    supabase.from("projects").select("*").order("created_at", { ascending: false }),
+  ])
 
-  if (error) {
-    console.error("Error fetching dashboard stats:", error)
+  const { data: stats, error: statsError } = statsResult
+  const { data: projects, error: projectsError } = projectsResult
+
+  if (statsError || projectsError) {
+    console.error("Error fetching dashboard data:", { statsError, projectsError })
 
     // Render a friendly error message for the user
     return (
       <div className="flex justify-center items-center h-screen">
         <div className="text-center">
-          <h1 className="text-2xl font-bold">Could not load client data</h1>
+          <h1 className="text-2xl font-bold">Could not load dashboard data</h1>
           <p className="text-muted-foreground">Please try again later.</p>
         </div>
       </div>
     )
   }
 
-  return <AdminDashboard initialStats={stats} />
+  return <AdminDashboard initialStats={stats} initialProjects={projects || []} />
 
 }
