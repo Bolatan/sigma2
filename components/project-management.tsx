@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { ProjectFormDialog } from "./project-form-dialog"
 import { DeleteProjectDialog } from "./delete-project-dialog"
+import { createClient } from "@/lib/supabase/client"
 
 type Project = {
   id: string;
@@ -22,21 +23,30 @@ type Project = {
   created_at: string;
 };
 
-type ProjectManagementProps = {
-  initialProjects: Project[]
-}
-
-export default function ProjectManagement({ initialProjects }: ProjectManagementProps) {
+export function ProjectManagement() {
   const router = useRouter()
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingProject, setEditingProject] = useState<Project | null>(null)
   const [deletingProject, setDeletingProject] = useState<Project | null>(null)
+  const [projects, setProjects] = useState<Project[]>([])
+  const supabase = createClient()
 
-  const projects = initialProjects || []
+  const refreshProjects = async () => {
+    const { data, error } = await supabase
+      .from("projects")
+      .select("*")
+      .order("created_at", { ascending: false });
 
-  const refreshProjects = () => {
-    router.refresh()
+    if (error) {
+      console.error("Error fetching projects:", error);
+    } else {
+      setProjects(data || []);
+    }
   }
+
+  useEffect(() => {
+    refreshProjects()
+  }, [])
 
   const handleAddClick = () => {
     setEditingProject(null)
