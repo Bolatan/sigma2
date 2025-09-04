@@ -7,7 +7,7 @@ import { logAdminAction } from "@/lib/audit"
 
 const SettingsSchema = z.object({
   site_title: z.string().min(1, "Site title is required."),
-  allow_registration: z.coerce.boolean(),
+  allow_registration: z.enum(['true', 'false']).transform(v => v === 'true'),
 })
 
 export async function getSettings() {
