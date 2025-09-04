@@ -44,7 +44,6 @@ export async function createClient(formData: FormData) {
         email_confirm: true, // Auto-confirm user since they are created by an admin
         user_metadata: {
             full_name: fullName,
-            company_id: companyId,
             role: "client",
         }
     })
@@ -52,6 +51,20 @@ export async function createClient(formData: FormData) {
     if (error) {
         return { success: false, message: `Failed to create client: ${error.message}` }
     }
+
+    // The new user's profile is created by a trigger.
+    // We need to update it to set the company_id.
+    const { error: profileError } = await supabase
+      .from("profiles")
+      .update({ company_id: companyId })
+      .eq("id", newUser.user.id)
+
+    if (profileError) {
+      // If the profile update fails, we should delete the auth user to avoid an orphaned user.
+      await supabase.auth.admin.deleteUser(newUser.user.id)
+      return { success: false, message: `Failed to update client profile: ${profileError.message}` }
+    }
+
 
     await logAdminAction(supabase, adminUser.id, "create_client", { newUserId: newUser.user.id, email: newUser.user.email })
     revalidatePath("/admin")
