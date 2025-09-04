@@ -46,6 +46,12 @@ export function AdminDashboard({ initialStats }: AdminDashboardProps) {
               </div>
               <div className="flex gap-2">
                 <Button asChild variant="outline">
+                  <Link href="/admin/projects">
+                    <BarChart3 className="w-4 h-4 mr-2" />
+                    Projects
+                  </Link>
+                </Button>
+                <Button asChild variant="outline">
                   <Link href="/admin/analytics">
                     <TrendingUp className="w-4 h-4 mr-2" />
                     Advanced Analytics
