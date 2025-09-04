@@ -44,7 +44,6 @@ export async function createClient(formData: FormData) {
         email_confirm: true, // Auto-confirm user since they are created by an admin
         user_metadata: {
             full_name: fullName,
-            company_id: companyId,
             role: "client",
         }
     })
@@ -54,6 +53,7 @@ export async function createClient(formData: FormData) {
     }
 
     await logAdminAction(adminUser.id, "create_client", { newUserId: newUser.user.id, email: newUser.user.email })
+
     revalidatePath("/admin")
     return { success: true, message: "Client created successfully." }
 }
