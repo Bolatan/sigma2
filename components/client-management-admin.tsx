@@ -48,7 +48,7 @@ export function ClientManagementAdmin() {
           full_name,
           email,
           company_id,
-          ...companies:company_id(name)
+          companies(name)
 
         `
         )
