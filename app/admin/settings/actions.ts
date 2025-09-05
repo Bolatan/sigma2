@@ -44,11 +44,16 @@ export async function updateSettings(formData: FormData) {
     return { success: false, message: "Invalid data provided." }
   }
 
-  for (const [key, value] of Object.entries(validated.data)) {
-    const { error } = await supabase.from('settings').upsert({ key, value });
-    if (error) {
-      return { success: false, message: `Failed to update setting ${key}: ${error.message}` };
-    }
+  const settingsToUpdate = Object.entries(validated.data).map(([key, value]) => ({
+    key,
+    value,
+  }));
+
+  const { error } = await supabase.from('settings').upsert(settingsToUpdate);
+
+  if (error) {
+    console.error('Error updating settings:', error);
+    return { success: false, message: `Failed to update settings: ${error.message}` };
   }
 
   await logAdminAction(user.id, "update_settings", { updatedSettings: validated.data })
