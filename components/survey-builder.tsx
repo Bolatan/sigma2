@@ -59,11 +59,26 @@ export function SurveyBuilder({ initialData }: SurveyBuilderProps) {
   const router = useRouter()
   const [projects, setProjects] = useState<{ id: string; name: string }[]>([])
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null)
+  const [userRole, setUserRole] = useState<string | null>(null)
 
   useEffect(() => {
-    // Fetch projects on mount
+    const supabase = createClient()
+
+    const fetchUserRole = async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (user) {
+        const { data: profile, error } = await supabase.from("profiles").select("role").eq("id", user.id).single()
+        if (error) {
+          console.error("Error fetching user role:", error)
+        } else if (profile) {
+          setUserRole(profile.role)
+        }
+      }
+    }
+
     const fetchProjects = async () => {
-      const supabase = createClient()
       const { data, error } = await supabase.from("projects").select("id, name")
       if (error) {
         console.error("Error fetching projects:", error)
@@ -71,8 +86,12 @@ export function SurveyBuilder({ initialData }: SurveyBuilderProps) {
         setProjects(data)
       }
     }
-    fetchProjects()
 
+    fetchUserRole()
+    fetchProjects()
+  }, [])
+
+  useEffect(() => {
     // If in edit mode, populate the form with initial data
     if (initialData) {
       setSurvey({
@@ -214,8 +233,13 @@ export function SurveyBuilder({ initialData }: SurveyBuilderProps) {
       }
 
       // Redirect to the edit page. router.refresh() is important to refetch server-side props.
-      router.push(`/surveys/${surveyId}/edit`)
-      router.refresh()
+      if (userRole === "admin" && status === "active") {
+        router.push("/admin")
+        router.refresh()
+      } else {
+        router.push(`/surveys/${surveyId}/edit`)
+        router.refresh()
+      }
     } catch (error) {
       console.error("Error saving survey:", error)
       alert("Error saving survey. Please try again.")
