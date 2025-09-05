@@ -28,18 +28,18 @@ export function UserProfile() {
         if (user) {
           const { data, error } = await supabase
             .from("profiles")
-            .select("full_name, role, companies(name)")
+            .select("full_name, role, companies:company_id(name)")
             .eq("id", user.id)
             .single()
 
           if (error && error.code !== 'PGRST116') {
-            console.error("Error fetching user profile:", error)
+            console.error("Error fetching user profile:", error.message)
           }
 
           if (data) setProfile(data)
         }
-      } catch (error) {
-        console.error("Error fetching user profile:", error)
+      } catch (error: any) {
+        console.error("Error fetching user profile:", error.message)
       } finally {
         setLoading(false)
       }
