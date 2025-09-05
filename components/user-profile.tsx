@@ -33,13 +33,13 @@ export function UserProfile() {
             .single()
 
           if (error && error.code !== 'PGRST116') {
-            console.error("Error fetching user profile:", error)
+            console.error("Error fetching user profile:", error.message)
           }
 
           if (data) setProfile(data)
         }
-      } catch (error) {
-        console.error("Error fetching user profile:", error)
+      } catch (error: any) {
+        console.error("Error fetching user profile:", error.message)
       } finally {
         setLoading(false)
       }
