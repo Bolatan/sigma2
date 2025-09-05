@@ -28,7 +28,7 @@ export function UserProfile() {
         if (user) {
           const { data, error } = await supabase
             .from("profiles")
-            .select("full_name, role, companies(name)")
+            .select("full_name, role, companies:company_id(name)")
             .eq("id", user.id)
             .single()
 
