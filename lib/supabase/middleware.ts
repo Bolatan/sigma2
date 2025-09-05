@@ -83,7 +83,7 @@ export async function updateSession(request: NextRequest) {
 
     switch (userRole) {
       case "admin":
-        if (!pathname.startsWith("/admin") && !pathname.startsWith("/surveys")) {
+        if (!pathname.startsWith("/admin") && !pathname.startsWith("/surveys") && !pathname.startsWith("/survey")) {
           return NextResponse.redirect(new URL("/admin", request.url))
         }
         break
