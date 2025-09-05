@@ -49,6 +49,7 @@ export function ClientManagementAdmin() {
           email,
           company_id,
           ...companies:company_id(name)
+
         `
         )
         .eq("role", "client")
