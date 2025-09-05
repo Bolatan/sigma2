@@ -23,7 +23,7 @@ async function checkAdmin() {
     if (profile?.role !== "admin") throw new Error("Not authorized")
 }
 
-export async function createProject(formData: FormData) {
+export async function createProject(prevState: any, formData: FormData) {
     try {
         await checkAdmin();
         const supabase = createSupabaseServerClient();
@@ -48,7 +48,7 @@ export async function createProject(formData: FormData) {
     }
 }
 
-export async function updateProject(formData: FormData) {
+export async function updateProject(prevState: any, formData: FormData) {
     try {
         await checkAdmin();
         const supabase = createSupabaseServerClient();
