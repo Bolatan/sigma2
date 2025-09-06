@@ -48,7 +48,7 @@ export function ClientManagementAdmin() {
           full_name,
           email,
           company_id,
-          companies!inner(name)
+          companies!profiles_company_id_fkey(name)
         `
         )
         .eq("role", "client")
