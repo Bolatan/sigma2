@@ -8,6 +8,8 @@ import { logAdminAction } from "@/lib/audit"
 const SettingsSchema = z.object({
   site_title: z.string().min(1, "Site title is required."),
   allow_registration: z.enum(['true', 'false']).transform(v => v === 'true'),
+  logo_url: z.string().url().optional(),
+  primary_color: z.string().optional(),
 })
 
 export async function getSettings() {

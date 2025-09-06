@@ -1,24 +1,42 @@
-import type { Metadata } from 'next'
-import { GeistSans } from 'geist/font/sans'
-import { GeistMono } from 'geist/font/mono'
+import { GeistSans } from "geist/font/sans"
+import { GeistMono } from "geist/font/mono"
+import "./globals.css"
+import { ThemeProvider } from "@/components/theme-provider"
+import { getSettings } from "@/app/admin/settings/actions"
+import { Toaster } from "@/components/ui/sonner"
 import { Analytics } from '@vercel/analytics/next'
-import './globals.css'
 
-export const metadata: Metadata = {
-  title: 'v0 App',
-  description: 'Created with v0',
-  generator: 'v0.app',
+export async function generateMetadata() {
+  const settings = await getSettings()
+  return {
+    title: settings.site_title || "Next.js Admin Dashboard",
+    description: "A comprehensive admin dashboard built with Next.js.",
+  }
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
-}: Readonly<{
+}: {
   children: React.ReactNode
-}>) {
+}) {
+  const settings = await getSettings()
+
   return (
-    <html lang="en">
-      <body className={`font-sans ${GeistSans.variable} ${GeistMono.variable}`}>
-        {children}
+    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+      <head>
+        <link rel="stylesheet" href="/api/custom-css" />
+        {settings.logo_url && <link rel="icon" href={settings.logo_url} />}
+      </head>
+      <body>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
+          {children}
+          <Toaster />
+        </ThemeProvider>
         <Analytics />
       </body>
     </html>
