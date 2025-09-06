@@ -56,8 +56,8 @@ export function ClientManagementAdmin() {
 
       if (error) throw error
       if (data) setClients(data as any)
-    } catch (error) {
-      console.error("Error fetching clients:", error)
+    } catch (error: any) {
+      console.error("Error fetching clients:", error.message)
     } finally {
       setLoading(false)
     }
