@@ -24,6 +24,10 @@ DROP POLICY IF EXISTS "Agents can view client profiles" ON public.profiles;
 
 -- Recreate the policies using the get_my_role() helper function to avoid recursion
 
+-- Users can view their own profile
+CREATE POLICY "Users can view their own profile" ON public.profiles
+  FOR SELECT USING (id = auth.uid());
+
 -- Admins can view all profiles
 CREATE POLICY "Admins can view all profiles" ON public.profiles
   FOR SELECT USING (public.get_my_role() = 'admin');
