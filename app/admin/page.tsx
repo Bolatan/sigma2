@@ -14,12 +14,17 @@ export default async function AdminPage() {
   }
 
   const { data: role, error: roleError } = await supabase.rpc("get_my_role").single()
-  const { data: stats, error: statsError } = await supabase.rpc("get_dashboard_stats").single()
 
+  let stats: any = null
+  let statsError: any = null
   let teams: any[] = []
   let teamsError: any = null
 
   if (role === "admin") {
+    const { data: adminStats, error: adminStatsError } = await supabase.rpc("get_dashboard_stats").single()
+    stats = adminStats
+    statsError = adminStatsError
+
     const { data, error } = await supabase
       .from("teams")
       .select("*, team_members(*, profiles(*))")
@@ -48,7 +53,7 @@ export default async function AdminPage() {
     }
   }
 
-  if (statsError || teamsError || roleError) {
+  if (roleError || teamsError || statsError) {
     if (roleError) {
       console.error("Error fetching role:", roleError)
     }
