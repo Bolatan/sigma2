@@ -5,7 +5,7 @@ CREATE OR REPLACE FUNCTION public.get_dashboard_stats()
 RETURNS TABLE(total_surveys BIGINT, active_users BIGINT, total_responses BIGINT, completion_rate FLOAT)
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, auth
 AS $$
 BEGIN
     RETURN QUERY

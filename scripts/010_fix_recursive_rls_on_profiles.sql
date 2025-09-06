@@ -4,7 +4,7 @@ RETURNS user_role
 LANGUAGE plpgsql
 SECURITY DEFINER
 -- SET search_path = public, extensions
-SET search_path = public
+SET search_path = public, auth
 AS $$
 DECLARE
   v_role user_role;
