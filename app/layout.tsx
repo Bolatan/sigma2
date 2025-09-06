@@ -11,6 +11,9 @@ export async function generateMetadata() {
   return {
     title: settings.site_title || "Next.js Admin Dashboard",
     description: "A comprehensive admin dashboard built with Next.js.",
+    icons: {
+      icon: settings.logo_url || undefined,
+    },
   }
 }
 
@@ -20,14 +23,18 @@ export default async function RootLayout({
   children: React.ReactNode
 }) {
   const settings = await getSettings()
+  const primaryColor = settings.primary_color || "oklch(0.47 0.13 258.338)"
+
+  const customCss = `
+    :root {
+      --primary: ${primaryColor};
+    }
+  `
 
   return (
     <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
-      <head>
-        <link rel="stylesheet" href="/api/custom-css" />
-        {settings.logo_url && <link rel="icon" href={settings.logo_url} />}
-      </head>
       <body>
+        <style dangerouslySetInnerHTML={{ __html: customCss }} />
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
