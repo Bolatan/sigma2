@@ -13,14 +13,22 @@ export default async function AdminPage() {
     return redirect("/auth/login")
   }
 
+  const { data: role, error: roleError } = await supabase.rpc("get_my_role").single()
   const { data: stats, error: statsError } = await supabase.rpc("get_dashboard_stats").single()
-  const { data: teams, error: teamsError } = await supabase
+
+  let teamsQuery = supabase
     .from("teams")
     .select("*, team_members(*, profiles(*))")
-    .or(`created_by.eq.${user.id},team_members.user_id.eq.${user.id}`);
 
-  if (statsError || teamsError) {
-    console.error("Error fetching admin data:", statsError || teamsError)
+  // only apply the OR filter for non-admins
+  if (role !== 'admin') {
+    teamsQuery = teamsQuery.or(`created_by.eq.${user.id},team_members.user_id.eq.${user.id}`)
+  }
+
+  const { data: teams, error: teamsError } = await teamsQuery;
+
+  if (statsError || teamsError || roleError) {
+    console.error("Error fetching admin data:", statsError || teamsError || roleError)
     // Render a friendly error message for the user
     return (
       <div className="flex justify-center items-center h-screen">
