@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
@@ -103,36 +102,24 @@ export function SurveyTaker({ survey }: SurveyTakerProps) {
     }
 
     setIsSubmitting(true)
-    const supabase = createClient()
 
     try {
-      // Create survey response
-      const { data: surveyResponse, error: responseError } = await supabase
-        .from("survey_responses")
-        .insert({
-          survey_id: survey.id,
-          respondent_data: {
-            user_agent: navigator.userAgent,
-            timestamp: new Date().toISOString(),
-          },
-          completed_at: new Date().toISOString(),
-        })
-        .select()
-        .single()
+      const respondentData = {
+        user_agent: navigator.userAgent,
+        timestamp: new Date().toISOString(),
+      };
 
-      if (responseError) throw responseError
+      const response = await fetch(`/api/surveys/${survey.id}/submit`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ responses, respondentData }),
+      });
 
-      // Create question responses
-      const questionResponses = Object.entries(responses).map(([questionId, answer]) => ({
-        survey_response_id: surveyResponse.id,
-        question_id: questionId,
-        answer_text: typeof answer === "string" ? answer : null,
-        answer_data: typeof answer === "object" ? answer : { value: answer },
-      }))
-
-      const { error: questionsError } = await supabase.from("question_responses").insert(questionResponses)
-
-      if (questionsError) throw questionsError
+      if (!response.ok) {
+        throw new Error('Failed to submit survey');
+      }
 
       router.push(`/survey/${survey.id}/thank-you`)
     } catch (error) {
