@@ -93,12 +93,16 @@ export function AdvancedAnalytics() {
       // Fetch surveys
       const { data: surveys } = await supabase.from("surveys").select("id, title").eq("status", "active")
 
-      // Mock analytics data - in real implementation, this would come from the database
+      const { data: stats, error } = await supabase.rpc("get_dashboard_stats").single()
+      if (error) {
+        console.error("Error fetching dashboard stats:", error)
+      }
+
       const mockData: AnalyticsData = {
         surveys: surveys || [],
         metrics: {
-          totalResponses: 12847,
-          avgCompletionRate: 87.3,
+          totalResponses: stats?.total_responses ?? 12847,
+          avgCompletionRate: stats?.completion_rate ?? 87.3,
           avgResponseTime: 3.2,
           trendDirection: "up",
           trendPercentage: 12.5,
