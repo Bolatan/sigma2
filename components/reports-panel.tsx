@@ -7,107 +7,80 @@ import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
 import { Download, FileText, Calendar, Mail, Share2 } from "lucide-react"
-
-interface Report {
-  id: string
-  title: string
-  type: "summary" | "detailed" | "comparison"
-  format: "pdf" | "excel" | "csv"
-  createdAt: string
-  status: "generating" | "ready" | "failed"
-}
+import { generateExcelReport } from "@/app/admin/reports/actions"
 
 export function ReportsPanel() {
   const [surveys, setSurveys] = useState<Array<{ id: string; title: string }>>([])
   const [selectedSurvey, setSelectedSurvey] = useState<string>("")
-  const [reports, setReports] = useState<Report[]>([])
   const [generating, setGenerating] = useState(false)
 
   useEffect(() => {
     fetchSurveys()
-    // Mock reports data
-    setReports([
-      {
-        id: "1",
-        title: "Customer Satisfaction Summary",
-        type: "summary",
-        format: "pdf",
-        createdAt: "2024-01-15",
-        status: "ready",
-      },
-      {
-        id: "2",
-        title: "Detailed Response Analysis",
-        type: "detailed",
-        format: "excel",
-        createdAt: "2024-01-14",
-        status: "ready",
-      },
-      {
-        id: "3",
-        title: "Monthly Comparison Report",
-        type: "comparison",
-        format: "pdf",
-        createdAt: "2024-01-13",
-        status: "generating",
-      },
-    ])
   }, [])
 
   const fetchSurveys = async () => {
     const supabase = createClient()
-    const { data: user } = await supabase.auth.getUser()
-
-    if (!user.user) return
-
-    const { data, error } = await supabase.from("surveys").select("id, title").eq("client_id", user.user.id)
+    // Assuming the user is an admin and can see all surveys.
+    // You might want to adjust this based on the user's role.
+    const { data, error } = await supabase.from("surveys").select("id, title")
 
     if (!error && data) {
       setSurveys(data)
+      if (data.length > 0) {
+        setSelectedSurvey(data[0].id)
+      }
+    } else if (error) {
+      console.error("Error fetching surveys:", error)
     }
   }
 
-  const generateReport = async (type: "summary" | "detailed" | "comparison", format: "pdf" | "excel" | "csv") => {
-    if (!selectedSurvey) return
+  const handleGenerateExcel = async () => {
+    if (!selectedSurvey) {
+      alert("Please select a survey first.")
+      return
+    }
 
     setGenerating(true)
+    try {
+      const result = await generateExcelReport(selectedSurvey)
 
-    // Simulate report generation
-    setTimeout(() => {
-      const newReport: Report = {
-        id: Date.now().toString(),
-        title: `${type.charAt(0).toUpperCase() + type.slice(1)} Report - ${new Date().toLocaleDateString()}`,
-        type,
-        format,
-        createdAt: new Date().toISOString().split("T")[0],
-        status: "ready",
+      if (result.error) {
+        throw new Error(result.error)
       }
-      setReports((prev) => [newReport, ...prev])
+
+      if (result.data) {
+        // Create a link to download the file
+        const link = document.createElement("a")
+        link.href = `data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,${result.data.fileContent}`
+        link.download = result.data.fileName
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+      }
+    } catch (error) {
+      console.error("Failed to generate report:", error)
+      alert(`Failed to generate report: ${error instanceof Error ? error.message : String(error)}`)
+    } finally {
       setGenerating(false)
-    }, 3000)
+    }
   }
 
+
   const getStatusColor = (status: string) => {
+    // This can be used if you store report history in the DB
     switch (status) {
       case "ready":
         return "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300"
-      case "generating":
-        return "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300"
-      case "failed":
-        return "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300"
       default:
         return "bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300"
     }
   }
 
   const getFormatIcon = (format: string) => {
+    // This can be used if you store report history in the DB
     switch (format) {
-      case "pdf":
-        return <FileText className="w-4 h-4" />
       case "excel":
-        return <FileText className="w-4 h-4" />
-      case "csv":
-        return <FileText className="w-4 h-4" />
+        return <Download className="w-4 h-4" />
       default:
         return <FileText className="w-4 h-4" />
     }
@@ -130,11 +103,17 @@ export function ReportsPanel() {
                   <SelectValue placeholder="Choose a survey" />
                 </SelectTrigger>
                 <SelectContent>
-                  {surveys.map((survey) => (
-                    <SelectItem key={survey.id} value={survey.id}>
-                      {survey.title}
+                  {surveys.length > 0 ? (
+                    surveys.map((survey) => (
+                      <SelectItem key={survey.id} value={survey.id}>
+                        {survey.title}
+                      </SelectItem>
+                    ))
+                  ) : (
+                    <SelectItem value="no-surveys" disabled>
+                      No surveys found
                     </SelectItem>
-                  ))}
+                  )}
                 </SelectContent>
               </Select>
             </div>
@@ -142,7 +121,7 @@ export function ReportsPanel() {
 
           <div className="flex flex-wrap gap-2">
             <Button
-              onClick={() => generateReport("summary", "pdf")}
+              onClick={() => alert("PDF report generation is not yet implemented.")}
               disabled={!selectedSurvey || generating}
               variant="outline"
             >
@@ -150,7 +129,7 @@ export function ReportsPanel() {
               Summary PDF
             </Button>
             <Button
-              onClick={() => generateReport("detailed", "excel")}
+              onClick={handleGenerateExcel}
               disabled={!selectedSurvey || generating}
               variant="outline"
             >
@@ -158,7 +137,7 @@ export function ReportsPanel() {
               Detailed Excel
             </Button>
             <Button
-              onClick={() => generateReport("comparison", "pdf")}
+              onClick={() => alert("Comparison report generation is not yet implemented.")}
               disabled={!selectedSurvey || generating}
               variant="outline"
             >
@@ -173,7 +152,8 @@ export function ReportsPanel() {
         </CardContent>
       </Card>
 
-      {/* Recent Reports */}
+      {/* The sections for Recent and Scheduled reports can be implemented later */}
+      {/* For now, we are focusing on direct download */}
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -181,49 +161,17 @@ export function ReportsPanel() {
               <CardTitle>Recent Reports</CardTitle>
               <CardDescription>Download and manage your generated reports</CardDescription>
             </div>
-            <Button variant="outline" size="sm">
+            <Button variant="outline" size="sm" disabled>
               <Mail className="w-4 h-4 mr-2" />
               Schedule Email
             </Button>
           </div>
         </CardHeader>
         <CardContent>
-          {reports.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">No reports generated yet</div>
-          ) : (
-            <div className="space-y-4">
-              {reports.map((report) => (
-                <div key={report.id} className="flex items-center justify-between p-4 border rounded-lg">
-                  <div className="flex items-center gap-3">
-                    {getFormatIcon(report.format)}
-                    <div>
-                      <div className="font-medium">{report.title}</div>
-                      <div className="text-sm text-muted-foreground">
-                        Created on {new Date(report.createdAt).toLocaleDateString()}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge className={getStatusColor(report.status)}>{report.status}</Badge>
-                    {report.status === "ready" && (
-                      <div className="flex gap-1">
-                        <Button variant="ghost" size="sm">
-                          <Download className="w-4 h-4" />
-                        </Button>
-                        <Button variant="ghost" size="sm">
-                          <Share2 className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+          <div className="text-center py-8 text-muted-foreground">Report history is not yet available.</div>
         </CardContent>
       </Card>
 
-      {/* Scheduled Reports */}
       <Card>
         <CardHeader>
           <CardTitle>Scheduled Reports</CardTitle>
