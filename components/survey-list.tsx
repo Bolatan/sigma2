@@ -25,12 +25,10 @@ interface Survey {
 }
 
 interface SurveyListProps {
-  userId?: string
-  agentId?: string
   isAdmin?: boolean
 }
 
-export function SurveyList({ userId, agentId, isAdmin = false }: SurveyListProps) {
+export function SurveyList({ isAdmin = false }: SurveyListProps) {
   const router = useRouter()
   const [surveys, setSurveys] = useState<Survey[]>([])
   const [loading, setLoading] = useState(true)
@@ -42,36 +40,30 @@ export function SurveyList({ userId, agentId, isAdmin = false }: SurveyListProps
 
   useEffect(() => {
     fetchSurveys()
-  }, [userId, agentId])
+  }, [])
 
   const fetchSurveys = async () => {
     const supabase = createClient()
-    let query = supabase
-      .from("surveys")
-      .select(
-        `
-        id,
-        title,
-        description,
-        status,
-        created_at,
-        questions(count),
-        survey_responses(count)
-      `
-      )
-      .order("created_at", { ascending: false })
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
 
-    if (userId) {
-      query = query.eq("created_by", userId)
-    }
-    if (agentId) {
-      query = query.eq("agent_id", agentId)
+    if (!user) {
+      setLoading(false)
+      return
     }
 
-    const { data, error } = await query
+    const { data, error } = await supabase.rpc("get_surveys_for_user", {
+      user_id_param: user.id,
+    })
 
     if (!error && data) {
-      setSurveys(data as any)
+      const formattedSurveys = data.map(s => ({
+        ...s,
+        questions: [{ count: s.question_count }],
+        survey_responses: [{ count: s.response_count }]
+      }))
+      setSurveys(formattedSurveys as any)
     }
     setLoading(false)
   }

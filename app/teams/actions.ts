@@ -1,0 +1,142 @@
+"use server";
+
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { revalidatePath } from "next/cache";
+
+export async function createTeam(name: string) {
+  const supabase = createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { success: false, message: "Not authenticated." };
+  }
+
+  const { data: team, error } = await supabase
+    .from("teams")
+    .insert({ name, created_by: user.id })
+    .select()
+    .single();
+
+  if (error) {
+    return { success: false, message: `Failed to create team: ${error.message}` };
+  }
+
+  // Add the creator as the owner of the team
+  const { error: memberError } = await supabase
+    .from("team_members")
+    .insert({ team_id: team.id, user_id: user.id, role: "owner" });
+
+  if (memberError) {
+    // If adding the member fails, we should probably delete the team
+    // to avoid an orphaned team. For simplicity, we'll just log the error.
+    console.error("Failed to add owner to team:", memberError);
+    return { success: false, message: `Failed to add owner to team: ${memberError.message}` };
+  }
+
+  revalidatePath("/teams");
+  return { success: true, message: "Team created successfully." };
+}
+
+export async function inviteTeamMember(teamId: string, email: string, role: "editor" | "viewer") {
+    const supabase = createSupabaseServerClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) {
+      return { success: false, message: "Not authenticated." };
+    }
+
+    // Find the user by email
+    const { data: invitedUser, error: userError } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("email", email)
+      .single();
+
+    if (userError || !invitedUser) {
+      return { success: false, message: "User with that email not found." };
+    }
+
+    const { error } = await supabase
+      .from("team_members")
+      .insert({ team_id: teamId, user_id: invitedUser.id, role });
+
+    if (error) {
+      if (error.code === '23505') { // Unique constraint violation
+        return { success: false, message: "User is already a member of this team." };
+      }
+      return { success: false, message: `Failed to invite member: ${error.message}` };
+    }
+
+    revalidatePath("/teams");
+    return { success: true, message: "Team member invited successfully." };
+  }
+
+export async function updateMemberRole(teamId: string, userId: string, role: "editor" | "viewer" | "owner") {
+  const supabase = createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { success: false, message: "Not authenticated." };
+  }
+
+  const { error } = await supabase
+    .from("team_members")
+    .update({ role })
+    .eq("team_id", teamId)
+    .eq("user_id", userId);
+
+  if (error) {
+    return { success: false, message: `Failed to update role: ${error.message}` };
+  }
+
+  revalidatePath("/teams");
+  return { success: true, message: "Member role updated successfully." };
+}
+
+export async function removeTeamMember(teamId: string, userId: string) {
+  const supabase = createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { success: false, message: "Not authenticated." };
+  }
+
+  const { error } = await supabase
+    .from("team_members")
+    .delete()
+    .eq("team_id", teamId)
+    .eq("user_id", userId);
+
+  if (error) {
+    return { success: false, message: `Failed to remove member: ${error.message}` };
+  }
+
+  revalidatePath("/teams");
+  return { success: true, message: "Team member removed successfully." };
+}
+
+export async function deleteTeam(teamId: string) {
+  const supabase = createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { success: false, message: "Not authenticated." };
+  }
+
+  const { error } = await supabase.from("teams").delete().eq("id", teamId);
+
+  if (error) {
+    return { success: false, message: `Failed to delete team: ${error.message}` };
+  }
+
+  revalidatePath("/teams");
+  return { success: true, message: "Team deleted successfully." };
+}

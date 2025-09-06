@@ -32,6 +32,7 @@ interface SurveyBuilderProps {
     description: string
     status: string
     project_id: string | null
+    team_id: string | null
     questions: any[] // From DB, so might have slightly different structure
   }
 }
@@ -60,35 +61,37 @@ export function SurveyBuilder({ initialData }: SurveyBuilderProps) {
   const [projects, setProjects] = useState<{ id: string; name: string }[]>([])
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null)
   const [userRole, setUserRole] = useState<string | null>(null)
+  const [teams, setTeams] = useState<{ id: string; name: string }[]>([])
+  const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null)
 
   useEffect(() => {
     const supabase = createClient()
 
-    const fetchUserRole = async () => {
+    const fetchData = async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser()
       if (user) {
-        const { data: profile, error } = await supabase.from("profiles").select("role").eq("id", user.id).single()
-        if (error) {
-          console.error("Error fetching user role:", error)
-        } else if (profile) {
-          setUserRole(profile.role)
-        }
+        // Fetch user role
+        const { data: profile, error: roleError } = await supabase.from("profiles").select("role").eq("id", user.id).single()
+        if (roleError) console.error("Error fetching user role:", roleError)
+        else if (profile) setUserRole(profile.role)
+
+        // Fetch projects
+        const { data: projects, error: projectsError } = await supabase.from("projects").select("id, name")
+        if (projectsError) console.error("Error fetching projects:", projectsError)
+        else if (projects) setProjects(projects)
+
+        // Fetch teams
+        const { data: teams, error: teamsError } = await supabase
+          .from("teams")
+          .select("id, name")
+        if (teamsError) console.error("Error fetching teams:", teamsError)
+        else if (teams) setTeams(teams)
       }
     }
 
-    const fetchProjects = async () => {
-      const { data, error } = await supabase.from("projects").select("id, name")
-      if (error) {
-        console.error("Error fetching projects:", error)
-      } else if (data) {
-        setProjects(data)
-      }
-    }
-
-    fetchUserRole()
-    fetchProjects()
+    fetchData()
   }, [])
 
   useEffect(() => {
@@ -101,6 +104,7 @@ export function SurveyBuilder({ initialData }: SurveyBuilderProps) {
       // Ensure question IDs are strings for the dnd library
       setQuestions(initialData.questions.map((q) => ({ ...q, id: q.id.toString() })))
       setSelectedProjectId(initialData.project_id)
+      setSelectedTeamId(initialData.team_id)
     }
   }, [initialData])
 
@@ -185,6 +189,7 @@ export function SurveyBuilder({ initialData }: SurveyBuilderProps) {
             description: survey.description,
             status,
             project_id: selectedProjectId,
+            team_id: selectedTeamId,
           })
           .eq("id", initialData.id)
           .select()
@@ -206,6 +211,7 @@ export function SurveyBuilder({ initialData }: SurveyBuilderProps) {
             description: survey.description,
             status,
             project_id: selectedProjectId,
+            team_id: selectedTeamId,
             agent_id: user.id,
             created_by: user.id,
           })
@@ -323,6 +329,25 @@ export function SurveyBuilder({ initialData }: SurveyBuilderProps) {
                     {projects.map((project) => (
                       <SelectItem key={project.id} value={project.id}>
                         {project.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="team">Team</Label>
+                <Select
+                  value={selectedTeamId || "no-team"}
+                  onValueChange={(value) => setSelectedTeamId(value === "no-team" ? null : value)}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a team (optional)" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="no-team">No Team (Personal)</SelectItem>
+                    {teams.map((team) => (
+                      <SelectItem key={team.id} value={team.id}>
+                        {team.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
