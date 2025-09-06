@@ -49,7 +49,15 @@ export default async function AdminPage() {
   }
 
   if (statsError || teamsError || roleError) {
-    console.error("Error fetching admin data:", statsError || teamsError || roleError)
+    if (roleError) {
+      console.error("Error fetching role:", roleError)
+    }
+    if (statsError) {
+      console.error("Error fetching stats:", statsError)
+    }
+    if (teamsError) {
+      console.error("Error fetching teams:", teamsError)
+    }
     // Render a friendly error message for the user
     return (
       <div className="flex justify-center items-center h-screen">
