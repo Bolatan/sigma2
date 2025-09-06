@@ -2,6 +2,99 @@
 
 import { createClient } from "@/lib/supabase/server"
 import * as XLSX from "xlsx"
+import PptxGenJS from "pptxgenjs"
+
+export async function generatePowerPointReport(surveyId: string) {
+  if (!surveyId) {
+    return { error: "Survey ID is required." }
+  }
+
+  const supabase = createClient()
+
+  // 1. Fetch Survey and Questions (similar to Excel export)
+  const { data: survey, error: surveyError } = await supabase
+    .from("surveys")
+    .select(
+      `
+      title,
+      description,
+      questions (
+        id,
+        question_text,
+        question_type,
+        options,
+        order_index
+      )
+    `
+    )
+    .eq("id", surveyId)
+    .single()
+
+  if (surveyError) {
+    console.error("Error fetching survey:", surveyError)
+    return { error: "Failed to fetch survey data." }
+  }
+
+  // 2. Fetch Responses
+  const { data: responses, error: responsesError } = await supabase
+    .from("survey_responses")
+    .select(
+      `
+      question_responses (
+        question_id,
+        answer_text,
+        answer_data
+      )
+    `
+    )
+    .eq("survey_id", surveyId)
+
+  if (responsesError) {
+    console.error("Error fetching responses:", responsesError)
+    return { error: "Failed to fetch response data." }
+  }
+
+  // 3. Create Presentation
+  const pptx = new PptxGenJS()
+
+  // Title Slide
+  pptx.addSlide().addText(survey.title, { x: 1, y: 1, fontSize: 24, bold: true })
+
+  // Question Slides
+  survey.questions.forEach((question) => {
+    const slide = pptx.addSlide()
+    slide.addText(question.question_text, { x: 0.5, y: 0.5, w: "90%", h: 0.75, fontSize: 18, bold: true })
+
+    // Process data for this question
+    const questionResponses = responses.flatMap((r) => r.question_responses.filter((qr) => qr.question_id === question.id))
+    const answerCounts = questionResponses.reduce((acc: Record<string, number>, response) => {
+      const answer = response.answer_text || JSON.stringify(response.answer_data)
+      acc[answer] = (acc[answer] || 0) + 1
+      return acc
+    }, {})
+
+    const chartData = Object.entries(answerCounts).map(([answer, count]) => ({
+      name: answer.length > 20 ? answer.substring(0, 20) + "..." : answer,
+      value: count,
+    }))
+
+    if (chartData.length > 0) {
+      slide.addChart(pptx.ChartType.bar, chartData, { x: 0.5, y: 1.5, w: "90%", h: "75%" })
+    } else {
+      slide.addText("No responses for this question yet.", { x: 0.5, y: 1.5, w: "90%" })
+    }
+  })
+
+  // 4. Generate file buffer and convert to Base64
+  const buffer = await pptx.write("base64")
+
+  return {
+    data: {
+      fileName: `${survey.title.replace(/ /g, "_")}_Report.pptx`,
+      fileContent: buffer,
+    },
+  }
+}
 
 export async function generateExcelReport(surveyId: string) {
   if (!surveyId) {

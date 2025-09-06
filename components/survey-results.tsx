@@ -1,12 +1,14 @@
 "use client"
 
+import { useRef } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts"
-import { Download, Share2, ArrowLeft, Users, Clock, Target } from "lucide-react"
+import { Share2, ArrowLeft, Users, Clock, Target } from "lucide-react"
 import Link from "next/link"
+import { ExportButton } from "./export-button"
 
 interface SurveyResultsProps {
   survey: {
@@ -38,9 +40,12 @@ interface SurveyResultsProps {
 const COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#00ff00", "#ff00ff"]
 
 export function SurveyResults({ survey }: SurveyResultsProps) {
+  const reportRef = useRef<HTMLDivElement>(null)
   const totalResponses = survey.survey_responses.length
   const completedResponses = survey.survey_responses.filter((r) => r.completed_at).length
   const completionRate = totalResponses > 0 ? (completedResponses / totalResponses) * 100 : 0
+
+  const getReportHtml = () => reportRef.current
 
   // Process question results
   const questionResults = survey.questions.map((question) => {
@@ -83,10 +88,7 @@ export function SurveyResults({ survey }: SurveyResultsProps) {
               </div>
             </div>
             <div className="flex gap-2">
-              <Button variant="outline">
-                <Download className="w-4 h-4 mr-2" />
-                Export Results
-              </Button>
+              <ExportButton surveyId={survey.id} getReportHtml={getReportHtml} />
               <Button variant="outline">
                 <Share2 className="w-4 h-4 mr-2" />
                 Share Report
@@ -96,7 +98,7 @@ export function SurveyResults({ survey }: SurveyResultsProps) {
         </div>
       </div>
 
-      <div className="container mx-auto px-4 py-8 max-w-6xl">
+      <div ref={reportRef} className="container mx-auto px-4 py-8 max-w-6xl">
         <div className="space-y-8">
           {/* Overview Stats */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
