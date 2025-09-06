@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { MoreHorizontal, Edit, Trash2, BarChart3, Copy, UserPlus, Building } from "lucide-react"
+import { MoreHorizontal, Edit, Trash2, BarChart3, Copy, UserPlus, Building, Play } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -160,6 +160,12 @@ export function SurveyList({ userId, agentId, isAdmin = false }: SurveyListProps
                       </DropdownMenuItem>
                       {isAdmin && (
                         <>
+                          <DropdownMenuItem asChild>
+                            <Link href={`/survey/${survey.id}`} target="_blank">
+                              <Play className="w-4 h-4 mr-2" />
+                              Take Survey
+                            </Link>
+                          </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => handleAssignAgentClick(survey.id)}>
                             <UserPlus className="w-4 h-4 mr-2" />
                             Assign to Agent
