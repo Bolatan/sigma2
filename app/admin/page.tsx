@@ -16,16 +16,37 @@ export default async function AdminPage() {
   const { data: role, error: roleError } = await supabase.rpc("get_my_role").single()
   const { data: stats, error: statsError } = await supabase.rpc("get_dashboard_stats").single()
 
-  let teamsQuery = supabase
-    .from("teams")
-    .select("*, team_members(*, profiles(*))")
+  let teams: any[] = []
+  let teamsError: any = null
 
-  // only apply the OR filter for non-admins
-  if (role !== 'admin') {
-    teamsQuery = teamsQuery.or(`created_by.eq.${user.id},team_members.user_id.eq.${user.id}`)
+  if (role === "admin") {
+    const { data, error } = await supabase
+      .from("teams")
+      .select("*, team_members(*, profiles(*))")
+    teams = data || []
+    teamsError = error
+  } else if (user) {
+    // Fetch teams created by the user
+    const { data: createdTeams, error: createdError } = await supabase
+      .from("teams")
+      .select("*, team_members(*, profiles(*))")
+      .eq("created_by", user.id)
+
+    // Fetch teams where the user is a member
+    const { data: memberTeams, error: memberError } = await supabase
+      .from("teams")
+      .select("*, team_members!inner(*, profiles(*))")
+      .eq("team_members.user_id", user.id)
+
+    if (createdError || memberError) {
+      teamsError = createdError || memberError
+      console.error("Error fetching teams:", teamsError)
+    } else {
+      // Combine and deduplicate
+      const allTeams = [...(createdTeams || []), ...(memberTeams || [])]
+      teams = Array.from(new Map(allTeams.map((t) => [t.id, t])).values())
+    }
   }
-
-  const { data: teams, error: teamsError } = await teamsQuery;
 
   if (statsError || teamsError || roleError) {
     console.error("Error fetching admin data:", statsError || teamsError || roleError)
