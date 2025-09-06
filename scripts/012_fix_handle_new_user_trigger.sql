@@ -9,13 +9,18 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  v_company_id UUID;
+  v_company_id UUID := NULL;
   raw_company_id TEXT;
 BEGIN
   -- Extract company_id from metadata if it exists
   raw_company_id := NEW.raw_user_meta_data ->> 'company_id';
   IF raw_company_id IS NOT NULL THEN
-    v_company_id := raw_company_id::UUID;
+    BEGIN
+      v_company_id := raw_company_id::UUID;
+    EXCEPTION WHEN invalid_text_representation THEN
+      RAISE WARNING 'Invalid UUID format for company_id: %', raw_company_id;
+      v_company_id := NULL;
+    END;
   END IF;
 
   INSERT INTO public.profiles (id, email, username, full_name, role, company_id)
