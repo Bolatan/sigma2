@@ -26,6 +26,7 @@ export default async function SurveyResultsPage({ params }: SurveyResultsPagePro
       description,
       status,
       created_at,
+      team_id,
       questions (
         id,
         question_text,
@@ -45,7 +46,7 @@ export default async function SurveyResultsPage({ params }: SurveyResultsPagePro
       )
     `)
     .eq("id", id)
-    .eq("client_id", user.id)
+    .or(`created_by.eq.${user.id},team_id.is.not.null`)
     .single()
 
   if (error || !survey) {

@@ -8,6 +8,9 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { Download, Share2, ArrowLeft, Users, Clock, Target } from "lucide-react"
 import Link from "next/link"
 
+import { useState } from "react"
+import { ShareSurveyDialog } from "./share-survey-dialog"
+
 interface SurveyResultsProps {
   survey: {
     id: string
@@ -15,6 +18,7 @@ interface SurveyResultsProps {
     description: string
     status: string
     created_at: string
+    team_id: string | null
     questions: Array<{
       id: string
       question_text: string
@@ -38,6 +42,7 @@ interface SurveyResultsProps {
 const COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#00ff00", "#ff00ff"]
 
 export function SurveyResults({ survey }: SurveyResultsProps) {
+  const [isShareDialogOpen, setIsShareDialogOpen] = useState(false)
   const totalResponses = survey.survey_responses.length
   const completedResponses = survey.survey_responses.filter((r) => r.completed_at).length
   const completionRate = totalResponses > 0 ? (completedResponses / totalResponses) * 100 : 0
@@ -87,7 +92,7 @@ export function SurveyResults({ survey }: SurveyResultsProps) {
                 <Download className="w-4 h-4 mr-2" />
                 Export Results
               </Button>
-              <Button variant="outline">
+              <Button variant="outline" onClick={() => setIsShareDialogOpen(true)} disabled={!survey.team_id}>
                 <Share2 className="w-4 h-4 mr-2" />
                 Share Report
               </Button>
@@ -96,7 +101,15 @@ export function SurveyResults({ survey }: SurveyResultsProps) {
         </div>
       </div>
 
-      <div className="container mx-auto px-4 py-8 max-w-6xl">
+      <ShareSurveyDialog
+        surveyId={survey.id}
+        teamId={survey.team_id}
+        isOpen={isShareDialogOpen}
+        onOpenChange={setIsShareDialogOpen}
+      />
+
+      <div className="container mx-a
+uto px-4 py-8 max-w-6xl">
         <div className="space-y-8">
           {/* Overview Stats */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
