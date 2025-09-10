@@ -101,10 +101,7 @@ export async function updateSession(request: NextRequest) {
         // For users without a role, or an unknown role.
         // Prevent redirect loop if they are already on a public page.
         if (!publicRoutes.includes(pathname)) {
-          // Do not redirect Next.js data requests. These are identifiable by the 'RSC' header.
-          if (request.headers.get('RSC') !== '1') {
-            return NextResponse.redirect(new URL("/auth/login", request.url))
-          }
+          return NextResponse.redirect(new URL("/auth/login", request.url))
         }
     }
 
