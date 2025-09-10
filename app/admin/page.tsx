@@ -15,20 +15,9 @@ export default async function AdminPage() {
 
   const { data: role, error: roleError } = await supabase.rpc("get_my_role").single()
 
-  // This is the new bit
   if (!role && !roleError) {
-    return (
-      <div className="flex justify-center items-center h-screen">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold">Could Not Determine User Role</h1>
-          <p className="text-muted-foreground">
-            Your user profile may be incomplete. Please contact support.
-          </p>
-        </div>
-      </div>
-    )
+    redirect("/auth/login?error=missing_profile")
   }
-  // End of new bit
 
   let stats: any = null
   let statsError: any = null
