@@ -4,7 +4,6 @@ import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { getSettings } from "@/app/admin/settings/actions"
 import { Toaster } from "@/components/ui/sonner"
-import { Analytics } from '@vercel/analytics/next'
 
 export async function generateMetadata() {
   const settings = await getSettings()
@@ -44,7 +43,6 @@ export default async function RootLayout({
           {children}
           <Toaster />
         </ThemeProvider>
-        <Analytics />
       </body>
     </html>
   )
