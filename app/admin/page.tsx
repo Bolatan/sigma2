@@ -4,7 +4,6 @@ import { redirect } from "next/navigation"
 
 export default async function AdminPage() {
   const supabase = createSupabaseServerClient()
-
   const {
     data: { user },
   } = await supabase.auth.getUser()
@@ -13,69 +12,40 @@ export default async function AdminPage() {
     return redirect("/auth/login")
   }
 
-  const { data: role, error: roleError } = await supabase.rpc("get_my_role").single()
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .single()
 
-  if (!role && !roleError) {
-    redirect("/auth/login?error=missing_profile")
+  if (profileError || !profile) {
+    // This case handles both error and no profile found.
+    // If no profile, it's safer to redirect to login.
+    // Log the error for debugging.
+    console.error("Error fetching profile or profile not found:", profileError)
+    return redirect("/auth/login?error=missing_profile")
   }
 
-  let stats: any = null
-  let statsError: any = null
-  let teams: any[] = []
-  let teamsError: any = null
-
-  if (role === "admin") {
-    const { data: adminStats, error: adminStatsError } = await supabase.rpc("get_dashboard_stats").single()
-    stats = adminStats
-    statsError = adminStatsError
-
-    const { data, error } = await supabase
-      .from("teams")
-      .select("*, team_members(*, profiles(*))")
-    teams = data || []
-    teamsError = error
-  } else if (user) {
-    // Fetch teams created by the user
-    const { data: createdTeams, error: createdError } = await supabase
-      .from("teams")
-      .select("*, team_members(*, profiles(*))")
-      .eq("created_by", user.id)
-
-    // Fetch teams where the user is a member
-    const { data: memberTeams, error: memberError } = await supabase
-      .from("teams")
-      .select("*, team_members!inner(*, profiles(*))")
-      .eq("team_members.user_id", user.id)
-
-    if (createdError || memberError) {
-      teamsError = createdError || memberError
-      console.error("Error fetching teams:", teamsError)
-    } else {
-      // Combine and deduplicate
-      const allTeams = [...(createdTeams || []), ...(memberTeams || [])]
-      teams = Array.from(new Map(allTeams.map((t) => [t.id, t])).values())
-    }
+  // Explicitly check for admin role
+  if (profile.role !== "admin") {
+    // Redirect non-admin users. This is a security best practice.
+    return redirect("/")
   }
 
-  if (roleError || teamsError || statsError) {
-    if (roleError) {
-      console.error("Error fetching role:", roleError)
-    }
-    if (statsError) {
-      console.error("Error fetching stats:", statsError)
-    }
-    if (teamsError) {
-      console.error("Error fetching teams:", teamsError)
-    }
-    // Render a detailed error message for debugging
-    let errorMessage = "An unknown error occurred. Please try again later.";
-    if (roleError) {
-      errorMessage = `Error fetching user role: ${roleError.message}`;
-    } else if (statsError) {
-      errorMessage = `Error fetching dashboard stats: ${statsError.message}`;
-    } else if (teamsError) {
-      errorMessage = `Error fetching teams: ${teamsError.message}`;
-    }
+  // Admin-specific data fetching
+  const { data: stats, error: statsError } = await supabase.rpc("get_dashboard_stats").single()
+  const { data: teams, error: teamsError } = await supabase
+    .from("teams")
+    .select("*, team_members(*, profiles(*))")
+
+  if (statsError || teamsError) {
+    console.error("Error fetching admin data:", { statsError, teamsError })
+
+    // Build a detailed error message for admins
+    const errorMessages = [];
+    if (statsError) errorMessages.push(`Stats Error: ${statsError.message}`);
+    if (teamsError) errorMessages.push(`Teams Error: ${teamsError.message}`);
+    const errorMessage = errorMessages.join("; ");
 
     return (
       <div className="flex justify-center items-center h-screen">
@@ -87,12 +57,12 @@ export default async function AdminPage() {
               <strong>Error Details:</strong>
             </p>
             <code className="text-xs text-red-600 dark:text-red-400 whitespace-pre-wrap">
-              {errorMessage}
+              {errorMessage || "An unknown error occurred."}
             </code>
           </div>
         </div>
       </div>
-    );
+    )
   }
 
   return <AdminDashboard initialStats={stats} teams={teams || []} />
