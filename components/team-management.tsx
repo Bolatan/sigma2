@@ -152,7 +152,7 @@ export function TeamManagement({ initialTeams }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {team.team_members.map((member) => (
+                {team.team_members && team.team_members.map((member) => (
                   <TableRow key={member.id}>
                     <TableCell>{member.profiles.full_name}</TableCell>
                     <TableCell>{member.profiles.email}</TableCell>
