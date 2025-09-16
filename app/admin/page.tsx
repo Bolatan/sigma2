@@ -36,7 +36,7 @@ export default async function AdminPage() {
   const { data: stats, error: statsError } = await supabase.rpc("get_dashboard_stats").single()
   const { data: teams, error: teamsError } = await supabase
     .from("teams")
-    .select("*, team_members(*, profiles(*))")
+    .select("*")
 
   if (statsError || teamsError) {
     console.error("Error fetching admin data:", { statsError, teamsError })
