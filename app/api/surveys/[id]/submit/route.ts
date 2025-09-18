@@ -47,7 +47,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         survey_response_id: surveyResponse.id,
         question_id: questionId,
         answer_text: typeof answer === "string" ? answer : null,
-        answer_data: typeof answer === "object" ? answer : { value: answer },
+        answer_data: typeof answer === "string" ? null : (typeof answer === "object" ? answer : { value: answer }),
       }))
 
       const { error: questionsError } = await supabase.from("question_responses").insert(questionResponses)
