@@ -1,9 +1,9 @@
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server"
 import { type NextRequest, NextResponse } from "next/server"
 
-export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const { id } = params
+    const { id } = await params
     const body = await request.json()
     const { responses, respondentData } = body
 
@@ -20,7 +20,8 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       return NextResponse.json({ error: "Survey not found or not active" }, { status: 404 })
     }
 
-    const ip = request.headers.get("x-forwarded-for")?.split(',')[0].trim()
+    const ipHeader = request.headers.get("x-forwarded-for")
+    const ip = ipHeader ? ipHeader.split(',')[0].trim() : undefined
 
     // Create survey response
     const { data: surveyResponse, error: responseError } = await supabase
@@ -42,23 +43,12 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
 
     // Create question responses
     if (responses && Object.keys(responses).length > 0) {
-      const questionResponses = Object.entries(responses).map(([questionId, answer]) => {
-        let answer_text: string | null = null
-        let answer_data: any = null
-
-        if (typeof answer === 'string') {
-          answer_text = answer
-        } else if (answer !== null) {
-          answer_data = answer
-        }
-
-        return {
-          survey_response_id: surveyResponse.id,
-          question_id: questionId,
-          answer_text,
-          answer_data,
-        }
-      })
+      const questionResponses = Object.entries(responses).map(([questionId, answer]) => ({
+        survey_response_id: surveyResponse.id,
+        question_id: questionId,
+        answer_text: typeof answer === "string" ? answer : null,
+        answer_data: typeof answer === "object" ? answer : { value: answer },
+      }))
 
       const { error: questionsError } = await supabase.from("question_responses").insert(questionResponses)
 
