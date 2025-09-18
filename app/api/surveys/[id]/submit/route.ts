@@ -1,4 +1,4 @@
-import { createSupabaseServerClient } from "@/lib/supabase/server"
+import { createSupabaseServiceRoleClient } from "@/lib/supabase/server"
 import { type NextRequest, NextResponse } from "next/server"
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -7,7 +7,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const body = await request.json()
     const { responses, respondentData } = body
 
-    const supabase = createSupabaseServerClient()
+    const supabase = createSupabaseServiceRoleClient()
 
     // Verify survey exists and is active
     const { data: survey, error: surveyError } = await supabase
@@ -51,12 +51,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
       if (questionsError) {
         console.error("Error creating question responses:", questionsError)
+        // Attempt to delete the orphaned survey response
+        await supabase.from("survey_responses").delete().eq("id", surveyResponse.id)
         return NextResponse.json({ error: "Failed to save responses" }, { status: 500 })
       }
     }
 
     return NextResponse.json({ success: true, responseId: surveyResponse.id })
-  } catch (error) {
+  } catch (error: any) {
     console.error("Error in survey submission:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
