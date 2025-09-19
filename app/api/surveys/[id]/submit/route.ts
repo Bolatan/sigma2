@@ -46,6 +46,30 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     // Create question responses
     if (responses && Object.keys(responses).length > 0) {
+      const questionIdsFromClient = Object.keys(responses)
+
+      // Validate that all submitted question IDs are valid for this survey
+      const { data: validQuestions, error: validationError } = await supabase
+        .from("questions")
+        .select("id")
+        .eq("survey_id", id)
+        .in("id", questionIdsFromClient)
+
+      if (validationError) {
+        console.error("Error validating questions:", validationError)
+        return NextResponse.json({ error: "Failed to validate responses" }, { status: 500 })
+      }
+
+      const validQuestionIds = new Set(validQuestions.map((q) => q.id))
+      const allQuestionsValid = questionIdsFromClient.every((questionId) => validQuestionIds.has(questionId))
+
+      if (!allQuestionsValid) {
+        console.error("Submission contained invalid question IDs.")
+        // Attempt to delete the orphaned survey response
+        await supabase.from("survey_responses").delete().eq("id", surveyResponse.id)
+        return NextResponse.json({ error: "Invalid question ID in submission" }, { status: 400 })
+      }
+
       const questionResponses = Object.entries(responses).map(([questionId, answer]) => ({
         survey_response_id: surveyResponse.id,
         question_id: questionId,
