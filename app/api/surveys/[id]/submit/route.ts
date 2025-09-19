@@ -36,8 +36,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       .select()
       .single()
 
-    if (responseError) {
+    if (responseError || !surveyResponse) {
       console.error("Error creating survey response:", responseError)
+      if (!surveyResponse) {
+        console.error("Survey response object was null after insert, check RLS.")
+      }
       return NextResponse.json({ error: "Failed to create response" }, { status: 500 })
     }
 
