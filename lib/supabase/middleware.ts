@@ -44,16 +44,21 @@ export async function updateSession(request: NextRequest) {
   const user = data.user;
 
   if (!user) {
+    const { pathname } = request.nextUrl
 
     // Public routes that do not require authentication
-    // Self-registration is disabled, so /auth/register is not included here
     const publicRoutes = ["/auth/login", "/"]
-    const isPublicRoute = publicRoutes.includes(request.nextUrl.pathname)
+    const isPublicRoute =
+      publicRoutes.includes(pathname) ||
+      pathname.startsWith("/survey") || // Allow public access to take surveys
+      pathname.startsWith("/api/surveys") // Allow public access to submit surveys
+
     if (!isPublicRoute) {
       const url = request.nextUrl.clone()
       url.pathname = "/auth/login"
       return NextResponse.redirect(url)
     }
+
     return supabaseResponse
   }
 
