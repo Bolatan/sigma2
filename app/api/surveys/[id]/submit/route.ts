@@ -22,7 +22,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
 
     const ipHeader = request.headers.get("x-forwarded-for")
-    const ip = ipHeader ? ipHeader.split(',')[0].trim() : null
+    const ip = ipHeader ? ipHeader.split(',')[0].trim() : undefined
 
     const responseId = randomUUID()
 
@@ -40,7 +40,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     if (responseError) {
       console.error("Error creating survey response:", responseError)
-      return NextResponse.json({ error: "Failed to create response" }, { status: 500 })
+      return NextResponse.json({ error: "Failed to create response", details: responseError.message }, { status: 500 })
     }
 
     // Manually construct the surveyResponse object as we no longer get it from the DB
@@ -59,7 +59,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
       if (validationError) {
         console.error("Error validating questions:", validationError)
-        return NextResponse.json({ error: "Failed to validate responses" }, { status: 500 })
+        return NextResponse.json({ error: "Failed to validate responses", details: validationError.message }, { status: 500 })
       }
 
       const validQuestionIds = new Set(validQuestions.map((q) => q.id))
@@ -85,13 +85,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         console.error("Error creating question responses:", questionsError)
         // Attempt to delete the orphaned survey response
         await supabase.from("survey_responses").delete().eq("id", surveyResponse.id)
-        return NextResponse.json({ error: "Failed to save responses" }, { status: 500 })
+        return NextResponse.json({ error: "Failed to save responses", details: questionsError.message }, { status: 500 })
       }
     }
 
     return NextResponse.json({ success: true, responseId: surveyResponse.id })
   } catch (error: any) {
     console.error("Error in survey submission:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return NextResponse.json({ error: "Internal server error", details: error.message }, { status: 500 })
   }
 }
