@@ -114,12 +114,16 @@ export async function updateSession(request: NextRequest) {
         }
         break
       case "agent":
-        if (!pathname.startsWith("/agent") && !pathname.startsWith("/survey")) {
+        if (
+          !pathname.startsWith("/agent") &&
+          !pathname.startsWith("/surveys") &&
+          !pathname.startsWith("/survey")
+        ) {
           return NextResponse.redirect(new URL("/agent", request.url))
         }
         break
       case "client":
-        if (!pathname.startsWith("/client")) {
+        if (!pathname.startsWith("/client") && !pathname.startsWith("/survey")) {
           return NextResponse.redirect(new URL("/client", request.url))
         }
         break
