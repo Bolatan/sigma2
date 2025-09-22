@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto"
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server"
 import { type NextRequest, NextResponse } from "next/server"
 
@@ -23,26 +24,27 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const ipHeader = request.headers.get("x-forwarded-for")
     const ip = ipHeader ? ipHeader.split(',')[0].trim() : undefined
 
+    const responseId = randomUUID()
+
     // Create survey response
-    const { data: surveyResponse, error: responseError } = await supabase
+    const { error: responseError } = await supabase
       .from("survey_responses")
       .insert({
+        id: responseId,
         survey_id: id,
         respondent_data: respondentData || {},
         completed_at: new Date().toISOString(),
         ip_address: ip,
         user_agent: request.headers.get("user-agent"),
       })
-      .select()
-      .single()
 
-    if (responseError || !surveyResponse) {
+    if (responseError) {
       console.error("Error creating survey response:", responseError)
-      if (!surveyResponse) {
-        console.error("Survey response object was null after insert, check RLS.")
-      }
       return NextResponse.json({ error: "Failed to create response" }, { status: 500 })
     }
+
+    // Manually construct the surveyResponse object as we no longer get it from the DB
+    const surveyResponse = { id: responseId }
 
     // Create question responses
     if (responses && Object.keys(responses).length > 0) {
