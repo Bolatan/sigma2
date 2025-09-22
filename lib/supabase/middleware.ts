@@ -34,7 +34,14 @@ export async function updateSession(request: NextRequest) {
     },
   )
 
-  const { data: { user } } = await supabase.auth.getUser()
+  const { data, error: authError } = await supabase.auth.getUser()
+
+  if (authError) {
+    console.error("Error fetching user in middleware:", authError)
+    return new NextResponse("Internal Server Error", { status: 500 });
+  }
+
+  const user = data.user;
 
   if (!user) {
 
