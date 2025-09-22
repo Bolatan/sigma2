@@ -50,7 +50,13 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse
   }
 
-  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
+  const { data: profile, error: profileError } = await supabase.from("profiles").select("role").eq("id", user.id).single()
+
+  if (profileError && profileError.code !== 'PGRST116') {
+    console.error("Error fetching user profile in middleware:", profileError)
+    return new NextResponse("Internal Server Error", { status: 500 });
+  }
+
   const userRole = profile?.role
   const url = request.nextUrl.clone()
 
