@@ -22,7 +22,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
 
     const ipHeader = request.headers.get("x-forwarded-for")
-    const ip = ipHeader ? ipHeader.split(',')[0].trim() : undefined
+    const ip = ipHeader ? ipHeader.split(',')[0].trim() : null
 
     const responseId = randomUUID()
 
