@@ -21,7 +21,7 @@ type Client = {
   username: string
   email: string
   company_id: string | null
-  companies: {
+  company: {
     name: string
   } | null
 }
@@ -43,7 +43,7 @@ export function ClientManagementAdmin() {
       setLoading(true)
       const { data, error } = await supabase
         .from("profiles")
-        .select("*, companies(name)")
+        .select("*, company:company_id(name)")
         .eq("role", "client")
 
       if (error) {
@@ -103,7 +103,7 @@ export function ClientManagementAdmin() {
                   <TableCell>{client.full_name}</TableCell>
                   <TableCell>{client.username}</TableCell>
                   <TableCell>{client.email}</TableCell>
-                  <TableCell>{client.companies?.name || "N/A"}</TableCell>
+                  <TableCell>{client.company?.name || "N/A"}</TableCell>
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
