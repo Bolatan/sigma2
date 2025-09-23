@@ -1,6 +1,6 @@
 "use server"
 
-import { createSupabaseServerClient } from "@/lib/supabase/server"
+import { createSupabaseServerClient, createSupabaseServiceRoleClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { logAdminAction } from "@/lib/audit"
@@ -23,7 +23,11 @@ export async function createClient(formData: FormData) {
     const supabase = createSupabaseServerClient()
 
     const { data: { user: adminUser } } = await supabase.auth.getUser()
-    const { data: profile } = await supabase.from("profiles").select("role").eq("id", adminUser!.id).single()
+    if (!adminUser) {
+        return { success: false, message: "Not authenticated." }
+    }
+
+    const { data: profile } = await supabase.from("profiles").select("role").eq("id", adminUser.id).single()
 
     if (profile?.role !== "admin") {
       return { success: false, message: "You are not authorized to perform this action." }
@@ -38,13 +42,15 @@ export async function createClient(formData: FormData) {
 
     const { email, password, fullName, companyId } = validated.data
 
-    const { data: newUser, error } = await supabase.auth.admin.createUser({
+    const supabaseAdmin = createSupabaseServiceRoleClient()
+    const { data: newUser, error } = await supabaseAdmin.auth.admin.createUser({
         email,
         password,
-        email_confirm: true, // Auto-confirm user since they are created by an admin
+        email_confirm: true,
         user_metadata: {
             full_name: fullName,
             role: "client",
+            company_id: companyId,
         }
     })
 
@@ -52,7 +58,7 @@ export async function createClient(formData: FormData) {
         return { success: false, message: `Failed to create client: ${error.message}` }
     }
 
-    await logAdminAction(adminUser.id, "create_client", { newUserId: newUser.user.id, email: newUser.user.email })
+    await logAdminAction(adminUser.id, "create_client", { newUserId: newUser.user.id, email: newUser.user.email, companyId })
 
     revalidatePath("/admin")
     return { success: true, message: "Client created successfully." }
@@ -62,7 +68,11 @@ export async function updateClient(formData: FormData) {
   const supabase = createSupabaseServerClient()
 
   const { data: { user } } = await supabase.auth.getUser()
-  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user!.id).single()
+  if (!user) {
+    return { success: false, message: "Not authenticated." }
+  }
+
+  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
 
   if (profile?.role !== "admin") {
     return { success: false, message: "You are not authorized to perform this action." }
@@ -77,8 +87,8 @@ export async function updateClient(formData: FormData) {
 
   const { userId, fullName, companyId, password } = validated.data
 
-  // 1. Update auth user (password and metadata)
-  const { error: authError } = await supabase.auth.admin.updateUserById(
+  const supabaseAdmin = createSupabaseServiceRoleClient()
+  const { error: authError } = await supabaseAdmin.auth.admin.updateUserById(
     userId,
     {
       password: (password && password.length > 0) ? password : undefined,
@@ -90,7 +100,6 @@ export async function updateClient(formData: FormData) {
     return { success: false, message: `Failed to update user: ${authError.message}` }
   }
 
-  // 2. Update profile (company_id)
   const { error: profileError } = await supabase
     .from("profiles")
     .update({ company_id: companyId })
@@ -109,7 +118,11 @@ export async function deleteClient(userId: string) {
     const supabase = createSupabaseServerClient()
 
     const { data: { user } } = await supabase.auth.getUser()
-    const { data: profile } = await supabase.from("profiles").select("role").eq("id", user!.id).single()
+    if (!user) {
+      return { success: false, message: "Not authenticated." }
+    }
+
+    const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
 
     if (profile?.role !== "admin") {
       return { success: false, message: "You are not authorized to perform this action." }
@@ -119,7 +132,8 @@ export async function deleteClient(userId: string) {
       return { success: false, message: "User ID is required." }
     }
 
-    const { error } = await supabase.auth.admin.deleteUser(userId)
+    const supabaseAdmin = createSupabaseServiceRoleClient()
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(userId)
 
     if (error) {
       return { success: false, message: `Failed to delete client: ${error.message}` }
