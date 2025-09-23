@@ -24,6 +24,7 @@ type Company = {
 type Client = {
   id: string
   full_name: string
+  username: string
   email: string
   company_id: string | null
 }
@@ -57,9 +58,9 @@ export function ClientFormDialog({ isOpen, onOpenChange, onClientAdded, client }
     if (isOpen && isEditMode) {
       setFullName(client.full_name)
       setEmail(client.email)
+      setUsername(client.username)
       setSelectedCompany(client.company_id ?? undefined)
       setPassword("")
-      setUsername("")
     } else {
       setFullName("")
       setEmail("")

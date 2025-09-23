@@ -18,6 +18,7 @@ import { DeleteClientDialog } from "./delete-client-dialog"
 type Client = {
   id: string
   full_name: string
+  username: string
   email: string
   company_id: string | null
   companies: {
@@ -45,7 +46,7 @@ export function ClientManagementAdmin() {
         .select(
           `
           *,
-          companies:companies!profiles_company_id_fkey(name)
+          companies:company_id(name)
         `
         )
         .eq("role", "client")
@@ -90,6 +91,7 @@ export function ClientManagementAdmin() {
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
+                <TableHead>Username</TableHead>
                 <TableHead>Email</TableHead>
                 <TableHead>Company</TableHead>
                 <TableHead>Actions</TableHead>
@@ -99,6 +101,7 @@ export function ClientManagementAdmin() {
               {clients.map((client) => (
                 <TableRow key={client.id}>
                   <TableCell>{client.full_name}</TableCell>
+                  <TableCell>{client.username}</TableCell>
                   <TableCell>{client.email}</TableCell>
                   <TableCell>{client.companies?.name || "N/A"}</TableCell>
                   <TableCell>
