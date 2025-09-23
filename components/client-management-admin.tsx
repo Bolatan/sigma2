@@ -43,7 +43,7 @@ export function ClientManagementAdmin() {
       setLoading(true)
       const { data, error } = await supabase
         .from("profiles")
-        .select("*, companies:company_id(name)")
+        .select("*, companies(name)")
         .eq("role", "client")
 
       if (error) {
