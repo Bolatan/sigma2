@@ -37,7 +37,7 @@ export function AuditLogs() {
           created_at,
           action,
           details,
-          profiles (
+          profiles:user_id (
             full_name,
             email
           )
