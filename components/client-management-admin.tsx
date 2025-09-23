@@ -41,18 +41,41 @@ export function ClientManagementAdmin() {
   const fetchClients = async () => {
     try {
       setLoading(true)
-      const { data, error } = await supabase
+      // Step 1: Fetch client profiles
+      const { data: profiles, error: profilesError } = await supabase
         .from("profiles")
-        .select(
-          `
-          *,
-          companies:company_id(name)
-        `
-        )
+        .select("*")
         .eq("role", "client")
 
-      if (error) throw error
-      if (data) setClients(data as any)
+      if (profilesError) throw profilesError
+
+      if (profiles) {
+        // Step 2: For each client, fetch their company name
+        const clientsWithCompany = await Promise.all(
+          profiles.map(async (profile) => {
+            let companyName = null
+            if (profile.company_id) {
+              const { data: company, error: companyError } = await supabase
+                .from("companies")
+                .select("name")
+                .eq("id", profile.company_id)
+                .single()
+
+              if (companyError) {
+                console.error(`Error fetching company for client ${profile.id}:`, companyError.message)
+              } else {
+                companyName = company?.name
+              }
+            }
+            // Step 3: Combine profile data with company name
+            return {
+              ...profile,
+              companies: companyName ? { name: companyName } : null,
+            }
+          })
+        )
+        setClients(clientsWithCompany as any)
+      }
     } catch (error: any) {
       console.error("Error fetching clients:", error.message)
     } finally {
