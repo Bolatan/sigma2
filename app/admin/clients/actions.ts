@@ -60,6 +60,18 @@ export async function createClient(formData: FormData) {
         return { success: false, message: `Failed to create client: ${error.message}` }
     }
 
+    // Manually update the profile with the company_id, bypassing the trigger's logic
+    const { error: profileError } = await supabaseAdmin
+      .from("profiles")
+      .update({ company_id: companyId })
+      .eq("id", newUser.user.id)
+
+    if (profileError) {
+      // If this fails, we should probably clean up the created user
+      await supabaseAdmin.auth.admin.deleteUser(newUser.user.id)
+      return { success: false, message: `Failed to associate client with company: ${profileError.message}` }
+    }
+
     await logAdminAction(adminUser.id, "create_client", { newUserId: newUser.user.id, email: newUser.user.email, companyId })
 
     revalidatePath("/admin")
