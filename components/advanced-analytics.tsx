@@ -50,8 +50,6 @@ interface AnalyticsData {
     totalResponses: number
     avgCompletionRate: number
     avgResponseTime: number
-    trendDirection: "up" | "down" | "stable"
-    trendPercentage: number
   }
   timeSeriesData: Array<{
     date: string
@@ -65,20 +63,13 @@ interface AnalyticsData {
     completionRate: number
     satisfaction: number
   }>
-  insights: Array<{
-    id: string
-    type: "trend" | "anomaly" | "recommendation" | "benchmark"
-    title: string
-    description: string
-    confidence: number
-    priority: "high" | "medium" | "low"
-  }>
 }
 
 export function AdvancedAnalytics() {
   const [selectedTimeRange, setSelectedTimeRange] = useState("30d")
   const [selectedSurveys, setSelectedSurveys] = useState<string[]>([])
   const [analyticsData, setAnalyticsData] = useState<AnalyticsData | null>(null)
+  const [allSurveys, setAllSurveys] = useState<Array<{ id: string; title: string }>>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -90,107 +81,35 @@ export function AdvancedAnalytics() {
     const supabase = createClient()
 
     try {
-      // Fetch surveys
-      const { data: surveys } = await supabase.from("surveys").select("id, title").eq("status", "active")
+      // Fetch all surveys for the selector
+      const { data: surveysData } = await supabase.from("surveys").select("id, title")
+      if (surveysData) {
+        setAllSurveys(surveysData)
+      }
 
-      const { data: stats, error } = await supabase.rpc("get_dashboard_stats").single()
+      const timeRangeInDays = parseInt(selectedTimeRange.replace("d", "").replace("y", "365"))
+
+      const { data, error } = await supabase.rpc("get_analytics_data", {
+        time_range_days: timeRangeInDays,
+        selected_survey_ids: selectedSurveys.length > 0 ? selectedSurveys : null,
+      })
+
       if (error) {
-        console.error("Error fetching dashboard stats:", error)
+        console.error("Error fetching analytics data:", error)
+        setAnalyticsData(null)
+        return
       }
 
-      const mockData: AnalyticsData = {
-        surveys: surveys || [],
-        metrics: {
-          totalResponses: stats?.total_responses ?? 12847,
-          avgCompletionRate: stats?.completion_rate ?? 87.3,
-          avgResponseTime: 3.2,
-          trendDirection: "up",
-          trendPercentage: 12.5,
-        },
-        timeSeriesData: [
-          { date: "2024-01-01", responses: 120, completionRate: 85, avgTime: 3.1 },
-          { date: "2024-01-02", responses: 145, completionRate: 88, avgTime: 3.0 },
-          { date: "2024-01-03", responses: 132, completionRate: 86, avgTime: 3.2 },
-          { date: "2024-01-04", responses: 167, completionRate: 89, avgTime: 2.9 },
-          { date: "2024-01-05", responses: 189, completionRate: 91, avgTime: 2.8 },
-          { date: "2024-01-06", responses: 156, completionRate: 87, avgTime: 3.1 },
-          { date: "2024-01-07", responses: 178, completionRate: 90, avgTime: 2.9 },
-        ],
-        surveyComparison: [
-          { surveyTitle: "Customer Satisfaction Q4", responses: 2847, completionRate: 92, satisfaction: 4.2 },
-          { surveyTitle: "Product Feedback Survey", responses: 1923, completionRate: 88, satisfaction: 3.8 },
-          { surveyTitle: "Brand Awareness Study", responses: 3421, completionRate: 85, satisfaction: 4.0 },
-          { surveyTitle: "Market Research Q4", responses: 1567, completionRate: 90, satisfaction: 4.1 },
-        ],
-        insights: [
-          {
-            id: "1",
-            type: "trend",
-            title: "Response Rate Increasing",
-            description: "Survey response rates have increased by 12% over the last 30 days",
-            confidence: 0.92,
-            priority: "high",
-          },
-          {
-            id: "2",
-            type: "recommendation",
-            title: "Optimize Survey Length",
-            description: "Surveys with 8-12 questions show 15% higher completion rates",
-            confidence: 0.87,
-            priority: "medium",
-          },
-          {
-            id: "3",
-            type: "anomaly",
-            title: "Weekend Response Drop",
-            description: "Response rates drop by 35% on weekends compared to weekdays",
-            confidence: 0.95,
-            priority: "low",
-          },
-          {
-            id: "4",
-            type: "benchmark",
-            title: "Above Industry Average",
-            description: "Your completion rate of 87% is 23% above industry benchmark",
-            confidence: 0.89,
-            priority: "high",
-          },
-        ],
-      }
-
-      setAnalyticsData(mockData)
+      setAnalyticsData({
+        surveys: allSurveys,
+        metrics: data.metrics,
+        timeSeriesData: data.timeSeriesData || [],
+        surveyComparison: data.surveyComparison || [],
+      })
     } catch (error) {
       console.error("Error fetching analytics data:", error)
     } finally {
       setLoading(false)
-    }
-  }
-
-  const getInsightIcon = (type: string) => {
-    switch (type) {
-      case "trend":
-        return <TrendingUp className="w-4 h-4" />
-      case "anomaly":
-        return <AlertTriangle className="w-4 h-4" />
-      case "recommendation":
-        return <Zap className="w-4 h-4" />
-      case "benchmark":
-        return <Target className="w-4 h-4" />
-      default:
-        return <BarChart3 className="w-4 h-4" />
-    }
-  }
-
-  const getPriorityColor = (priority: string) => {
-    switch (priority) {
-      case "high":
-        return "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300"
-      case "medium":
-        return "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300"
-      case "low":
-        return "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300"
-      default:
-        return "bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300"
     }
   }
 
@@ -257,12 +176,6 @@ export function AdvancedAnalytics() {
               {analyticsData.metrics.totalResponses.toLocaleString()}
             </div>
             <div className="flex items-center text-xs text-muted-foreground">
-              {analyticsData.metrics.trendDirection === "up" ? (
-                <TrendingUp className="w-3 h-3 mr-1 text-green-600" />
-              ) : (
-                <TrendingDown className="w-3 h-3 mr-1 text-red-600" />
-              )}
-              {analyticsData.metrics.trendPercentage}% from last period
             </div>
           </CardContent>
         </Card>
@@ -273,7 +186,7 @@ export function AdvancedAnalytics() {
             <Target className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-chart-2">{analyticsData.metrics.avgCompletionRate}%</div>
+            <div className="text-2xl font-bold text-chart-2">{analyticsData.metrics.avgCompletionRate?.toFixed(2)}%</div>
             <Progress value={analyticsData.metrics.avgCompletionRate} className="h-2 mt-2" />
           </CardContent>
         </Card>
@@ -284,7 +197,7 @@ export function AdvancedAnalytics() {
             <Clock className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-chart-3">{analyticsData.metrics.avgResponseTime}m</div>
+            <div className="text-2xl font-bold text-chart-3">{analyticsData.metrics.avgResponseTime?.toFixed(2)}m</div>
             <p className="text-xs text-muted-foreground">Minutes per survey</p>
           </CardContent>
         </Card>
@@ -302,10 +215,9 @@ export function AdvancedAnalytics() {
       </div>
 
       <Tabs defaultValue="trends" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="trends">Trends</TabsTrigger>
           <TabsTrigger value="comparison">Comparison</TabsTrigger>
-          <TabsTrigger value="insights">Insights</TabsTrigger>
           <TabsTrigger value="performance">Performance</TabsTrigger>
         </TabsList>
 
@@ -383,38 +295,6 @@ export function AdvancedAnalytics() {
               </ResponsiveContainer>
             </CardContent>
           </Card>
-        </TabsContent>
-
-        <TabsContent value="insights" className="space-y-6">
-          <div className="grid gap-4">
-            {analyticsData.insights.map((insight) => (
-              <Card key={insight.id} className="hover:shadow-md transition-shadow">
-                <CardHeader>
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-3">
-                      {getInsightIcon(insight.type)}
-                      <div>
-                        <CardTitle className="text-lg">{insight.title}</CardTitle>
-                        <CardDescription>{insight.description}</CardDescription>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Badge className={getPriorityColor(insight.priority)}>{insight.priority}</Badge>
-                      <Badge variant="outline">{Math.round(insight.confidence * 100)}% confidence</Badge>
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center justify-between">
-                    <div className="text-sm text-muted-foreground">
-                      Confidence Score: {Math.round(insight.confidence * 100)}%
-                    </div>
-                    <Progress value={insight.confidence * 100} className="w-32 h-2" />
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
         </TabsContent>
 
         <TabsContent value="performance" className="space-y-6">
