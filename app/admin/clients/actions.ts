@@ -94,7 +94,7 @@ export async function updateClient(formData: FormData) {
     userId,
     {
       password: (password && password.length > 0) ? password : undefined,
-      user_metadata: { full_name: fullName }
+      user_metadata: { full_name: fullName, company_id: companyId }
     }
   )
 
