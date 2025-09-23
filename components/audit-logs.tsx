@@ -30,7 +30,7 @@ export function AuditLogs() {
     setLoading(true)
     try {
       const { data, error } = await supabase
-        .from("audit_logs")
+        .from("audit_log")
         .select(
           `
           id,

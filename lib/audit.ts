@@ -7,7 +7,7 @@ export async function logAdminAction(
 ) {
   try {
     const supabase = createSupabaseServiceRoleClient()
-    const { error } = await supabase.from("audit_logs").insert({
+    const { error } = await supabase.from("audit_log").insert({
       user_id: userId,
       action,
       details,
