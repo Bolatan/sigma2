@@ -14,6 +14,7 @@ const ClientUpdateSchema = z.object({
 
 const ClientCreateSchema = z.object({
     fullName: z.string().min(1, "Full name is required."),
+    username: z.string().min(3, "Username must be at least 3 characters."),
     email: z.string().email("Invalid email address."),
     password: z.string().min(6, "Password must be at least 6 characters."),
     companyId: z.string().uuid("A valid company must be selected."),
@@ -40,15 +41,16 @@ export async function createClient(formData: FormData) {
       return { success: false, message: "Invalid data provided.", errors: validated.error.flatten().fieldErrors }
     }
 
-    const { email, password, fullName, companyId } = validated.data
+    const { email, password, fullName, companyId, username } = validated.data
 
     const supabaseAdmin = createSupabaseServiceRoleClient()
     const { data: newUser, error } = await supabaseAdmin.auth.admin.createUser({
         email,
         password,
-        email_confirm: true,
+        email_confirm: false,
         user_metadata: {
             full_name: fullName,
+            username: username,
             role: "client",
             company_id: companyId,
         }

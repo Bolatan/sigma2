@@ -38,6 +38,7 @@ interface ClientFormDialogProps {
 export function ClientFormDialog({ isOpen, onOpenChange, onClientAdded, client }: ClientFormDialogProps) {
   const [isPending, startTransition] = useTransition()
   const [fullName, setFullName] = useState("")
+  const [username, setUsername] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [selectedCompany, setSelectedCompany] = useState<string | undefined>(undefined)
@@ -58,10 +59,12 @@ export function ClientFormDialog({ isOpen, onOpenChange, onClientAdded, client }
       setEmail(client.email)
       setSelectedCompany(client.company_id ?? undefined)
       setPassword("")
+      setUsername("")
     } else {
       setFullName("")
       setEmail("")
       setPassword("")
+      setUsername("")
       setSelectedCompany(undefined)
     }
   }, [isOpen, client, isEditMode])
@@ -94,13 +97,14 @@ export function ClientFormDialog({ isOpen, onOpenChange, onClientAdded, client }
       }
 
       // Add mode logic
-      if (!fullName || !email || !password || !selectedCompany) {
+      if (!fullName || !email || !password || !selectedCompany || !username) {
         toast.error("Please fill out all fields.")
         return
       }
 
       const formData = new FormData()
       formData.append("fullName", fullName)
+      formData.append("username", username)
       formData.append("email", email)
       formData.append("password", password)
       formData.append("companyId", selectedCompany)
@@ -129,6 +133,10 @@ export function ClientFormDialog({ isOpen, onOpenChange, onClientAdded, client }
           <div>
             <Label htmlFor="full-name">Full Name</Label>
             <Input id="full-name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+          </div>
+          <div>
+            <Label htmlFor="username">Username</Label>
+            <Input id="username" value={username} onChange={(e) => setUsername(e.target.value)} disabled={isEditMode} />
           </div>
           <div>
             <Label htmlFor="email">Email</Label>
