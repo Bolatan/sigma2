@@ -90,11 +90,18 @@ export async function updateClient(formData: FormData) {
   const { userId, fullName, companyId, password } = validated.data
 
   const supabaseAdmin = createSupabaseServiceRoleClient()
+
+  const { data: { user: clientUser }, error: getUserError } = await supabaseAdmin.auth.admin.getUserById(userId)
+
+  if (getUserError) {
+    return { success: false, message: `Failed to retrieve user: ${getUserError.message}` }
+  }
+
   const { error: authError } = await supabaseAdmin.auth.admin.updateUserById(
     userId,
     {
       password: (password && password.length > 0) ? password : undefined,
-      user_metadata: { full_name: fullName, company_id: companyId }
+      user_metadata: { ...clientUser.user_metadata, full_name: fullName, company_id: companyId }
     }
   )
 
