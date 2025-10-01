@@ -15,6 +15,7 @@ import { ClientManagementAdmin } from "./client-management-admin"
 import { UserProfile } from "./user-profile"
 import { ProjectManagement } from "./project-management"
 import { TeamManagement } from "./team-management"
+import { UserManagement } from "./user-management"
 
 
 interface DashboardStats {
@@ -121,6 +122,7 @@ export function AdminDashboard({ initialStats, teams }: AdminDashboardProps) {
               <TabsTrigger value="companies">Companies</TabsTrigger>
               <TabsTrigger value="clients">Clients</TabsTrigger>
               <TabsTrigger value="teams">Teams</TabsTrigger>
+              <TabsTrigger value="users">Users</TabsTrigger>
               <TabsTrigger value="settings">Settings</TabsTrigger>
               <TabsTrigger value="monitoring">System</TabsTrigger>
               <TabsTrigger value="audit">Audit Logs</TabsTrigger>
@@ -145,6 +147,10 @@ export function AdminDashboard({ initialStats, teams }: AdminDashboardProps) {
 
             <TabsContent value="teams">
               <TeamManagement initialTeams={teams} />
+            </TabsContent>
+
+            <TabsContent value="users">
+              <UserManagement />
             </TabsContent>
 
             <TabsContent value="settings">

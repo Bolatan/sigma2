@@ -64,3 +64,164 @@ export async function createUser(formData: FormData) {
     data,
   }
 }
+
+export async function getUsers() {
+  const supabase = createClient()
+
+  const {
+    data: { user: adminUser },
+    error: adminError,
+  } = await supabase.auth.getUser()
+
+  if (adminError || !adminUser) {
+    return { error: "Not authenticated or failed to get admin user." }
+  }
+
+  const { data: adminProfile, error: adminProfileError } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", adminUser.id)
+    .single()
+
+  if (adminProfileError || adminProfile?.role !== "admin") {
+    return { error: "You do not have permission to view users." }
+  }
+
+  const {
+    data: { users },
+    error,
+  } = await supabase.auth.admin.listUsers()
+
+  if (error) {
+    return {
+      error: error.message,
+    }
+  }
+
+  return {
+    data: users,
+  }
+}
+
+const DeleteUserSchema = z.object({
+  userId: z.string(),
+})
+
+export async function deleteUser(formData: FormData) {
+  const validatedFields = DeleteUserSchema.safeParse({
+    userId: formData.get("userId"),
+  })
+
+  if (!validatedFields.success) {
+    return {
+      error: "Invalid user ID.",
+    }
+  }
+
+  const supabase = createClient()
+
+  const { data: { user: adminUser }, error: adminError } = await supabase.auth.getUser();
+
+  if (adminError || !adminUser) {
+    return { error: 'Not authenticated or failed to get admin user.' };
+  }
+
+  const { data: adminProfile, error: adminProfileError } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', adminUser.id)
+    .single();
+
+  if (adminProfileError || adminProfile?.role !== 'admin') {
+    return { error: 'You do not have permission to delete users.' };
+  }
+
+  const { userId } = validatedFields.data
+
+  if (userId === adminUser.id) {
+    return { error: "You cannot delete your own account." };
+  }
+
+  const { data, error } = await supabase.auth.admin.deleteUser(userId)
+
+  if (error) {
+    return {
+      error: error.message,
+    }
+  }
+
+  return {
+    data,
+  }
+}
+
+const UpdateUserSchema = z.object({
+  userId: z.string(),
+  email: z.string().email(),
+  password: z.string().min(8, "Password must be at least 8 characters long").optional().or(z.literal('')),
+  fullName: z.string().min(1, "Full name is required"),
+  role: z.enum(["admin", "agent", "client"]),
+})
+
+export async function updateUser(formData: FormData) {
+  const validatedFields = UpdateUserSchema.safeParse({
+    userId: formData.get("userId"),
+    email: formData.get("email"),
+    password: formData.get("password"),
+    fullName: formData.get("fullName"),
+    role: formData.get("role"),
+  })
+
+  if (!validatedFields.success) {
+    return {
+      error: validatedFields.error.flatten().fieldErrors,
+    }
+  }
+
+  const supabase = createClient()
+
+  const { data: { user: adminUser }, error: adminError } = await supabase.auth.getUser();
+
+  if (adminError || !adminUser) {
+    return { error: 'Not authenticated or failed to get admin user.' };
+  }
+
+  const { data: adminProfile, error: adminProfileError } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', adminUser.id)
+    .single();
+
+  if (adminProfileError || adminProfile?.role !== 'admin') {
+    return { error: 'You do not have permission to update users.' };
+  }
+
+  const { userId, email, password, fullName, role } = validatedFields.data
+
+  const userUpdateData: any = {
+    email,
+    user_metadata: {
+      full_name: fullName,
+      role: role,
+    },
+  }
+
+  if (password) {
+    userUpdateData.password = password
+  }
+
+  const { data, error } = await supabase.auth.admin.updateUserById(
+    userId,
+    userUpdateData
+  )
+
+  if (error) {
+    return {
+      error: error.message,
+    }
+  }
+
+  return {
+    data,
+  }
+}
