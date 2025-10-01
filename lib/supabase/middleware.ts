@@ -1,4 +1,4 @@
-import { createServerClient, AuthSessionMissingError } from "@supabase/ssr"
+import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
 
 export async function updateSession(request: NextRequest) {
@@ -36,7 +36,7 @@ export async function updateSession(request: NextRequest) {
 
   const { data, error: authError } = await supabase.auth.getUser()
 
-  if (authError && !(authError instanceof AuthSessionMissingError)) {
+  if (authError && authError.name !== 'AuthSessionMissingError') {
     console.error("Error fetching user in middleware:", authError)
     return new NextResponse("Internal Server Error", { status: 500 });
   }
