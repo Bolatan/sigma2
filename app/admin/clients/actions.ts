@@ -60,6 +60,22 @@ export async function createClient(formData: FormData) {
         return { success: false, message: `Failed to create client: ${error.message}` }
     }
 
+    if (!newUser?.user) {
+        return { success: false, message: "Failed to create client, user object not returned." }
+    }
+
+    // Associate the new user with the company in the profiles table
+    const { error: profileError } = await supabaseAdmin
+        .from("profiles")
+        .update({ company_id: companyId })
+        .eq("id", newUser.user.id)
+
+    if (profileError) {
+        // If profile update fails, roll back user creation
+        await supabaseAdmin.auth.admin.deleteUser(newUser.user.id)
+        return { success: false, message: `Failed to update client profile: ${profileError.message}` }
+    }
+
     await logAdminAction(adminUser.id, "create_client", { newUserId: newUser.user.id, email: newUser.user.email, companyId })
 
     revalidatePath("/admin")
