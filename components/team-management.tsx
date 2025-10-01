@@ -44,11 +44,11 @@ import {
 } from "@/app/teams/actions";
 import { PlusCircle, MoreHorizontal, Trash2 } from "lucide-react";
 import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-  } from "@/components/ui/dropdown-menu";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export function TeamManagement({ initialTeams }) {
   const [teams, setTeams] = useState(initialTeams);
@@ -61,11 +61,12 @@ export function TeamManagement({ initialTeams }) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     const name = formData.get("name") as string;
-    const { success, message } = await createTeam(name);
+    const { success, team } = await createTeam(name);
     if (success) {
+      setTeams([...teams, team]);
       setShowCreateTeamDialog(false);
     } else {
-      alert(message);
+      alert("Failed to create team.");
     }
   };
 
@@ -74,11 +75,71 @@ export function TeamManagement({ initialTeams }) {
     const formData = new FormData(event.currentTarget);
     const email = formData.get("email") as string;
     const role = formData.get("role") as "editor" | "viewer";
-    const { success, message } = await inviteTeamMember(selectedTeam.id, email, role);
+    const { success, member, message } = await inviteTeamMember(
+      selectedTeam.id,
+      email,
+      role
+    );
     if (success) {
-        setShowInviteMemberDialog(false);
+      setTeams(
+        teams.map((team) => {
+          if (team.id === selectedTeam.id) {
+            return {
+              ...team,
+              team_members: [...team.team_members, member],
+            };
+          }
+          return team;
+        })
+      );
+      setShowInviteMemberDialog(false);
     } else {
-        alert(message);
+      alert(message);
+    }
+  };
+
+  const handleUpdateMemberRole = async (teamId, userId, role) => {
+    const { success } = await updateMemberRole(teamId, userId, role);
+    if (success) {
+      setTeams(
+        teams.map((team) => {
+          if (team.id === teamId) {
+            return {
+              ...team,
+              team_members: team.team_members.map((member) => {
+                if (member.user_id === userId) {
+                  return { ...member, role };
+                }
+                return member;
+              }),
+            };
+          }
+          return team;
+        })
+      );
+    } else {
+      alert("Failed to update member role.");
+    }
+  };
+
+  const handleRemoveTeamMember = async (teamId, userId) => {
+    const { success } = await removeTeamMember(teamId, userId);
+    if (success) {
+      setTeams(
+        teams.map((team) => {
+          if (team.id === teamId) {
+            return {
+              ...team,
+              team_members: team.team_members.filter(
+                (member) => member.user_id !== userId
+              ),
+            };
+          }
+          return team;
+        })
+      );
+    } else {
+      alert("Failed to remove team member.");
     }
   };
 
@@ -160,7 +221,7 @@ export function TeamManagement({ initialTeams }) {
                       <Select
                         value={member.role}
                         onValueChange={(role) =>
-                          updateMemberRole(team.id, member.user_id, role)
+                          handleUpdateMemberRole(team.id, member.user_id, role)
                         }
                       >
                         <SelectTrigger>
@@ -184,7 +245,7 @@ export function TeamManagement({ initialTeams }) {
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem
                             onClick={() =>
-                              removeTeamMember(team.id, member.user_id)
+                              handleRemoveTeamMember(team.id, member.user_id)
                             }
                           >
                             <Trash2 className="mr-2 h-4 w-4" />
@@ -247,9 +308,14 @@ export function TeamManagement({ initialTeams }) {
             <Button variant="outline" onClick={() => setShowDeleteTeamDialog(false)}>Cancel</Button>
             <Button
               variant="destructive"
-              onClick={() => {
-                deleteTeam(selectedTeam.id);
-                setShowDeleteTeamDialog(false);
+              onClick={async () => {
+                const { success } = await deleteTeam(selectedTeam.id);
+                if (success) {
+                  setTeams(teams.filter((team) => team.id !== selectedTeam.id));
+                  setShowDeleteTeamDialog(false);
+                } else {
+                  alert("Failed to delete team.");
+                }
               }}
             >
               Delete

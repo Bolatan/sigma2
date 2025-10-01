@@ -35,8 +35,19 @@ export async function createTeam(name: string) {
     return { success: false, message: `Failed to add owner to team: ${memberError.message}` };
   }
 
+  const { data: newTeam, error: newTeamError } = await supabase
+    .from("teams")
+    .select("*, team_members(*, profiles(*))")
+    .eq("id", team.id)
+    .single();
+
+  if (newTeamError) {
+    console.error("Failed to fetch new team:", newTeamError);
+    return { success: false, message: `Failed to fetch new team: ${newTeamError.message}` };
+  }
+
   revalidatePath("/teams");
-  return { success: true, message: "Team created successfully." };
+  return { success: true, team: newTeam };
 }
 
 export async function inviteTeamMember(teamId: string, email: string, role: "editor" | "viewer") {
@@ -58,9 +69,11 @@ export async function inviteTeamMember(teamId: string, email: string, role: "edi
       return { success: false, message: "User with that email not found." };
     }
 
-    const { error } = await supabase
+    const { data: newMember, error } = await supabase
       .from("team_members")
-      .insert({ team_id: teamId, user_id: invitedUser.id, role });
+      .insert({ team_id: teamId, user_id: invitedUser.id, role })
+      .select("*, profiles(*)")
+      .single();
 
     if (error) {
       if (error.code === '23505') { // Unique constraint violation
@@ -70,7 +83,7 @@ export async function inviteTeamMember(teamId: string, email: string, role: "edi
     }
 
     revalidatePath("/teams");
-    return { success: true, message: "Team member invited successfully." };
+    return { success: true, member: newMember };
   }
 
 export async function updateMemberRole(teamId: string, userId: string, role: "editor" | "viewer" | "owner") {
