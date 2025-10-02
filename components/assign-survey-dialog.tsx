@@ -55,15 +55,32 @@ export function AssignSurveyDialog({
 
     setIsSaving(true)
     try {
-      const { error } = await supabase.from("surveys").update({ agent_id: selectedAgent }).eq("id", surveyId)
+      // 1. Assign the survey to the agent in the database
+      const { error: assignError } = await supabase
+        .from("surveys")
+        .update({ agent_id: selectedAgent })
+        .eq("id", surveyId)
 
-      if (error) throw error
+      if (assignError) throw assignError
 
-      alert("Survey assigned successfully!")
+      // 2. Invoke the Edge Function to send a notification
+      const { error: functionError } = await supabase.functions.invoke("send-notification", {
+        body: { surveyId, agentId: selectedAgent },
+      })
+
+      if (functionError) {
+        // Log the error but don't block the user. The assignment was successful.
+        console.error("Failed to send notification:", functionError)
+        alert("Survey assigned, but failed to send notification email.")
+      } else {
+        alert("Survey assigned successfully and notification sent!")
+      }
+
       onSurveyAssigned()
       onOpenChange(false)
     } catch (error: any) {
-      alert(error.message)
+      console.error("Error assigning survey:", error)
+      alert(`An error occurred: ${error.message}`)
     } finally {
       setIsSaving(false)
     }
