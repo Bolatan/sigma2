@@ -1,36 +1,58 @@
-import { createServerClient } from "@supabase/ssr"
-import { NextResponse, type NextRequest } from "next/server"
+import { createServerClient, type CookieOptions } from '@supabase/ssr'
+import { NextResponse, type NextRequest } from 'next/server'
+
 
 export async function updateSession(request: NextRequest) {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-
-  if (!supabaseUrl || !supabaseAnonKey) {
-    console.error("Missing Supabase environment variables")
-    return new NextResponse(
-      "Internal Server Error: Missing Supabase environment variables. Please check server configuration.",
-      { status: 500 },
-    )
-  }
-
-  let supabaseResponse = NextResponse.next({
-    request,
+  let response = NextResponse.next({
+    request: {
+      headers: request.headers,
+    },
   })
 
   const supabase = createServerClient(
-    supabaseUrl,
-    supabaseAnonKey,
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
-        getAll() {
-          return request.cookies.getAll()
+        get(name: string) {
+          return request.cookies.get(name)?.value
         },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            supabaseResponse.cookies.set(name, value, options)
+        set(name: string, value: string, options: CookieOptions) {
+          request.cookies.set({
+            name,
+            value,
+            ...options,
+          })
+          response = NextResponse.next({
+            request: {
+              headers: request.headers,
+            },
+          })
+          response.cookies.set({
+            name,
+            value,
+            ...options,
+          })
+        },
+        remove(name: string, options: CookieOptions) {
+          request.cookies.set({
+            name,
+            value: '',
+            ...options,
+          })
+          response = NextResponse.next({
+            request: {
+              headers: request.headers,
+            },
+          })
+          response.cookies.set({
+            name,
+            value: '',
+            ...options,
           })
         },
       },
+
     },
   )
 
@@ -99,50 +121,9 @@ export async function updateSession(request: NextRequest) {
           return null
       }
     }
+  )
 
-    switch (userRole) {
-      case "admin":
-        if (
-          !pathname.startsWith("/admin") &&
-          !pathname.startsWith("/surveys") &&
-          !pathname.startsWith("/survey") &&
-          !pathname.startsWith("/api") &&
-          !pathname.startsWith("/_next/static") &&
-          !pathname.startsWith("/_next/image") &&
-          !pathname.includes(".")
-        ) {
-          return NextResponse.redirect(new URL("/admin", request.url))
-        }
-        break
-      case "agent":
-        if (
-          !pathname.startsWith("/agent") &&
-          !pathname.startsWith("/surveys") &&
-          !pathname.startsWith("/survey")
-        ) {
-          return NextResponse.redirect(new URL("/agent", request.url))
-        }
-        break
-      case "client":
-        if (!pathname.startsWith("/client") && !pathname.startsWith("/survey")) {
-          return NextResponse.redirect(new URL("/client", request.url))
-        }
-        break
-      default:
-        // For users without a role, or an unknown role.
-        // Prevent redirect loop if they are already on a public page.
-        if (!publicRoutes.includes(pathname)) {
-          return NextResponse.redirect(new URL("/auth/login", request.url))
-        }
-    }
+  await supabase.auth.getUser()
 
-    return null
-  }
-
-  const redirectResponse = handleRoleBasedRedirect()
-  if (redirectResponse) {
-    return redirectResponse
-  }
-
-  return supabaseResponse
+  return response
 }
