@@ -78,6 +78,12 @@ export function ClientDashboard() {
               <p className="text-muted-foreground">View your survey results and insights</p>
             </div>
             <div className="flex gap-2">
+              <Button asChild variant="outline">
+                <Link href="/analytics">
+                  <BarChart3 className="w-4 h-4 mr-2" />
+                  Analytics
+                </Link>
+              </Button>
               <Button variant="outline">
                 <Download className="w-4 h-4 mr-2" />
                 Export Data

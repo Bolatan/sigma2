@@ -60,6 +60,14 @@ export async function createClient(formData: FormData) {
         return { success: false, message: `Failed to create client: ${error.message}` }
     }
 
+    // The handle_new_user trigger in the database will now correctly
+    // create the user's profile and associate them with the company.
+    // The explicit profile update is no longer needed here.
+
+    if (!newUser?.user) {
+        return { success: false, message: "Failed to create client, user object not returned." }
+    }
+
     await logAdminAction(adminUser.id, "create_client", { newUserId: newUser.user.id, email: newUser.user.email, companyId })
 
     revalidatePath("/admin")

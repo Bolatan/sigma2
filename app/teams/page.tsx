@@ -14,8 +14,8 @@ export default async function TeamsPage() {
 
   const { data: teams } = await supabase
     .from("teams")
-    .select("*, team_members(*, profiles(*))")
-    .or(`created_by.eq.${user.id},team_members.user_id.eq.${user.id}`);
+    .select("*, team_members(*, profiles(*)), f_team_members:team_members!inner(*)")
+    .or(`created_by.eq.${user.id},f_team_members.user_id.eq.${user.id}`);
 
   return <TeamManagement initialTeams={teams || []} />;
 }
