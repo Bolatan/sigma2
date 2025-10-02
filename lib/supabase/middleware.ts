@@ -36,8 +36,8 @@ export async function updateSession(request: NextRequest) {
 
   const { data, error: authError } = await supabase.auth.getUser()
 
-  if (authError && !(authError instanceof AuthSessionMissingError)) {
-    console.error("Error fetching user in middleware:", authError)
+  if (authError && authError.name !== "AuthSessionMissingError") {
+    console.error("Error fetching user in middleware:", authError);
     return new NextResponse("Internal Server Error", { status: 500 });
   }
 

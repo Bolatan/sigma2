@@ -85,6 +85,12 @@ export function AgentDashboard() {
               <p className="text-muted-foreground">Create and manage surveys for your clients</p>
             </div>
             <div className="flex gap-2">
+              <Button asChild variant="outline">
+                <Link href="/analytics">
+                  <BarChart3 className="w-4 h-4 mr-2" />
+                  Analytics
+                </Link>
+              </Button>
               <Button asChild>
                 <Link href="/surveys/create">
                   <Plus className="w-4 h-4 mr-2" />
