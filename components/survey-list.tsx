@@ -5,13 +5,14 @@ import { createClient } from "@/lib/supabase/client"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { MoreHorizontal, Edit, Trash2, BarChart3, Copy, UserPlus, Building, Play } from "lucide-react"
+import { MoreHorizontal, Edit, Trash2, BarChart3, Copy, UserPlus, Building, Play, Download } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { AssignSurveyDialog } from "./assign-survey-dialog"
 import { AssignToCompanyDialog } from "./assign-to-company-dialog"
 import { DeleteSurveyDialog } from "./delete-survey-dialog"
+import { generateExcelReport } from "@/app/admin/reports/actions"
 
 
 interface Survey {
@@ -36,6 +37,7 @@ export function SurveyList({ isAdmin = false }: SurveyListProps) {
   const [deletingSurvey, setDeletingSurvey] = useState<Survey | null>(null)
   const [isAssignAgentDialogOpen, setIsAssignAgentDialogOpen] = useState(false)
   const [isAssignCompanyDialogOpen, setIsAssignCompanyDialogOpen] = useState(false)
+  const [isDownloading, setIsDownloading] = useState(false)
 
 
   useEffect(() => {
@@ -76,6 +78,39 @@ export function SurveyList({ isAdmin = false }: SurveyListProps) {
   const handleAssignCompanyClick = (surveyId: string) => {
     setSelectedSurvey(surveyId)
     setIsAssignCompanyDialogOpen(true)
+  }
+
+  const handleDownloadReport = async (surveyId: string) => {
+    setIsDownloading(true)
+    try {
+      const result = await generateExcelReport(surveyId)
+      if (result.error) {
+        throw new Error(result.error)
+      }
+      if (result.data) {
+        const { fileName, fileContent } = result.data
+        const byteCharacters = atob(fileContent)
+        const byteNumbers = new Array(byteCharacters.length)
+        for (let i = 0; i < byteCharacters.length; i++) {
+          byteNumbers[i] = byteCharacters.charCodeAt(i)
+        }
+        const byteArray = new Uint8Array(byteNumbers)
+        const blob = new Blob([byteArray], {
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        })
+        const link = document.createElement("a")
+        link.href = URL.createObjectURL(blob)
+        link.download = fileName
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+      }
+    } catch (error) {
+      console.error("Failed to download report:", error)
+      alert("Failed to download report. Please check the console for details.")
+    } finally {
+      setIsDownloading(false)
+    }
   }
 
   const getStatusColor = (status: string) => {
@@ -165,6 +200,13 @@ export function SurveyList({ isAdmin = false }: SurveyListProps) {
                           <DropdownMenuItem onClick={() => handleAssignCompanyClick(survey.id)}>
                             <Building className="w-4 h-4 mr-2" />
                             Assign to Company
+                          </DropdownMenuItem>
+                           <DropdownMenuItem
+                            onClick={() => handleDownloadReport(survey.id)}
+                            disabled={isDownloading}
+                          >
+                            <Download className="w-4 h-4 mr-2" />
+                            {isDownloading ? "Downloading..." : "Download Report"}
                           </DropdownMenuItem>
                         </>
                       )}
