@@ -82,7 +82,7 @@ export async function updateSession(request: NextRequest) {
       return NextResponse.redirect(url)
     }
 
-    return supabaseResponse
+    return response
   }
 
   const { data: profile, error: profileError } = await supabase.from("profiles").select("role").eq("id", user.id).single()
@@ -121,7 +121,12 @@ export async function updateSession(request: NextRequest) {
           return null
       }
     }
-  )
+  }
+
+  const redirect = handleRoleBasedRedirect()
+  if (redirect) {
+    return redirect
+  }
 
   await supabase.auth.getUser()
 
