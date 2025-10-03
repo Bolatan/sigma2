@@ -1,6 +1,6 @@
 "use server"
 
-import { createSupabaseServerClient, createSupabaseServiceRoleClient } from "@/lib/supabase/server"
+import { createClient as createSupabaseClient, createSupabaseServiceRoleClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { logAdminAction } from "@/lib/audit"
@@ -21,7 +21,7 @@ const ClientCreateSchema = z.object({
 })
 
 export async function createClient(formData: FormData) {
-    const supabase = createSupabaseServerClient()
+    const supabase = createSupabaseClient()
 
     const { data: { user: adminUser } } = await supabase.auth.getUser()
     if (!adminUser) {
@@ -75,7 +75,7 @@ export async function createClient(formData: FormData) {
 }
 
 export async function updateClient(formData: FormData) {
-  const supabase = createSupabaseServerClient()
+  const supabase = createSupabaseClient()
 
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) {
@@ -132,7 +132,7 @@ export async function updateClient(formData: FormData) {
 }
 
 export async function deleteClient(userId: string) {
-    const supabase = createSupabaseServerClient()
+    const supabase = createSupabaseClient()
 
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) {

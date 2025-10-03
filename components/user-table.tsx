@@ -26,13 +26,18 @@ export function UserTable({ onEditUser, onDeleteUser }: UserTableProps) {
 
   useEffect(() => {
     const fetchUsers = async () => {
-      const result = await getUsers()
-      if (result.error) {
-        toast.error(result.error)
-      } else {
-        setUsers(result.data || [])
+      try {
+        const result = await getUsers()
+        if (result.error) {
+          toast.error(result.error)
+        } else if (result.data) {
+          setUsers(result.data)
+        }
+      } catch (error) {
+        toast.error("An unexpected error occurred while fetching users.")
+      } finally {
+        setIsLoading(false)
       }
-      setIsLoading(false)
     }
 
     fetchUsers()

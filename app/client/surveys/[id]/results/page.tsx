@@ -1,4 +1,4 @@
-import { createSupabaseServerClient } from "@/lib/supabase/server"
+import { createClient } from "@/lib/supabase/server"
 import { notFound, redirect } from "next/navigation"
 import { SurveyResults } from "@/components/survey-results"
 
@@ -8,7 +8,7 @@ interface SurveyResultsPageProps {
 
 export default async function SurveyResultsPage({ params }: SurveyResultsPageProps) {
   const { id } = await params
-  const supabase = createSupabaseServerClient()
+  const supabase = createClient()
 
   const {
     data: { user },

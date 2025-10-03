@@ -1,6 +1,6 @@
 "use server"
 
-import { createSupabaseServerClient } from "@/lib/supabase/server"
+import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { logAdminAction } from "@/lib/audit"
@@ -10,7 +10,7 @@ const CompanySchema = z.object({
 })
 
 export async function createCompany(formData: FormData) {
-  const supabase = createSupabaseServerClient()
+  const supabase = createClient()
 
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { success: false, message: "Not authenticated." }
@@ -38,7 +38,7 @@ export async function createCompany(formData: FormData) {
 }
 
 export async function updateCompany(formData: FormData) {
-  const supabase = createSupabaseServerClient()
+  const supabase = createClient()
   const companyId = formData.get("companyId") as string
 
   const { data: { user } } = await supabase.auth.getUser()
@@ -67,7 +67,7 @@ export async function updateCompany(formData: FormData) {
 }
 
 export async function deleteCompany(companyId: string) {
-  const supabase = createSupabaseServerClient()
+  const supabase = createClient()
 
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { success: false, message: "Not authenticated." }
