@@ -4,11 +4,10 @@ import { redirect } from "next/navigation"
 
 export default async function AdminPage() {
   const supabase = createSupabaseServerClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { data, error } = await supabase.auth.getUser()
+  const user = data?.user
 
-  if (!user) {
+  if (error || !user) {
     return redirect("/auth/login")
   }
 
