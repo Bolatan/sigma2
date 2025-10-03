@@ -1,9 +1,9 @@
 import { AdminDashboard } from "@/components/admin-dashboard"
-import { createSupabaseServerClient } from "@/lib/supabase/server"
+import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 
 export default async function AdminPage() {
-  const supabase = createSupabaseServerClient()
+  const supabase = createClient()
   const { data, error } = await supabase.auth.getUser()
   const user = data?.user
 

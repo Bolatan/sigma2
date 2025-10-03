@@ -87,10 +87,7 @@ export async function getUsers() {
     return { error: "You do not have permission to view users." }
   }
 
-  const {
-    data: { users },
-    error,
-  } = await supabase.auth.admin.listUsers()
+  const { data, error } = await supabase.auth.admin.listUsers()
 
   if (error) {
     return {
@@ -99,7 +96,7 @@ export async function getUsers() {
   }
 
   return {
-    data: users,
+    data: data.users,
   }
 }
 

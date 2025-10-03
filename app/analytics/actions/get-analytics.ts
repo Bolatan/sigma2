@@ -1,9 +1,9 @@
 "use server";
 
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/server";
 
 export async function getAnalytics() {
-  const supabase = createSupabaseServerClient();
+  const supabase = createClient();
 
   const { data, error } = await supabase.rpc("get_analytics_data", {
     time_range_days: 30,
