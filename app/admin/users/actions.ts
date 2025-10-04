@@ -1,6 +1,6 @@
 "use server"
 
-import { createClient } from "@/lib/supabase/server"
+import { createSupabaseServiceRoleClient } from "@/lib/supabase/server"
 import { z } from "zod"
 
 const UserSchema = z.object({
@@ -24,7 +24,7 @@ export async function createUser(formData: FormData) {
     }
   }
 
-  const supabase = createClient()
+  const supabase = createSupabaseServiceRoleClient()
 
   const { data: { user: adminUser }, error: adminError } = await supabase.auth.getUser();
 
@@ -66,7 +66,7 @@ export async function createUser(formData: FormData) {
 }
 
 export async function getUsers() {
-  const supabase = createClient()
+  const supabase = createSupabaseServiceRoleClient()
 
   const {
     data: { user: adminUser },
@@ -115,7 +115,7 @@ export async function deleteUser(formData: FormData) {
     }
   }
 
-  const supabase = createClient()
+  const supabase = createSupabaseServiceRoleClient()
 
   const { data: { user: adminUser }, error: adminError } = await supabase.auth.getUser();
 
@@ -175,7 +175,7 @@ export async function updateUser(formData: FormData) {
     }
   }
 
-  const supabase = createClient()
+  const supabase = createSupabaseServiceRoleClient()
 
   const { data: { user: adminUser }, error: adminError } = await supabase.auth.getUser();
 
