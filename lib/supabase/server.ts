@@ -8,8 +8,8 @@ export const createClient = (cookieStore: ReturnType<typeof cookies>) => {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
-        async getAll() {
-          return await cookieStore.getAll()
+        getAll() {
+          return cookieStore.getAll()
         },
         setAll(cookiesToSet) {
           try {

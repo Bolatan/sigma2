@@ -64,13 +64,27 @@ BEGIN
     ) rs ON rs.day = d.day;
 
     -- Generate survey comparison data
+    WITH satisfaction_scores AS (
+      SELECT
+        sr.survey_id,
+        AVG(qr.answer_text::numeric) AS satisfaction
+      FROM public.question_responses qr
+      JOIN public.questions q ON qr.question_id = q.id
+      JOIN public.survey_responses sr ON qr.survey_response_id = sr.id
+      WHERE
+        q.question_type = 'rating_scale' AND
+        sr.started_at >= v_from_date AND
+        sr.started_at <= v_to_date AND
+        (selected_survey_ids IS NULL OR sr.survey_id = ANY(selected_survey_ids))
+      GROUP BY sr.survey_id
+    )
     SELECT
         jsonb_agg(
             jsonb_build_object(
                 'surveyTitle', s.title,
                 'responses', COUNT(sr.id),
                 'completionRate', (COUNT(CASE WHEN sr.completed_at IS NOT NULL THEN 1 END)::FLOAT / COUNT(sr.id)) * 100,
-                'satisfaction', COALESCE(AVG(qr.answer_text::numeric), 0) -- Calculate satisfaction score
+                'satisfaction', COALESCE(MAX(ss.satisfaction), 0)
             )
         )
     INTO
@@ -80,9 +94,7 @@ BEGIN
     JOIN
         public.survey_responses sr ON s.id = sr.survey_id
     LEFT JOIN
-        public.question_responses qr ON sr.id = qr.survey_response_id
-    LEFT JOIN
-        public.questions q ON qr.question_id = q.id AND q.question_type = 'rating_scale'
+        satisfaction_scores ss ON s.id = ss.survey_id
     WHERE
         sr.started_at >= v_from_date
         AND sr.started_at <= v_to_date
