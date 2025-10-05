@@ -26,7 +26,7 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          <div className="grid md:grid-cols-3 gap-8 mt-16">
+          <div className="grid md:grid-cols-2 gap-8 mt-16">
             <div className="text-center space-y-3">
               <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center mx-auto">
                 <svg className="w-6 h-6 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -41,23 +41,6 @@ export default async function HomePage() {
               <h3 className="text-lg font-semibold">Advanced Analytics</h3>
               <p className="text-muted-foreground text-sm">
                 Get deep insights with comprehensive reporting and data visualization
-              </p>
-            </div>
-
-            <div className="text-center space-y-3">
-              <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center mx-auto">
-                <svg className="w-6 h-6 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z"
-                  />
-                </svg>
-              </div>
-              <h3 className="text-lg font-semibold">Role-Based Access</h3>
-              <p className="text-muted-foreground text-sm">
-                Secure dashboards for admins, agents, and clients with appropriate permissions
               </p>
             </div>
 
