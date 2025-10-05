@@ -70,7 +70,7 @@ BEGIN
                 'surveyTitle', s.title,
                 'responses', COUNT(sr.id),
                 'completionRate', (COUNT(CASE WHEN sr.completed_at IS NOT NULL THEN 1 END)::FLOAT / COUNT(sr.id)) * 100,
-                'satisfaction', 0 -- Placeholder for satisfaction score
+                'satisfaction', COALESCE(AVG(qr.answer_text::numeric), 0) -- Calculate satisfaction score
             )
         )
     INTO
@@ -79,6 +79,10 @@ BEGIN
         public.surveys s
     JOIN
         public.survey_responses sr ON s.id = sr.survey_id
+    LEFT JOIN
+        public.question_responses qr ON sr.id = qr.survey_response_id
+    LEFT JOIN
+        public.questions q ON qr.question_id = q.id AND q.question_type = 'rating_scale'
     WHERE
         sr.created_at >= v_from_date
         AND sr.created_at <= v_to_date

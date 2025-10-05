@@ -13,7 +13,7 @@ const SettingsSchema = z.object({
 })
 
 export async function getSettings() {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data, error } = await supabase.from("settings").select("key, value")
 
   if (error) {
@@ -31,7 +31,7 @@ export async function getSettings() {
 }
 
 export async function updateSettings(formData: FormData) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { success: false, message: "Not authenticated." }
