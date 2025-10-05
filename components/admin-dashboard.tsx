@@ -11,7 +11,6 @@ import { SystemMonitoring } from "@/components/system-monitoring"
 import { PlatformSettings } from "@/components/platform-settings"
 import { AuditLogs } from "@/components/audit-logs"
 import { CompanyManagement } from "./company-management"
-import { ClientManagementAdmin } from "./client-management-admin"
 import { UserProfile } from "./user-profile"
 import { ProjectManagement } from "./project-management"
 import { TeamManagement } from "./team-management"
@@ -120,7 +119,6 @@ export function AdminDashboard({ initialStats, teams }: AdminDashboardProps) {
               <TabsTrigger value="surveys">Surveys</TabsTrigger>
               <TabsTrigger value="projects">Projects</TabsTrigger>
               <TabsTrigger value="companies">Companies</TabsTrigger>
-              <TabsTrigger value="clients">Clients</TabsTrigger>
               <TabsTrigger value="teams">Teams</TabsTrigger>
               <TabsTrigger value="users">Users</TabsTrigger>
               <TabsTrigger value="settings">Settings</TabsTrigger>
@@ -139,10 +137,6 @@ export function AdminDashboard({ initialStats, teams }: AdminDashboardProps) {
 
             <TabsContent value="companies">
               <CompanyManagement />
-            </TabsContent>
-
-            <TabsContent value="clients">
-              <ClientManagementAdmin />
             </TabsContent>
 
             <TabsContent value="teams">
