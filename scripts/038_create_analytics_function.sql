@@ -29,8 +29,8 @@ BEGIN
     FROM
         public.survey_responses
     WHERE
-        created_at >= v_from_date
-        AND created_at <= v_to_date
+        started_at >= v_from_date
+        AND started_at <= v_to_date
         AND (selected_survey_ids IS NULL OR survey_id = ANY(selected_survey_ids));
 
     -- Generate time series data
@@ -49,15 +49,15 @@ BEGIN
         generate_series(v_from_date, v_to_date, '1 day'::interval) d(day)
     LEFT JOIN (
         SELECT
-            DATE_TRUNC('day', created_at) as day,
+            DATE_TRUNC('day', started_at) as day,
             COUNT(*) as response_count,
             (COUNT(CASE WHEN completed_at IS NOT NULL THEN 1 END)::FLOAT / COUNT(*)) * 100 as completion_rate,
             AVG(EXTRACT(EPOCH FROM (completed_at - started_at))/60) as avg_time
         FROM
             public.survey_responses
         WHERE
-            created_at >= v_from_date
-            AND created_at <= v_to_date
+            started_at >= v_from_date
+            AND started_at <= v_to_date
             AND (selected_survey_ids IS NULL OR survey_id = ANY(selected_survey_ids))
         GROUP BY
             day
@@ -84,8 +84,8 @@ BEGIN
     LEFT JOIN
         public.questions q ON qr.question_id = q.id AND q.question_type = 'rating_scale'
     WHERE
-        sr.created_at >= v_from_date
-        AND sr.created_at <= v_to_date
+        sr.started_at >= v_from_date
+        AND sr.started_at <= v_to_date
         AND (selected_survey_ids IS NULL OR s.id = ANY(selected_survey_ids))
     GROUP BY
         s.title;
