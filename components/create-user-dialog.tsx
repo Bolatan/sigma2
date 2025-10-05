@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useForm, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { createUser } from "@/app/admin/users/actions"
+import { getCompanies } from "@/app/admin/companies/actions"
 import { toast } from "sonner"
 
 const UserSchema = z.object({
@@ -30,9 +31,14 @@ const UserSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters long"),
   fullName: z.string().min(1, "Full name is required"),
   role: z.enum(["admin", "agent", "client"]),
+  companyId: z.string().optional(),
 })
 
 type UserFormData = z.infer<typeof UserSchema>
+type Company = {
+  id: string
+  name: string
+}
 
 interface CreateUserDialogProps {
   isOpen: boolean
@@ -41,12 +47,14 @@ interface CreateUserDialogProps {
 
 export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [companies, setCompanies] = useState<Company[]>([])
   const {
     register,
     handleSubmit,
     formState: { errors },
     reset,
     control,
+    watch,
   } = useForm<UserFormData>({
     resolver: zodResolver(UserSchema),
     defaultValues: {
@@ -57,6 +65,16 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
     },
   })
 
+  const role = watch("role")
+
+  useEffect(() => {
+    async function fetchCompanies() {
+      const companyData = await getCompanies()
+      setCompanies(companyData)
+    }
+    fetchCompanies()
+  }, [])
+
   const onSubmit = async (data: UserFormData) => {
     setIsSubmitting(true)
     const formData = new FormData()
@@ -64,6 +82,9 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
     formData.append("password", data.password)
     formData.append("fullName", data.fullName)
     formData.append("role", data.role)
+    if (data.companyId) {
+      formData.append("companyId", data.companyId)
+    }
 
     const result = await createUser(formData)
 
@@ -130,6 +151,37 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
               <p className="text-red-500 text-sm">{errors.role.message}</p>
             )}
           </div>
+          {role === "client" && (
+            <div className="space-y-2">
+              <Label htmlFor="companyId">Company</Label>
+              <Controller
+                name="companyId"
+                control={control}
+                render={({ field }) => (
+                  <Select
+                    onValueChange={field.onChange}
+                    defaultValue={field.value}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select a company" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {companies.map((company) => (
+                        <SelectItem key={company.id} value={company.id}>
+                          {company.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+              {errors.companyId && (
+                <p className="text-red-500 text-sm">
+                  {errors.companyId.message}
+                </p>
+              )}
+            </div>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel

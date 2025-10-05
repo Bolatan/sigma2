@@ -11,6 +11,7 @@ const UserSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters long"),
   fullName: z.string().min(1, "Full name is required"),
   role: z.enum(["admin", "agent", "client"]),
+  companyId: z.string().optional(),
 })
 
 export async function createUser(formData: FormData) {
@@ -19,6 +20,7 @@ export async function createUser(formData: FormData) {
     password: formData.get("password"),
     fullName: formData.get("fullName"),
     role: formData.get("role"),
+    companyId: formData.get("companyId"),
   })
 
   if (!validatedFields.success) {
@@ -48,16 +50,23 @@ export async function createUser(formData: FormData) {
     return { error: "You do not have permission to create users." }
   }
 
-  const { email, password, fullName, role } = validatedFields.data
+  const { email, password, fullName, role, companyId } = validatedFields.data
   const supabaseAdmin = createSupabaseServiceRoleClient()
+
+  const userMetadata: { [key: string]: any } = {
+    full_name: fullName,
+    role: role,
+  }
+
+  if (role === "client" && companyId) {
+    userMetadata.company_id = companyId
+  }
+
   const { data, error } = await supabaseAdmin.auth.admin.createUser({
     email,
     password,
     email_confirm: true, // Auto-confirm user since they are created by an admin
-    user_metadata: {
-      full_name: fullName,
-      role: role,
-    },
+    user_metadata: userMetadata,
   })
 
   if (error) {
@@ -173,6 +182,7 @@ const UpdateUserSchema = z.object({
     .or(z.literal("")),
   fullName: z.string().min(1, "Full name is required"),
   role: z.enum(["admin", "agent", "client"]),
+  companyId: z.string().optional(),
 })
 
 export async function updateUser(formData: FormData) {
@@ -182,6 +192,7 @@ export async function updateUser(formData: FormData) {
     password: formData.get("password"),
     fullName: formData.get("fullName"),
     role: formData.get("role"),
+    companyId: formData.get("companyId"),
   })
 
   if (!validatedFields.success) {
@@ -211,7 +222,8 @@ export async function updateUser(formData: FormData) {
     return { error: "You do not have permission to update users." }
   }
 
-  const { userId, email, password, fullName, role } = validatedFields.data
+  const { userId, email, password, fullName, role, companyId } =
+    validatedFields.data
 
   const userUpdateData: any = {
     email,
@@ -234,6 +246,17 @@ export async function updateUser(formData: FormData) {
   if (error) {
     return {
       error: error.message,
+    }
+  }
+
+  const { error: profileError } = await supabaseAdmin
+    .from("profiles")
+    .update({ company_id: role === "client" ? companyId || null : null })
+    .eq("id", userId)
+
+  if (profileError) {
+    return {
+      error: profileError.message,
     }
   }
 
