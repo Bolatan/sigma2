@@ -3,7 +3,8 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server"
 import { type NextRequest, NextResponse } from "next/server"
 import { cookies } from "next/headers"
 
-export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const { id } = params
     const body = await request.json()

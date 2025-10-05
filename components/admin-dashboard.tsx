@@ -119,7 +119,6 @@ export function AdminDashboard({ initialStats, teams }: AdminDashboardProps) {
               <TabsTrigger value="surveys">Surveys</TabsTrigger>
               <TabsTrigger value="projects">Projects</TabsTrigger>
               <TabsTrigger value="companies">Companies</TabsTrigger>
-              <TabsTrigger value="clients">Clients</TabsTrigger>
               <TabsTrigger value="teams">Teams</TabsTrigger>
               <TabsTrigger value="users">Users</TabsTrigger>
               <TabsTrigger value="settings">Settings</TabsTrigger>
@@ -140,9 +139,7 @@ export function AdminDashboard({ initialStats, teams }: AdminDashboardProps) {
               <CompanyManagement />
             </TabsContent>
 
-            <TabsContent value="clients">
-              <CompanyManagement />
-            </TabsContent>
+            
 
             <TabsContent value="teams">
               <TeamManagement initialTeams={teams} />

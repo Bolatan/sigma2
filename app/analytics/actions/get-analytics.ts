@@ -7,6 +7,7 @@ export async function getAnalytics() {
   const cookieStore = cookies();
   const supabase = createClient(cookieStore);
 
+
   const { data, error } = await supabase.rpc("get_analytics_data", {
     time_range_days: 30,
     selected_survey_ids: null,
