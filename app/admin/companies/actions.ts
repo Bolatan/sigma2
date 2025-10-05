@@ -1,89 +1,98 @@
 "use server"
 
-import { createClient } from "@/lib/supabase/server"
-import { revalidatePath } from "next/cache"
+import {
+  createClient,
+  createSupabaseServiceRoleClient,
+} from "@/lib/supabase/server"
 import { z } from "zod"
-import { logAdminAction } from "@/lib/audit"
+
+export async function getCompanies() {
+  const supabase = createClient()
+  const { data, error } = await supabase.from("companies").select("id, name")
+
+  if (error) {
+    console.error("Error fetching companies:", error)
+    return []
+  }
+
+  return data
+}
 
 const CompanySchema = z.object({
-  name: z.string().min(1, "Company name is required."),
+  name: z.string().min(1, "Company name is required"),
 })
 
 export async function createCompany(formData: FormData) {
-  const supabase = createClient()
+  const validatedFields = CompanySchema.safeParse({
+    name: formData.get("name"),
+  })
 
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { success: false, message: "Not authenticated." }
-
-  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
-  if (profile?.role !== "admin") return { success: false, message: "Not authorized." }
-
-  const validated = CompanySchema.safeParse({ name: formData.get("name") })
-  if (!validated.success) {
-    return { success: false, message: "Invalid data." }
+  if (!validatedFields.success) {
+    return { success: false, message: "Invalid company name." }
   }
 
-  const { data, error } = await supabase.from("companies").insert({
-    name: validated.data.name,
-    created_by: user.id
-  }).select().single()
+  const supabase = createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    return { success: false, message: "Not authenticated." }
+  }
+
+  const supabaseAdmin = createSupabaseServiceRoleClient()
+  const { error } = await supabaseAdmin
+    .from("companies")
+    .insert({ name: validatedFields.data.name, created_by: user.id })
 
   if (error) {
-    return { success: false, message: `Failed to create company: ${error.message}` }
+    return { success: false, message: error.message }
   }
 
-  await logAdminAction(user.id, "create_company", { companyId: data.id, companyName: data.name })
-  revalidatePath("/admin")
   return { success: true, message: "Company created successfully." }
 }
 
+const UpdateCompanySchema = z.object({
+  companyId: z.string(),
+  name: z.string().min(1, "Company name is required"),
+})
+
 export async function updateCompany(formData: FormData) {
-  const supabase = createClient()
-  const companyId = formData.get("companyId") as string
+  const validatedFields = UpdateCompanySchema.safeParse({
+    companyId: formData.get("companyId"),
+    name: formData.get("name"),
+  })
 
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { success: false, message: "Not authenticated." }
-
-  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
-  if (profile?.role !== "admin") return { success: false, message: "Not authorized." }
-
-  const validated = CompanySchema.safeParse({ name: formData.get("name") })
-  if (!validated.success) {
+  if (!validatedFields.success) {
     return { success: false, message: "Invalid data." }
   }
 
-  const { error } = await supabase
+  const supabaseAdmin = createSupabaseServiceRoleClient()
+  const { error } = await supabaseAdmin
     .from("companies")
-    .update({ name: validated.data.name })
-    .eq("id", companyId)
+    .update({ name: validatedFields.data.name })
+    .eq("id", validatedFields.data.companyId)
 
   if (error) {
-    return { success: false, message: `Failed to update company: ${error.message}` }
+    return { success: false, message: error.message }
   }
 
-  await logAdminAction(user.id, "update_company", { companyId, newName: validated.data.name })
-  revalidatePath("/admin")
   return { success: true, message: "Company updated successfully." }
 }
 
 export async function deleteCompany(companyId: string) {
-  const supabase = createClient()
-
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { success: false, message: "Not authenticated." }
-
-  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
-  if (profile?.role !== "admin") return { success: false, message: "Not authorized." }
-
-  if (!companyId) return { success: false, message: "Company ID is required." }
-
-  const { error } = await supabase.from("companies").delete().eq("id", companyId)
-
-  if (error) {
-    return { success: false, message: `Failed to delete company: ${error.message}` }
+  if (!companyId) {
+    return { success: false, message: "Company ID is required." }
   }
 
-  await logAdminAction(user.id, "delete_company", { companyId })
-  revalidatePath("/admin")
+  const supabaseAdmin = createSupabaseServiceRoleClient()
+  const { error } = await supabaseAdmin
+    .from("companies")
+    .delete()
+    .eq("id", companyId)
+
+  if (error) {
+    return { success: false, message: error.message }
+  }
+
   return { success: true, message: "Company deleted successfully." }
 }

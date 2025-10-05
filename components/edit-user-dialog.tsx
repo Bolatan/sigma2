@@ -23,6 +23,8 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { updateUser } from "@/app/admin/users/actions"
+import { getCompanies } from "@/app/admin/companies/actions"
+import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import { User } from "@supabase/supabase-js"
 
@@ -31,9 +33,14 @@ const UpdateUserSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters long").optional().or(z.literal('')),
   fullName: z.string().min(1, "Full name is required"),
   role: z.enum(["admin", "agent", "client"]),
+  companyId: z.string().optional(),
 })
 
 type UpdateUserFormData = z.infer<typeof UpdateUserSchema>
+type Company = {
+  id: string
+  name: string
+}
 
 interface EditUserDialogProps {
   isOpen: boolean
@@ -43,24 +50,47 @@ interface EditUserDialogProps {
 
 export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [companies, setCompanies] = useState<Company[]>([])
   const {
     register,
     handleSubmit,
     formState: { errors },
     reset,
     control,
+    watch,
   } = useForm<UpdateUserFormData>({
     resolver: zodResolver(UpdateUserSchema),
   })
 
+  const role = watch("role")
+
+  useEffect(() => {
+    async function fetchCompanies() {
+      const companyData = await getCompanies()
+      setCompanies(companyData)
+    }
+    fetchCompanies()
+  }, [])
+
   useEffect(() => {
     if (user) {
-      reset({
-        email: user.email,
-        fullName: user.user_metadata?.full_name,
-        role: user.user_metadata?.role,
-        password: "",
-      })
+      const supabase = createClient()
+      const fetchUserProfile = async () => {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("company_id")
+          .eq("id", user.id)
+          .single()
+
+        reset({
+          email: user.email,
+          fullName: user.user_metadata?.full_name,
+          role: user.user_metadata?.role,
+          password: "",
+          companyId: profile?.company_id || "",
+        })
+      }
+      fetchUserProfile()
     }
   }, [user, reset])
 
@@ -76,11 +106,15 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
     }
     formData.append("fullName", data.fullName)
     formData.append("role", data.role)
+    if (data.companyId) {
+      formData.append("companyId", data.companyId)
+    }
 
     const result = await updateUser(formData)
 
     if (result.error) {
-      toast.error(result.error)
+      const errorMessage = typeof result.error === 'object' ? JSON.stringify(result.error) : result.error;
+      toast.error(errorMessage)
     } else {
       toast.success("User updated successfully!")
       onClose()
@@ -132,7 +166,7 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
               render={({ field }) => (
                 <Select
                   onValueChange={field.onChange}
-                  defaultValue={field.value}
+                  value={field.value || ""}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Select a role" />
@@ -149,6 +183,37 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
               <p className="text-red-500 text-sm">{errors.role.message}</p>
             )}
           </div>
+          {role === "client" && (
+            <div className="space-y-2">
+              <Label htmlFor="companyId">Company</Label>
+              <Controller
+                name="companyId"
+                control={control}
+                render={({ field }) => (
+                  <Select
+                    onValueChange={field.onChange}
+                    value={field.value || ""}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select a company" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {companies.map((company) => (
+                        <SelectItem key={company.id} value={company.id}>
+                          {company.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+              {errors.companyId && (
+                <p className="text-red-500 text-sm">
+                  {errors.companyId.message}
+                </p>
+              )}
+            </div>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
