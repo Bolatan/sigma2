@@ -3,10 +3,11 @@ import { notFound, redirect } from "next/navigation"
 import { SurveyBuilder } from "@/components/survey-builder"
 
 interface SurveyEditPageProps {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }
 
-export default async function SurveyEditPage({ params }: SurveyEditPageProps) {
+export default async function SurveyEditPage(props: SurveyEditPageProps) {
+  const params = await props.params;
   const supabase = createClient()
   const {
     data: { user },
