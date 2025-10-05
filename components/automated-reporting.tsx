@@ -24,14 +24,15 @@ interface ScheduledReport {
   id: string
   title: string
   description: string
-  reportType: "summary" | "detailed" | "comparison" | "trend"
+  report_type: "summary" | "detailed" | "comparison" | "trend"
   format: "pdf" | "excel" | "csv"
   schedule: "daily" | "weekly" | "monthly" | "quarterly"
   recipients: string[]
-  isActive: boolean
-  lastSent: string | null
-  nextSend: string
-  surveyIds: string[]
+  is_active: boolean
+  last_sent: string | null
+  next_send: string
+  survey_ids: string[]
+  created_by: string
 }
 
 interface Survey {
@@ -48,11 +49,11 @@ export function AutomatedReporting() {
   const [newReport, setNewReport] = useState({
     title: "",
     description: "",
-    reportType: "summary" as const,
+    report_type: "summary" as const,
     format: "pdf" as const,
     schedule: "weekly" as const,
     recipients: [""],
-    surveyIds: [] as string[],
+    survey_ids: [] as string[],
   })
 
   useEffect(() => {
@@ -61,56 +62,19 @@ export function AutomatedReporting() {
 
   const fetchData = async () => {
     const supabase = createClient()
-
+    setLoading(true)
     try {
-      // Fetch surveys
-      const { data: surveysData } = await supabase.from("surveys").select("id, title")
+      const { data: surveysData, error: surveysError } = await supabase.from("surveys").select("id, title")
+      if (surveysError) throw surveysError
       setSurveys(surveysData || [])
 
-      // Mock scheduled reports data
-      const mockReports: ScheduledReport[] = [
-        {
-          id: "1",
-          title: "Weekly Customer Satisfaction Report",
-          description: "Automated weekly summary of customer satisfaction metrics",
-          reportType: "summary",
-          format: "pdf",
-          schedule: "weekly",
-          recipients: ["client@example.com", "manager@example.com"],
-          isActive: true,
-          lastSent: "2024-01-15",
-          nextSend: "2024-01-22",
-          surveyIds: ["survey-1", "survey-2"],
-        },
-        {
-          id: "2",
-          title: "Monthly Detailed Analysis",
-          description: "Comprehensive monthly analysis with detailed breakdowns",
-          reportType: "detailed",
-          format: "excel",
-          schedule: "monthly",
-          recipients: ["analytics@example.com"],
-          isActive: true,
-          lastSent: "2024-01-01",
-          nextSend: "2024-02-01",
-          surveyIds: ["survey-1"],
-        },
-        {
-          id: "3",
-          title: "Quarterly Comparison Report",
-          description: "Quarterly comparison across all active surveys",
-          reportType: "comparison",
-          format: "pdf",
-          schedule: "quarterly",
-          recipients: ["executive@example.com"],
-          isActive: false,
-          lastSent: null,
-          nextSend: "2024-04-01",
-          surveyIds: ["survey-1", "survey-2", "survey-3"],
-        },
-      ]
+      const { data: reportsData, error: reportsError } = await supabase
+        .from("scheduled_reports")
+        .select("*")
+        .order("created_at", { ascending: false })
 
-      setScheduledReports(mockReports)
+      if (reportsError) throw reportsError
+      setScheduledReports(reportsData || [])
     } catch (error) {
       console.error("Error fetching data:", error)
     } finally {
@@ -124,31 +88,42 @@ export function AutomatedReporting() {
       return
     }
 
-    const report: ScheduledReport = {
-      id: Date.now().toString(),
-      title: newReport.title,
-      description: newReport.description,
-      reportType: newReport.reportType,
-      format: newReport.format,
-      schedule: newReport.schedule,
-      recipients: newReport.recipients.filter(Boolean),
-      isActive: true,
-      lastSent: null,
-      nextSend: getNextSendDate(newReport.schedule),
-      surveyIds: newReport.surveyIds,
+    const supabase = createClient()
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+
+    if (!user) {
+      alert("You must be logged in to create a report.")
+      return
     }
 
-    setScheduledReports((prev) => [report, ...prev])
-    setIsCreateDialogOpen(false)
-    setNewReport({
-      title: "",
-      description: "",
-      reportType: "summary",
-      format: "pdf",
-      schedule: "weekly",
-      recipients: [""],
-      surveyIds: [],
-    })
+    const reportToInsert = {
+      ...newReport,
+      recipients: newReport.recipients.filter(Boolean),
+      next_send: getNextSendDate(newReport.schedule),
+      created_by: user.id,
+      is_active: true,
+    }
+
+    const { error } = await supabase.from("scheduled_reports").insert(reportToInsert)
+
+    if (error) {
+      console.error("Error creating report:", error)
+      alert("Failed to create scheduled report.")
+    } else {
+      await fetchData()
+      setIsCreateDialogOpen(false)
+      setNewReport({
+        title: "",
+        description: "",
+        report_type: "summary",
+        format: "pdf",
+        schedule: "weekly",
+        recipients: [""],
+        survey_ids: [],
+      })
+    }
   }
 
   const getNextSendDate = (schedule: string) => {
@@ -170,14 +145,36 @@ export function AutomatedReporting() {
     return now.toISOString().split("T")[0]
   }
 
-  const toggleReportStatus = (reportId: string) => {
-    setScheduledReports((prev) =>
-      prev.map((report) => (report.id === reportId ? { ...report, isActive: !report.isActive } : report)),
-    )
+  const toggleReportStatus = async (reportId: string, currentStatus: boolean) => {
+    const supabase = createClient()
+    const { error } = await supabase
+      .from("scheduled_reports")
+      .update({ is_active: !currentStatus })
+      .eq("id", reportId)
+
+    if (error) {
+      console.error("Error updating report status:", error)
+      alert("Failed to update report status.")
+    } else {
+      setScheduledReports((prev) =>
+        prev.map((report) => (report.id === reportId ? { ...report, is_active: !report.is_active } : report)),
+      )
+    }
   }
 
-  const deleteReport = (reportId: string) => {
-    setScheduledReports((prev) => prev.filter((report) => report.id !== reportId))
+  const deleteReport = async (reportId: string) => {
+    if (!window.confirm("Are you sure you want to delete this report?")) {
+      return
+    }
+    const supabase = createClient()
+    const { error } = await supabase.from("scheduled_reports").delete().eq("id", reportId)
+
+    if (error) {
+      console.error("Error deleting report:", error)
+      alert("Failed to delete report.")
+    } else {
+      setScheduledReports((prev) => prev.filter((report) => report.id !== reportId))
+    }
   }
 
   const addRecipient = () => {
@@ -293,8 +290,8 @@ export function AutomatedReporting() {
                     <div className="space-y-2">
                       <Label>Report Type</Label>
                       <Select
-                        value={newReport.reportType}
-                        onValueChange={(value: any) => setNewReport({ ...newReport, reportType: value })}
+                        value={newReport.report_type}
+                        onValueChange={(value: any) => setNewReport({ ...newReport, report_type: value })}
                       >
                         <SelectTrigger>
                           <SelectValue />
@@ -382,8 +379,8 @@ export function AutomatedReporting() {
                     <div className="flex items-center gap-3">
                       <CardTitle className="text-lg">{report.title}</CardTitle>
                       <Badge className={getScheduleColor(report.schedule)}>{report.schedule}</Badge>
-                      <Badge variant={report.isActive ? "default" : "secondary"}>
-                        {report.isActive ? "Active" : "Paused"}
+                      <Badge variant={report.is_active ? "default" : "secondary"}>
+                        {report.is_active ? "Active" : "Paused"}
                       </Badge>
                     </div>
                     <CardDescription>{report.description}</CardDescription>
@@ -402,7 +399,7 @@ export function AutomatedReporting() {
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                   <div>
                     <span className="text-muted-foreground">Type:</span>
-                    <div className="font-medium capitalize">{report.reportType}</div>
+                    <div className="font-medium capitalize">{report.report_type}</div>
                   </div>
                   <div>
                     <span className="text-muted-foreground">Format:</span>
@@ -414,7 +411,7 @@ export function AutomatedReporting() {
                   </div>
                   <div>
                     <span className="text-muted-foreground">Surveys:</span>
-                    <div className="font-medium">{report.surveyIds.length} selected</div>
+                    <div className="font-medium">{report.survey_ids.length} selected</div>
                   </div>
                 </div>
 
@@ -422,23 +419,23 @@ export function AutomatedReporting() {
                   <div className="flex items-center gap-4 text-sm text-muted-foreground">
                     <div className="flex items-center gap-1">
                       <Clock className="w-4 h-4" />
-                      <span>Next: {new Date(report.nextSend).toLocaleDateString()}</span>
+                      <span>Next: {new Date(report.next_send).toLocaleDateString()}</span>
                     </div>
-                    {report.lastSent && (
+                    {report.last_sent && (
                       <div className="flex items-center gap-1">
                         <Mail className="w-4 h-4" />
-                        <span>Last: {new Date(report.lastSent).toLocaleDateString()}</span>
+                        <span>Last: {new Date(report.last_sent).toLocaleDateString()}</span>
                       </div>
                     )}
                   </div>
                   <div className="flex items-center gap-2">
                     <Label htmlFor={`toggle-${report.id}`} className="text-sm">
-                      {report.isActive ? "Active" : "Paused"}
+                      {report.is_active ? "Active" : "Paused"}
                     </Label>
                     <Switch
                       id={`toggle-${report.id}`}
-                      checked={report.isActive}
-                      onCheckedChange={() => toggleReportStatus(report.id)}
+                      checked={report.is_active}
+                      onCheckedChange={() => toggleReportStatus(report.id, report.is_active)}
                     />
                   </div>
                 </div>
