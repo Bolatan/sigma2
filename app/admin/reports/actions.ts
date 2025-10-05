@@ -1,5 +1,6 @@
 "use server"
 
+import { cookies } from "next/headers"
 import { createClient } from "@/lib/supabase/server"
 import * as XLSX from "xlsx"
 
@@ -8,7 +9,8 @@ export async function generateExcelReport(surveyId: string) {
     return { error: "Survey ID is required." }
   }
 
-  const supabase = createClient()
+  const cookieStore = cookies()
+  const supabase = createClient(cookieStore)
 
   // 1. Fetch Survey and Questions
   const { data: survey, error: surveyError } = await supabase

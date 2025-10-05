@@ -139,6 +139,8 @@ export function AdminDashboard({ initialStats, teams }: AdminDashboardProps) {
               <CompanyManagement />
             </TabsContent>
 
+            
+
             <TabsContent value="teams">
               <TeamManagement initialTeams={teams} />
             </TabsContent>

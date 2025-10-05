@@ -1,5 +1,6 @@
 "use server"
 
+import { cookies } from "next/headers"
 import {
   createClient,
   createSupabaseServiceRoleClient,
@@ -29,7 +30,8 @@ export async function createUser(formData: FormData) {
     }
   }
 
-  const supabase = createClient()
+  const cookieStore = cookies()
+  const supabase = createClient(cookieStore)
 
   const {
     data: { user: adminUser },
@@ -81,7 +83,8 @@ export async function createUser(formData: FormData) {
 }
 
 export async function getUsers() {
-  const supabase = createClient()
+  const cookieStore = cookies()
+  const supabase = createClient(cookieStore)
 
   const {
     data: { user: adminUser },
@@ -131,7 +134,8 @@ export async function deleteUser(formData: FormData) {
     }
   }
 
-  const supabase = createClient()
+  const cookieStore = cookies()
+  const supabase = createClient(cookieStore)
 
   const {
     data: { user: adminUser },
@@ -201,7 +205,8 @@ export async function updateUser(formData: FormData) {
     }
   }
 
-  const supabase = createClient()
+  const cookieStore = cookies()
+  const supabase = createClient(cookieStore)
 
   const {
     data: { user: adminUser },

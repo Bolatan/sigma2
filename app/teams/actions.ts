@@ -1,10 +1,12 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 
 export async function createTeam(name: string) {
-  const supabase = createClient();
+  const cookieStore = cookies();
+  const supabase = createClient(cookieStore);
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -51,7 +53,8 @@ export async function createTeam(name: string) {
 }
 
 export async function inviteTeamMember(teamId: string, email: string, role: "editor" | "viewer") {
-    const supabase = createClient();
+    const cookieStore = cookies();
+    const supabase = createClient(cookieStore);
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) {
@@ -87,7 +90,8 @@ export async function inviteTeamMember(teamId: string, email: string, role: "edi
   }
 
 export async function updateMemberRole(teamId: string, userId: string, role: "editor" | "viewer" | "owner") {
-  const supabase = createClient();
+  const cookieStore = cookies();
+  const supabase = createClient(cookieStore);
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -111,7 +115,8 @@ export async function updateMemberRole(teamId: string, userId: string, role: "ed
 }
 
 export async function removeTeamMember(teamId: string, userId: string) {
-  const supabase = createClient();
+  const cookieStore = cookies();
+  const supabase = createClient(cookieStore);
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -135,7 +140,8 @@ export async function removeTeamMember(teamId: string, userId: string) {
 }
 
 export async function deleteTeam(teamId: string) {
-  const supabase = createClient();
+  const cookieStore = cookies();
+  const supabase = createClient(cookieStore);
   const {
     data: { user },
   } = await supabase.auth.getUser();

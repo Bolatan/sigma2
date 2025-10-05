@@ -1,3 +1,4 @@
+import { cookies } from "next/headers"
 import { createSupabaseServiceRoleClient } from "./supabase/server"
 
 export async function logAdminAction(
@@ -6,7 +7,8 @@ export async function logAdminAction(
   details?: Record<string, any>
 ) {
   try {
-    const supabase = createSupabaseServiceRoleClient()
+    const cookieStore = cookies()
+    const supabase = createSupabaseServiceRoleClient(cookieStore)
     const { error } = await supabase.from("audit_log").insert({
       user_id: userId,
       action,
