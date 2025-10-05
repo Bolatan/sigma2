@@ -181,9 +181,10 @@ const UpdateUserSchema = z.object({
   email: z.string().email(),
   password: z
     .string()
-    .min(8, "Password must be at least 8 characters long")
     .optional()
-    .or(z.literal("")),
+    .refine((val) => !val || val.length >= 8, {
+      message: "Password must be at least 8 characters long",
+    }),
   fullName: z.string().min(1, "Full name is required"),
   role: z.enum(["admin", "agent", "client"]),
   companyId: z.string().optional(),
