@@ -30,6 +30,7 @@ const UserSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8, "Password must be at least 8 characters long"),
   fullName: z.string().min(1, "Full name is required"),
+  username: z.string().min(1, "Username is required"),
   role: z.enum(["admin", "agent", "client"]),
   companyId: z.string().optional(),
 })
@@ -61,6 +62,7 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
       email: "",
       password: "",
       fullName: "",
+      username: "",
       role: "client",
     },
   })
@@ -81,6 +83,7 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
     formData.append("email", data.email)
     formData.append("password", data.password)
     formData.append("fullName", data.fullName)
+    formData.append("username", data.username)
     formData.append("role", data.role)
     if (data.companyId) {
       formData.append("companyId", data.companyId)
@@ -113,6 +116,13 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
             <Input id="fullName" {...register("fullName")} />
             {errors.fullName && (
               <p className="text-red-500 text-sm">{errors.fullName.message}</p>
+            )}
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="username">Username</Label>
+            <Input id="username" {...register("username")} />
+            {errors.username && (
+              <p className="text-red-500 text-sm">{errors.username.message}</p>
             )}
           </div>
           <div className="space-y-2">

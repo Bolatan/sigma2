@@ -32,6 +32,7 @@ const UpdateUserSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8, "Password must be at least 8 characters long").optional().or(z.literal('')),
   fullName: z.string().min(1, "Full name is required"),
+  username: z.string().min(1, "Username is required"),
   role: z.enum(["admin", "agent", "client"]),
   companyId: z.string().optional(),
 })
@@ -78,13 +79,14 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
       const fetchUserProfile = async () => {
         const { data: profile } = await supabase
           .from("profiles")
-          .select("company_id")
+          .select("company_id, username")
           .eq("id", user.id)
           .single()
 
         reset({
           email: user.email,
           fullName: user.user_metadata?.full_name,
+          username: profile?.username || '',
           role: user.user_metadata?.role,
           password: "",
           companyId: profile?.company_id || "",
@@ -105,6 +107,7 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
       formData.append("password", data.password)
     }
     formData.append("fullName", data.fullName)
+    formData.append("username", data.username)
     formData.append("role", data.role)
     if (data.companyId) {
       formData.append("companyId", data.companyId)
@@ -137,6 +140,13 @@ export function EditUserDialog({ isOpen, onClose, user }: EditUserDialogProps) {
             <Input id="fullName" {...register("fullName")} />
             {errors.fullName && (
               <p className="text-red-500 text-sm">{errors.fullName.message}</p>
+            )}
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="username">Username</Label>
+            <Input id="username" {...register("username")} />
+            {errors.username && (
+              <p className="text-red-500 text-sm">{errors.username.message}</p>
             )}
           </div>
           <div className="space-y-2">
