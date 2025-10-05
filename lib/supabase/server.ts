@@ -2,7 +2,6 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr"
 import { cookies } from "next/headers"
 
 export const createClient = (cookieStore: ReturnType<typeof cookies>) => {
-
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -35,6 +34,7 @@ export const createSupabaseServiceRoleClient = (cookieStore: ReturnType<typeof c
       cookies: {
         async get(name: string) {
           return (await cookieStore.get(name))?.value
+
         },
         async set(name: string, value: string, options: CookieOptions) {
           try {
@@ -55,6 +55,15 @@ export const createSupabaseServiceRoleClient = (cookieStore: ReturnType<typeof c
           }
         },
       },
+    }
+  )
+}
+
+export const createSupabaseServiceRoleClient = () => {
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    {
       auth: {
         autoRefreshToken: false,
         persistSession: false,
