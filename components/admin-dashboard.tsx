@@ -11,7 +11,6 @@ import { SystemMonitoring } from "@/components/system-monitoring"
 import { PlatformSettings } from "@/components/platform-settings"
 import { AuditLogs } from "@/components/audit-logs"
 import { CompanyManagement } from "./company-management"
-import { ClientManagementAdmin } from "./client-management-admin"
 import { UserProfile } from "./user-profile"
 import { ProjectManagement } from "./project-management"
 import { TeamManagement } from "./team-management"
@@ -142,7 +141,7 @@ export function AdminDashboard({ initialStats, teams }: AdminDashboardProps) {
             </TabsContent>
 
             <TabsContent value="clients">
-              <ClientManagementAdmin />
+              <CompanyManagement />
             </TabsContent>
 
             <TabsContent value="teams">
