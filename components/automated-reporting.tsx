@@ -10,15 +10,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
 import { Textarea } from "@/components/ui/textarea"
-import { Clock, Mail, Plus, Trash2, Edit } from "lucide-react"
+import { Clock, Mail, Plus, Trash2, Edit, Download } from "lucide-react"
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { generateExcelReport } from "@/app/admin/reports/actions"
 
 interface ScheduledReport {
   id: string
@@ -44,7 +46,11 @@ export function AutomatedReporting() {
   const [scheduledReports, setScheduledReports] = useState<ScheduledReport[]>([])
   const [surveys, setSurveys] = useState<Survey[]>([])
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
+  const [editingReport, setEditingReport] = useState<ScheduledReport | null>(null)
   const [loading, setLoading] = useState(true)
+  const [selectedSurvey, setSelectedSurvey] = useState<string>("")
+  const [generating, setGenerating] = useState(false)
 
   const [newReport, setNewReport] = useState({
     title: "",
@@ -67,6 +73,9 @@ export function AutomatedReporting() {
       const { data: surveysData, error: surveysError } = await supabase.from("surveys").select("id, title")
       if (surveysError) throw surveysError
       setSurveys(surveysData || [])
+      if (surveysData && surveysData.length > 0) {
+        setSelectedSurvey(surveysData[0].id)
+      }
 
       const { data: reportsData, error: reportsError } = await supabase
         .from("scheduled_reports")
@@ -177,6 +186,38 @@ export function AutomatedReporting() {
     }
   }
 
+  const handleEditClick = (report: ScheduledReport) => {
+    setEditingReport({ ...report })
+    setIsEditDialogOpen(true)
+  }
+
+  const updateScheduledReport = async () => {
+    if (!editingReport) return
+
+    const supabase = createClient()
+    const { error } = await supabase
+      .from("scheduled_reports")
+      .update({
+        title: editingReport.title,
+        description: editingReport.description,
+        report_type: editingReport.report_type,
+        format: editingReport.format,
+        schedule: editingReport.schedule,
+        recipients: editingReport.recipients.filter(Boolean),
+        survey_ids: editingReport.survey_ids,
+      })
+      .eq("id", editingReport.id)
+
+    if (error) {
+      console.error("Error updating report:", error)
+      alert("Failed to update scheduled report.")
+    } else {
+      await fetchData()
+      setIsEditDialogOpen(false)
+      setEditingReport(null)
+    }
+  }
+
   const addRecipient = () => {
     setNewReport((prev) => ({
       ...prev,
@@ -213,6 +254,36 @@ export function AutomatedReporting() {
     }
   }
 
+  const handleGenerateExcel = async () => {
+    if (!selectedSurvey) {
+      alert("Please select a survey first.")
+      return
+    }
+
+    setGenerating(true)
+    try {
+      const result = await generateExcelReport(selectedSurvey)
+
+      if (result.error) {
+        throw new Error(result.error)
+      }
+
+      if (result.data) {
+        const link = document.createElement("a")
+        link.href = `data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,${result.data.fileContent}`
+        link.download = result.data.fileName
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+      }
+    } catch (error) {
+      console.error("Failed to generate report:", error)
+      alert(`Failed to generate report: ${error instanceof Error ? error.message : String(error)}`)
+    } finally {
+      setGenerating(false)
+    }
+  }
+
   if (loading) {
     return (
       <Card>
@@ -227,9 +298,39 @@ export function AutomatedReporting() {
     <div className="space-y-6">
       <Card>
         <CardHeader>
+          <CardTitle>Instant Report</CardTitle>
+          <CardDescription>Generate an immediate Excel report for any survey.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex items-center gap-4">
+          <Select value={selectedSurvey} onValueChange={setSelectedSurvey}>
+            <SelectTrigger className="w-full md:w-1/3">
+              <SelectValue placeholder="Choose a survey" />
+            </SelectTrigger>
+            <SelectContent>
+              {surveys.length > 0 ? (
+                surveys.map((survey) => (
+                  <SelectItem key={survey.id} value={survey.id}>
+                    {survey.title}
+                  </SelectItem>
+                ))
+              ) : (
+                <SelectItem value="no-surveys" disabled>
+                  No surveys found
+                </SelectItem>
+              )}
+            </SelectContent>
+          </Select>
+          <Button onClick={handleGenerateExcel} disabled={!selectedSurvey || generating}>
+            <Download className="w-4 h-4 mr-2" />
+            {generating ? "Generating..." : "Generate Excel"}
+          </Button>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle>Automated Reporting</CardTitle>
+              <CardTitle>Scheduled Reporting</CardTitle>
               <CardDescription>Schedule and manage automated report generation and delivery</CardDescription>
             </div>
             <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
@@ -275,7 +376,6 @@ export function AutomatedReporting() {
                       </Select>
                     </div>
                   </div>
-
                   <div className="space-y-2">
                     <Label htmlFor="description">Description</Label>
                     <Textarea
@@ -285,7 +385,6 @@ export function AutomatedReporting() {
                       onChange={(e) => setNewReport({ ...newReport, description: e.target.value })}
                     />
                   </div>
-
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label>Report Type</Label>
@@ -321,7 +420,6 @@ export function AutomatedReporting() {
                       </Select>
                     </div>
                   </div>
-
                   <div className="space-y-2">
                     <Label>Email Recipients *</Label>
                     {newReport.recipients.map((recipient, index) => (
@@ -343,7 +441,6 @@ export function AutomatedReporting() {
                       Add Recipient
                     </Button>
                   </div>
-
                   <div className="flex justify-end gap-2">
                     <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
                       Cancel
@@ -355,95 +452,178 @@ export function AutomatedReporting() {
             </Dialog>
           </div>
         </CardHeader>
+        <CardContent>
+          {scheduledReports.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <p>No scheduled reports configured.</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {scheduledReports.map((report) => (
+                <Card key={report.id} className="hover:shadow-md transition-shadow">
+                  <CardHeader>
+                    <div className="flex items-start justify-between">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-3">
+                          <CardTitle className="text-lg">{report.title}</CardTitle>
+                          <Badge className={getScheduleColor(report.schedule)}>{report.schedule}</Badge>
+                          <Badge variant={report.is_active ? "default" : "secondary"}>
+                            {report.is_active ? "Active" : "Paused"}
+                          </Badge>
+                        </div>
+                        <CardDescription>{report.description}</CardDescription>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button variant="ghost" size="sm" onClick={() => handleEditClick(report)}>
+                          <Edit className="w-4 h-4" />
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => deleteReport(report.id)}>
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                      <div>
+                        <span className="text-muted-foreground">Type:</span>
+                        <div className="font-medium capitalize">{report.report_type}</div>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Format:</span>
+                        <div className="font-medium uppercase">{report.format}</div>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Recipients:</span>
+                        <div className="font-medium">{report.recipients.length} emails</div>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Surveys:</span>
+                        <div className="font-medium">{report.survey_ids.length} selected</div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                        <div className="flex items-center gap-1">
+                          <Clock className="w-4 h-4" />
+                          <span>Next: {new Date(report.next_send).toLocaleDateString()}</span>
+                        </div>
+                        {report.last_sent && (
+                          <div className="flex items-center gap-1">
+                            <Mail className="w-4 h-4" />
+                            <span>Last: {new Date(report.last_sent).toLocaleDateString()}</span>
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Label htmlFor={`toggle-${report.id}`} className="text-sm">
+                          {report.is_active ? "Active" : "Paused"}
+                        </Label>
+                        <Switch
+                          id={`toggle-${report.id}`}
+                          checked={report.is_active}
+                          onCheckedChange={() => toggleReportStatus(report.id, report.is_active)}
+                        />
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </CardContent>
       </Card>
 
-      {scheduledReports.length === 0 ? (
-        <Card>
-          <CardContent className="p-6">
-            <div className="text-center space-y-4">
-              <div className="text-muted-foreground">No scheduled reports configured</div>
-              <Button onClick={() => setIsCreateDialogOpen(true)}>
-                <Plus className="w-4 h-4 mr-2" />
-                Create Your First Scheduled Report
-              </Button>
+      {/* Edit Report Dialog */}
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Edit Scheduled Report</DialogTitle>
+            <DialogDescription>Update the details of your scheduled report.</DialogDescription>
+          </DialogHeader>
+          {editingReport && (
+            <div className="space-y-6 py-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit-title">Report Title *</Label>
+                  <Input
+                    id="edit-title"
+                    value={editingReport.title}
+                    onChange={(e) => setEditingReport({ ...editingReport, title: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit-schedule">Schedule *</Label>
+                  <Select
+                    value={editingReport.schedule}
+                    onValueChange={(value: any) => setEditingReport({ ...editingReport, schedule: value })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="daily">Daily</SelectItem>
+                      <SelectItem value="weekly">Weekly</SelectItem>
+                      <SelectItem value="monthly">Monthly</SelectItem>
+                      <SelectItem value="quarterly">Quarterly</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-description">Description</Label>
+                <Textarea
+                  id="edit-description"
+                  value={editingReport.description}
+                  onChange={(e) => setEditingReport({ ...editingReport, description: e.target.value })}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Report Type</Label>
+                  <Select
+                    value={editingReport.report_type}
+                    onValueChange={(value: any) => setEditingReport({ ...editingReport, report_type: value })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="summary">Summary Report</SelectItem>
+                      <SelectItem value="detailed">Detailed Analysis</SelectItem>
+                      <SelectItem value="comparison">Comparison Report</SelectItem>
+                      <SelectItem value="trend">Trend Analysis</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Format</Label>
+                  <Select
+                    value={editingReport.format}
+                    onValueChange={(value: any) => setEditingReport({ ...editingReport, format: value })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="pdf">PDF</SelectItem>
+                      <SelectItem value="excel">Excel</SelectItem>
+                      <SelectItem value="csv">CSV</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
             </div>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-4">
-          {scheduledReports.map((report) => (
-            <Card key={report.id} className="hover:shadow-md transition-shadow">
-              <CardHeader>
-                <div className="flex items-start justify-between">
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-3">
-                      <CardTitle className="text-lg">{report.title}</CardTitle>
-                      <Badge className={getScheduleColor(report.schedule)}>{report.schedule}</Badge>
-                      <Badge variant={report.is_active ? "default" : "secondary"}>
-                        {report.is_active ? "Active" : "Paused"}
-                      </Badge>
-                    </div>
-                    <CardDescription>{report.description}</CardDescription>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button variant="ghost" size="sm">
-                      <Edit className="w-4 h-4" />
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => deleteReport(report.id)}>
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                  <div>
-                    <span className="text-muted-foreground">Type:</span>
-                    <div className="font-medium capitalize">{report.report_type}</div>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">Format:</span>
-                    <div className="font-medium uppercase">{report.format}</div>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">Recipients:</span>
-                    <div className="font-medium">{report.recipients.length} emails</div>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">Surveys:</span>
-                    <div className="font-medium">{report.survey_ids.length} selected</div>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                    <div className="flex items-center gap-1">
-                      <Clock className="w-4 h-4" />
-                      <span>Next: {new Date(report.next_send).toLocaleDateString()}</span>
-                    </div>
-                    {report.last_sent && (
-                      <div className="flex items-center gap-1">
-                        <Mail className="w-4 h-4" />
-                        <span>Last: {new Date(report.last_sent).toLocaleDateString()}</span>
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Label htmlFor={`toggle-${report.id}`} className="text-sm">
-                      {report.is_active ? "Active" : "Paused"}
-                    </Label>
-                    <Switch
-                      id={`toggle-${report.id}`}
-                      checked={report.is_active}
-                      onCheckedChange={() => toggleReportStatus(report.id, report.is_active)}
-                    />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={updateScheduledReport}>Save Changes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
