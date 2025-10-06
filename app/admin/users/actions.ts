@@ -33,14 +33,13 @@ export async function createUser(formData: FormData) {
   const cookieStore = cookies()
   const supabase = createClient(cookieStore)
 
-  const {
-    data: { user: adminUser },
-    error: adminError,
-  } = await supabase.auth.getUser()
+  const { data: authData, error: adminError } = await supabase.auth.getUser()
 
-  if (adminError || !adminUser) {
+  if (adminError || !authData?.user) {
     return { error: "Not authenticated or failed to get admin user." }
   }
+
+  const { user: adminUser } = authData
 
   const { data: adminProfile, error: adminProfileError } = await supabase
     .from("profiles")
@@ -86,14 +85,12 @@ export async function getUsers() {
   const cookieStore = cookies()
   const supabase = createClient(cookieStore)
 
-  const {
-    data: { user: adminUser },
-    error: adminError,
-  } = await supabase.auth.getUser()
+  const { data: authData, error: adminError } = await supabase.auth.getUser()
 
-  if (adminError || !adminUser) {
+  if (adminError || !authData?.user) {
     return { error: "Not authenticated or failed to get admin user." }
   }
+  const adminUser = authData.user
 
   const { data: adminProfile, error: adminProfileError } = await supabase
     .from("profiles")
@@ -112,6 +109,11 @@ export async function getUsers() {
     return {
       error: error.message,
     }
+  }
+
+  // Safely handle the response to prevent a TypeError if data is null.
+  if (!data) {
+    return { error: "An unexpected error occurred while fetching users." }
   }
 
   return {
