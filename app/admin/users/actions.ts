@@ -12,7 +12,10 @@ const UserSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters long"),
   fullName: z.string().min(1, "Full name is required"),
   role: z.enum(["admin", "agent", "client"]),
-  companyId: z.string().optional(),
+  companyId: z.preprocess(
+    (val) => (val === null || val === "" ? undefined : val),
+    z.string().optional()
+  ),
 })
 
 export async function createUser(formData: FormData) {
@@ -191,7 +194,10 @@ const UpdateUserSchema = z.object({
     ),
   fullName: z.string().min(1, "Full name is required"),
   role: z.enum(["admin", "agent", "client"]),
-  companyId: z.string().optional(),
+  companyId: z.preprocess(
+    (val) => (val === null || val === "" ? undefined : val),
+    z.string().optional()
+  ),
 })
 
 export async function updateUser(formData: FormData) {
