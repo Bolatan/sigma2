@@ -7,7 +7,7 @@ export const createClient = (cookieStore: ReturnType<typeof cookies>) => {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
-        async get(name: string) {
+        get(name: string) {
           return cookieStore.get(name)?.value
         },
         async set(name: string, value: string, options: CookieOptions) {
@@ -39,7 +39,7 @@ export const createSupabaseServiceRoleClient = (cookieStore: ReturnType<typeof c
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
     {
       cookies: {
-        async get(name: string) {
+        get(name: string) {
           return cookieStore.get(name)?.value
         },
         async set(name: string, value: string, options: CookieOptions) {
