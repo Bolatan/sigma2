@@ -261,7 +261,10 @@ export async function updateUser(formData: FormData) {
 
   const { error: profileError } = await supabaseAdmin
     .from("profiles")
-    .update({ company_id: role === "client" ? companyId || null : null })
+    .update({
+      full_name: fullName,
+      company_id: role === "client" ? companyId || null : null,
+    })
     .eq("id", userId)
 
   if (profileError) {
