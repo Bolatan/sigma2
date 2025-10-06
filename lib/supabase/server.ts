@@ -8,7 +8,7 @@ export const createClient = (cookieStore: ReturnType<typeof cookies>) => {
     {
       cookies: {
         async get(name: string) {
-          return (await cookieStore.get(name))?.value
+          return cookieStore.get(name)?.value
         },
         async set(name: string, value: string, options: CookieOptions) {
           try {
@@ -40,8 +40,7 @@ export const createSupabaseServiceRoleClient = (cookieStore: ReturnType<typeof c
     {
       cookies: {
         async get(name: string) {
-          return (await cookieStore.get(name))?.value
-
+          return cookieStore.get(name)?.value
         },
         async set(name: string, value: string, options: CookieOptions) {
           try {
