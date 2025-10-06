@@ -52,7 +52,7 @@ export async function createUser(formData: FormData) {
   }
 
   const { email, password, fullName, role, companyId } = validatedFields.data
-  const supabaseAdmin = createSupabaseServiceRoleClient()
+  const supabaseAdmin = createSupabaseServiceRoleClient(cookieStore)
 
   const userMetadata: { [key: string]: any } = {
     full_name: fullName,
@@ -102,7 +102,7 @@ export async function getUsers() {
     return { error: "You do not have permission to view users." }
   }
 
-  const supabaseAdmin = createSupabaseServiceRoleClient()
+  const supabaseAdmin = createSupabaseServiceRoleClient(cookieStore)
   const { data, error } = await supabaseAdmin.auth.admin.listUsers()
 
   if (error) {
@@ -164,7 +164,7 @@ export async function deleteUser(formData: FormData) {
     return { error: "You cannot delete your own account." }
   }
 
-  const supabaseAdmin = createSupabaseServiceRoleClient()
+  const supabaseAdmin = createSupabaseServiceRoleClient(cookieStore)
   const { data, error } = await supabaseAdmin.auth.admin.deleteUser(userId)
 
   if (error) {
@@ -247,7 +247,7 @@ export async function updateUser(formData: FormData) {
     userUpdateData.password = password
   }
 
-  const supabaseAdmin = createSupabaseServiceRoleClient()
+  const supabaseAdmin = createSupabaseServiceRoleClient(cookieStore)
   const { data, error } = await supabaseAdmin.auth.admin.updateUserById(
     userId,
     userUpdateData
