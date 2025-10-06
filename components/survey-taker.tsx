@@ -132,15 +132,15 @@ export function SurveyTaker({ survey }: SurveyTakerProps) {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background to-muted">
-      <div className="container mx-auto px-4 py-8 max-w-2xl">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12 max-w-3xl">
         <div className="space-y-6">
           {/* Survey Header */}
           <Card className="shadow-lg border-0 bg-card/95 backdrop-blur">
             <CardHeader className="text-center">
-              <CardTitle className="text-2xl font-bold text-primary">{survey.title}</CardTitle>
-              {survey.description && <CardDescription className="text-base">{survey.description}</CardDescription>}
+              <CardTitle className="text-2xl sm:text-3xl font-bold text-primary">{survey.title}</CardTitle>
+              {survey.description && <CardDescription className="text-base sm:text-lg">{survey.description}</CardDescription>}
             </CardHeader>
-            <CardContent>
+            <CardContent className="px-4 sm:px-6 pb-6">
               <div className="space-y-2">
                 <div className="flex justify-between text-sm text-muted-foreground">
                   <span>
@@ -155,7 +155,7 @@ export function SurveyTaker({ survey }: SurveyTakerProps) {
 
           {/* Current Question */}
           <Card className="shadow-lg border-0 bg-card/95 backdrop-blur">
-            <CardContent className="p-8">
+            <CardContent className="p-4 sm:p-6 md:p-8">
               <QuestionRenderer
                 question={currentQuestion}
                 value={responses[currentQuestion.id]}

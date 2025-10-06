@@ -117,7 +117,7 @@ export function QuestionRenderer({ question, value, onChange, error }: QuestionR
       case "yes_no":
         return (
           <RadioGroup value={value || ""} onValueChange={onChange}>
-            <div className="flex space-x-6">
+            <div className="flex flex-col sm:flex-row sm:space-x-6 sm:space-y-0 space-y-3">
               <div className="flex items-center space-x-2">
                 <RadioGroupItem value="yes" id={`${question.id}-yes`} />
                 <Label htmlFor={`${question.id}-yes`} className="cursor-pointer">
@@ -143,7 +143,7 @@ export function QuestionRenderer({ question, value, onChange, error }: QuestionR
               <span>Poor</span>
               <span>Excellent</span>
             </div>
-            <div className="flex justify-center space-x-2">
+            <div className="flex justify-center space-x-2 flex-wrap">
               {Array.from({ length: maxRating }, (_, index) => {
                 const rating = index + 1
                 return (
