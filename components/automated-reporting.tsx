@@ -20,7 +20,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { generateExcelReport } from "@/app/admin/reports/actions"
+import { generateReport, ReportFormat } from "@/app/admin/reports/actions"
 
 interface ScheduledReport {
   id: string
@@ -51,6 +51,7 @@ export function AutomatedReporting() {
   const [loading, setLoading] = useState(true)
   const [selectedSurvey, setSelectedSurvey] = useState<string>("")
   const [generating, setGenerating] = useState(false)
+  const [selectedFormat, setSelectedFormat] = useState<ReportFormat>("xlsx")
 
   const [newReport, setNewReport] = useState({
     title: "",
@@ -254,7 +255,7 @@ export function AutomatedReporting() {
     }
   }
 
-  const handleGenerateExcel = async () => {
+  const handleGenerateReport = async (format: ReportFormat) => {
     if (!selectedSurvey) {
       alert("Please select a survey first.")
       return
@@ -262,15 +263,20 @@ export function AutomatedReporting() {
 
     setGenerating(true)
     try {
-      const result = await generateExcelReport(selectedSurvey)
+      const result = await generateReport(selectedSurvey, format)
 
       if (result.error) {
         throw new Error(result.error)
       }
 
       if (result.data) {
+        const mimeTypes: Record<ReportFormat, string> = {
+          xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+          pdf: "application/pdf",
+        }
         const link = document.createElement("a")
-        link.href = `data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,${result.data.fileContent}`
+        link.href = `data:${mimeTypes[format]};base64,${result.data.fileContent}`
         link.download = result.data.fileName
         document.body.appendChild(link)
         link.click()
@@ -299,11 +305,11 @@ export function AutomatedReporting() {
       <Card>
         <CardHeader>
           <CardTitle>Instant Report</CardTitle>
-          <CardDescription>Generate an immediate Excel report for any survey.</CardDescription>
+          <CardDescription>Generate an immediate Excel, PPTX, or PDF report for any survey.</CardDescription>
         </CardHeader>
         <CardContent className="flex items-center gap-4">
           <Select value={selectedSurvey} onValueChange={setSelectedSurvey}>
-            <SelectTrigger className="w-full md:w-1/3">
+            <SelectTrigger className="w-full md:w-1/2">
               <SelectValue placeholder="Choose a survey" />
             </SelectTrigger>
             <SelectContent>
@@ -320,9 +326,19 @@ export function AutomatedReporting() {
               )}
             </SelectContent>
           </Select>
-          <Button onClick={handleGenerateExcel} disabled={!selectedSurvey || generating}>
+          <Select value={selectedFormat} onValueChange={(value: ReportFormat) => setSelectedFormat(value)}>
+            <SelectTrigger className="w-full md:w-1/4">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="xlsx">Excel (.xlsx)</SelectItem>
+              <SelectItem value="pptx">PowerPoint (.pptx)</SelectItem>
+              <SelectItem value="pdf">PDF (.pdf)</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button onClick={() => handleGenerateReport(selectedFormat)} disabled={!selectedSurvey || generating}>
             <Download className="w-4 h-4 mr-2" />
-            {generating ? "Generating..." : "Generate Excel"}
+            {generating ? "Generating..." : "Generate Report"}
           </Button>
         </CardContent>
       </Card>
