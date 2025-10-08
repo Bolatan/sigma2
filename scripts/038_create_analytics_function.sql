@@ -75,7 +75,8 @@ BEGIN
         q.question_type = 'rating_scale' AND
         sr.started_at >= v_from_date AND
         sr.started_at <= v_to_date AND
-        (selected_survey_ids IS NULL OR sr.survey_id = ANY(selected_survey_ids))
+        (selected_survey_ids IS NULL OR sr.survey_id = ANY(selected_survey_ids)) AND
+        qr.answer_text ~ '^[0-9]+(\\.[0-9]+)?$' -- Ensure answer_text is a valid number
       GROUP BY sr.survey_id
     )
     SELECT

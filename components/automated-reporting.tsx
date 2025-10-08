@@ -20,6 +20,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { generateExcelReport } from "@/app/admin/reports/actions"
 
 interface ScheduledReport {
   id: string
@@ -250,6 +251,8 @@ export function AutomatedReporting() {
     }
   }
 
+  const [selectedSurvey, setSelectedSurvey] = useState<string | undefined>(undefined);
+  const [generating, setGenerating] = useState(false);
   const handleGenerateExcel = async () => {
     if (!selectedSurvey) {
       alert("Please select a survey first.")
