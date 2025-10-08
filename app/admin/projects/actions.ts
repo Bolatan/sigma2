@@ -1,6 +1,5 @@
 "use server"
 
-import { cookies } from "next/headers"
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
@@ -17,8 +16,7 @@ const ProjectUpdateSchema = z.object({
 });
 
 async function checkAdmin() {
-    const cookieStore = cookies()
-    const supabase = createClient(cookieStore)
+    const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) throw new Error("Not authenticated")
     const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
@@ -28,8 +26,7 @@ async function checkAdmin() {
 export async function createProject(prevState: any, formData: FormData) {
     try {
         await checkAdmin();
-        const cookieStore = cookies()
-        const supabase = createClient(cookieStore);
+        const supabase = createClient();
         const rawData = Object.fromEntries(formData.entries());
         const validated = ProjectSchema.safeParse(rawData);
 
@@ -54,8 +51,7 @@ export async function createProject(prevState: any, formData: FormData) {
 export async function updateProject(prevState: any, formData: FormData) {
     try {
         await checkAdmin();
-        const cookieStore = cookies()
-        const supabase = createClient(cookieStore);
+        const supabase = createClient();
         const rawData = Object.fromEntries(formData.entries());
         const validated = ProjectUpdateSchema.safeParse(rawData);
 
@@ -80,8 +76,7 @@ export async function updateProject(prevState: any, formData: FormData) {
 export async function deleteProject(projectId: string) {
     try {
         await checkAdmin();
-        const cookieStore = cookies()
-        const supabase = createClient(cookieStore);
+        const supabase = createClient();
 
         if (!projectId) {
             return { success: false, message: "Project ID is required." }

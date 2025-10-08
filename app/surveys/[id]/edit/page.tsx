@@ -1,4 +1,3 @@
-import { cookies } from "next/headers"
 import { createClient } from "@/lib/supabase/server"
 import { notFound, redirect } from "next/navigation"
 import { SurveyBuilder } from "@/components/survey-builder"
@@ -8,8 +7,7 @@ interface SurveyEditPageProps {
 }
 
 export default async function SurveyEditPage({ params }: SurveyEditPageProps) {
-  const cookieStore = cookies()
-  const supabase = createClient(cookieStore)
+  const supabase = createClient()
 
   const {
     data: { user },

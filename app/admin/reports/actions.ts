@@ -1,6 +1,5 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import jsPDF from "jspdf";
 import "jspdf-autotable"; // Import the autotable plugin
@@ -78,8 +77,7 @@ async function createReportRecord(supabase: any, config: any, reportType: "PDF" 
 }
 
 export async function generatePdfReport(reportConfig: any) {
-  const cookieStore = cookies();
-  const supabase = createClient(cookieStore);
+  const supabase = createClient();
   const { survey, company, questionHeaders, reportBody } = await getReportData(supabase, reportConfig.survey_id, reportConfig.company_id);
 
   const doc = new jsPDF();
@@ -125,8 +123,7 @@ export async function generatePdfReport(reportConfig: any) {
 }
 
 export async function generatePptxReport(reportConfig: any) {
-  const cookieStore = cookies();
-  const supabase = createClient(cookieStore);
+  const supabase = createClient();
   const { survey, company, questionHeaders, reportBody } = await getReportData(supabase, reportConfig.survey_id, reportConfig.company_id);
 
   const pptx = new pptxgen();

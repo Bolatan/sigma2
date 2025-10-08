@@ -1,4 +1,3 @@
-import { cookies } from "next/headers"
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -6,8 +5,7 @@ import { AdvancedAnalytics } from "@/components/advanced-analytics"
 import { AutomatedReporting } from "@/components/automated-reporting"
 
 export default async function AdminAnalyticsPage() {
-  const cookieStore = cookies()
-  const supabase = createClient(cookieStore)
+  const supabase = createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()

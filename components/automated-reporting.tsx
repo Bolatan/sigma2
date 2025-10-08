@@ -20,7 +20,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { generateExcelReport } from "@/app/admin/reports/actions"
 
 interface ScheduledReport {
   id: string
@@ -49,8 +48,6 @@ export function AutomatedReporting() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
   const [editingReport, setEditingReport] = useState<ScheduledReport | null>(null)
   const [loading, setLoading] = useState(true)
-  const [selectedSurvey, setSelectedSurvey] = useState<string>("")
-  const [generating, setGenerating] = useState(false)
 
   const [newReport, setNewReport] = useState({
     title: "",
@@ -73,9 +70,6 @@ export function AutomatedReporting() {
       const { data: surveysData, error: surveysError } = await supabase.from("surveys").select("id, title")
       if (surveysError) throw surveysError
       setSurveys(surveysData || [])
-      if (surveysData && surveysData.length > 0) {
-        setSelectedSurvey(surveysData[0].id)
-      }
 
       const { data: reportsData, error: reportsError } = await supabase
         .from("scheduled_reports")

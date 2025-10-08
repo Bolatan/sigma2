@@ -1,11 +1,9 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 
 export async function getAnalytics() {
-  const cookieStore = cookies();
-  const supabase = createClient(cookieStore);
+  const supabase = createClient();
 
 
   const { data, error } = await supabase.rpc("get_analytics_data", {

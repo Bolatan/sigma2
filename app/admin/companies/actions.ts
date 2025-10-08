@@ -1,6 +1,5 @@
 "use server"
 
-import { cookies } from "next/headers"
 import {
   createClient,
   createAdminClient,
@@ -8,8 +7,7 @@ import {
 import { z } from "zod"
 
 export async function getCompanies() {
-  const cookieStore = cookies()
-  const supabase = createClient(cookieStore)
+  const supabase = createClient()
   const { data, error } = await supabase.from("companies").select("id, name")
 
   if (error) {
@@ -33,8 +31,7 @@ export async function createCompany(formData: FormData) {
     return { success: false, message: "Invalid company name." }
   }
 
-  const cookieStore = cookies()
-  const supabase = createClient(cookieStore)
+  const supabase = createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
