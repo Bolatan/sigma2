@@ -21,6 +21,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { generateExcelReport } from "@/app/admin/reports/actions"
+import MultipleSelector, { Option } from "@/components/ui/multiple-selector"
 
 interface ScheduledReport {
   id: string
@@ -381,6 +382,24 @@ export function AutomatedReporting() {
                       onChange={(e) => setNewReport({ ...newReport, description: e.target.value })}
                     />
                   </div>
+                  <div className="space-y-2">
+                    <Label>Surveys *</Label>
+                    <MultipleSelector
+                      value={newReport.survey_ids.map((id) => ({
+                        value: id,
+                        label: surveys.find((s) => s.id === id)?.title || id,
+                      }))}
+                      onChange={(options) => {
+                        setNewReport({ ...newReport, survey_ids: options.map((o) => o.value) })
+                      }}
+                      defaultOptions={surveys.map((survey) => ({
+                        value: survey.id,
+                        label: survey.title,
+                      }))}
+                      placeholder="Select one or more surveys"
+                      emptyIndicator="No surveys found."
+                    />
+                  </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label>Report Type</Label>
@@ -573,6 +592,24 @@ export function AutomatedReporting() {
                   id="edit-description"
                   value={editingReport.description}
                   onChange={(e) => setEditingReport({ ...editingReport, description: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Surveys *</Label>
+                <MultipleSelector
+                  value={editingReport.survey_ids.map((id) => ({
+                    value: id,
+                    label: surveys.find((s) => s.id === id)?.title || id,
+                  }))}
+                  onChange={(options) => {
+                    setEditingReport({ ...editingReport, survey_ids: options.map((o) => o.value) })
+                  }}
+                  defaultOptions={surveys.map((survey) => ({
+                    value: survey.id,
+                    label: survey.title,
+                  }))}
+                  placeholder="Select one or more surveys"
+                  emptyIndicator="No surveys found."
                 />
               </div>
               <div className="grid grid-cols-2 gap-4">
