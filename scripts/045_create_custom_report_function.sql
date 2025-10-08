@@ -1,0 +1,159 @@
+-- This function generates data for customized reports based on selected sections.
+CREATE OR REPLACE FUNCTION get_custom_report_data(
+    p_survey_id UUID,
+    p_sections TEXT[]
+)
+RETURNS JSONB AS $$
+DECLARE
+    final_report_data JSONB := '{}'::jsonb;
+    core_insights_data JSONB;
+    respondent_profile_data JSONB;
+    study_overview_data JSONB;
+    total_responses INT;
+    survey_info RECORD;
+BEGIN
+    -- Get total number of responses for percentage calculations
+    SELECT count(*) INTO total_responses
+    FROM survey_responses
+    WHERE survey_id = p_survey_id AND completed_at IS NOT NULL;
+
+    -- Get basic survey info
+    SELECT s.title, s.description, s.created_at, c.name as company_name
+    INTO survey_info
+    FROM surveys s
+    LEFT JOIN companies c ON s.company_id = c.id
+    WHERE s.id = p_survey_id;
+
+    -- Section: Study Overview
+    IF 'study_overview' = ANY(p_sections) THEN
+        study_overview_data := jsonb_build_object(
+            'study_overview', jsonb_build_object(
+                'project_name', survey_info.title,
+                'background', survey_info.description,
+                'objectives', 'To be defined', -- Placeholder
+                'methodology', 'Online Survey', -- Placeholder
+                'total_responses', total_responses,
+                'company_name', survey_info.company_name
+            )
+        );
+        final_report_data := final_report_data || study_overview_data;
+    END IF;
+
+    -- If no responses, no need to process further data-heavy sections
+    IF total_responses = 0 THEN
+        RETURN final_report_data || jsonb_build_object('message', 'No responses for this survey yet.');
+    END IF;
+
+    -- Prepare categorized questions and aggregated responses in a CTE
+    WITH categorized_questions AS (
+        SELECT
+            id,
+            question_text,
+            -- This CASE statement categorizes questions into report sections
+            CASE
+                -- Respondent Profile
+                WHEN lower(question_text) LIKE ANY (ARRAY['%location%', '%state%', '%city%', '%region%']) THEN 'respondent_profile'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%gender%', '%sex%']) THEN 'respondent_profile'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%age%', '%old are you%']) THEN 'respondent_profile'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%occupation%', '%job%']) THEN 'respondent_profile'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%income%', '%earn%']) THEN 'respondent_profile'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%outlet type%', '%shop type%']) THEN 'respondent_profile'
+
+                -- Core Insight Areas
+                WHEN lower(question_text) LIKE ANY (ARRAY['%brand awareness%', '%aided awareness%', '%unaided awareness%', '%brand perception%', '%brand image%']) THEN 'brand_awareness_perception'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%brand usage%', '%purchase behavior%', '%frequency%']) THEN 'brand_usage_purchase_behavior'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%nps%', '%net promoter score%', '%csat%', '%customer satisfaction%', '%ces%', '%customer effort score%', '%loyalty%']) THEN 'customer_satisfaction_loyalty'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%challenges%', '%improvement%', '%pain points%']) THEN 'challenges_improvement_opportunities'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%outlet dynamics%', '%channel performance%']) THEN 'outlet_dynamics'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%stocking%', '%restocking%', '%inventory%']) THEN 'product_stocking_restocking'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%supply method%', '%distributor%', '%delivery%']) THEN 'supply_methods_barriers'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%trade margin%', '%pricing%', '%markup%']) THEN 'trade_margins_pricing'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%customer lifecycle%', '%onboarding%', '%training%', '%support%']) THEN 'trade_customer_lifecycle_support'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%drivers of purchase%', '%decision factors%']) THEN 'drivers_of_purchase'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%marketing channels%', '%awareness source%']) THEN 'marketing_channels_awareness'
+                ELSE 'other'
+            END AS section_key
+        FROM questions
+        WHERE survey_id = p_survey_id
+    ),
+    aggregated_answers AS (
+        SELECT
+            cq.section_key,
+            cq.id AS question_id,
+            cq.question_text,
+            qr.answer_text,
+            count(qr.id) AS answer_count
+        FROM question_responses qr
+        JOIN survey_responses sr ON qr.survey_response_id = sr.id
+        JOIN categorized_questions cq ON qr.question_id = cq.id
+        WHERE sr.survey_id = p_survey_id
+          AND sr.completed_at IS NOT NULL
+          AND qr.answer_text IS NOT NULL AND qr.answer_text <> ''
+        GROUP BY cq.section_key, cq.id, cq.question_text, qr.answer_text
+    )
+    -- This block handles all sections EXCEPT respondent_profile
+    SELECT jsonb_object_agg(
+        section_key,
+        jsonb_agg(DISTINCT
+            jsonb_build_object(
+                'question', question_text,
+                'answers', (
+                    SELECT jsonb_agg(
+                        jsonb_build_object(
+                            'answer', aa_inner.answer_text,
+                            'count', aa_inner.answer_count,
+                            'percentage', round((aa_inner.answer_count::decimal / NULLIF(SUM(aa_inner.answer_count) OVER (PARTITION BY aa_inner.question_id), 0)) * 100, 2)
+                        ) ORDER BY aa_inner.answer_count DESC
+                    )
+                    FROM aggregated_answers aa_inner
+                    WHERE aa_inner.question_id = aa.question_id
+                )
+            )
+        )
+    )
+    INTO core_insights_data
+    FROM (SELECT DISTINCT section_key, question_id, question_text FROM aggregated_answers) AS aa
+    WHERE section_key <> 'other'
+      AND section_key <> 'respondent_profile'
+      AND section_key = ANY(p_sections)
+    GROUP BY section_key;
+
+    -- This block specifically handles respondent_profile
+    IF 'respondent_profile' = ANY(p_sections) THEN
+        SELECT jsonb_build_object(
+            'respondent_profile',
+            jsonb_agg(
+                jsonb_build_object(
+                    'question', question_text,
+                    'answers', answers
+                )
+            )
+        )
+        INTO respondent_profile_data
+        FROM (
+            SELECT
+                question_text,
+                jsonb_agg(
+                    jsonb_build_object(
+                        'answer', answer_text,
+                        'count', answer_count,
+                        'percentage', round((answer_count::decimal / NULLIF(SUM(answer_count) OVER (PARTITION BY question_id), 0)) * 100, 2)
+                    ) ORDER BY answer_count DESC
+                ) as answers
+            FROM aggregated_answers
+            WHERE section_key = 'respondent_profile'
+            GROUP BY question_id, question_text
+        ) AS profile_data;
+    END IF;
+
+    -- Merge all parts together
+    IF core_insights_data IS NOT NULL THEN
+        final_report_data := final_report_data || core_insights_data;
+    END IF;
+    IF respondent_profile_data IS NOT NULL THEN
+        final_report_data := final_report_data || respondent_profile_data;
+    END IF;
+
+    RETURN final_report_data;
+END;
+$$ LANGUAGE plpgsql;
