@@ -1,100 +1,159 @@
-"use server"
+"use server";
 
-import { cookies } from "next/headers"
-import { createClient } from "@/lib/supabase/server"
-import * as XLSX from "xlsx"
+import { cookies } from "next/headers";
+import { createClient } from "@/lib/supabase/server";
+import jsPDF from "jspdf";
+import "jspdf-autotable"; // Import the autotable plugin
+import pptxgen from "pptxgenjs";
 
-export async function generateExcelReport(surveyId: string) {
-  if (!surveyId) {
-    return { error: "Survey ID is required." }
+// Extend jsPDF interface for autotable
+declare module "jspdf" {
+  interface jsPDF {
+    autoTable: (options: any) => jsPDF;
   }
+}
 
-  const cookieStore = cookies()
-  const supabase = createClient(cookieStore)
-
-  // 1. Fetch Survey and Questions
+async function getReportData(supabase: any, surveyId: string, companyId: string) {
+  // 1. Fetch Survey, Company, and Questions
   const { data: survey, error: surveyError } = await supabase
     .from("surveys")
-    .select(
-      `
-      title,
-      questions (
-        id,
-        question_text,
-        question_type,
-        order_index
-      )
-    `
-    )
+    .select(`title, questions (id, question_text, order_index)`)
     .eq("id", surveyId)
-    .single()
+    .single();
 
-  if (surveyError) {
-    console.error("Error fetching survey:", surveyError)
-    return { error: "Failed to fetch survey data." }
-  }
+  if (surveyError) throw new Error(`Failed to fetch survey data: ${surveyError.message}`);
 
-  // Sort questions by their order_index
-  const sortedQuestions = survey.questions.sort((a, b) => a.order_index - b.order_index)
-  const questionHeaders = sortedQuestions.map((q) => `${q.order_index + 1}. ${q.question_text}`)
-  const questionIds = sortedQuestions.map((q) => q.id)
+  const { data: company, error: companyError } = await supabase
+    .from("companies")
+    .select("name")
+    .eq("id", companyId)
+    .single();
+
+  if (companyError) throw new Error(`Failed to fetch company data: ${companyError.message}`);
+
+  // Sort questions and prepare headers
+  const sortedQuestions = survey.questions.sort((a: any, b: any) => a.order_index - b.order_index);
+  const questionHeaders = sortedQuestions.map((q: any) => q.question_text);
+  const questionIds = sortedQuestions.map((q: any) => q.id);
 
   // 2. Fetch Responses
   const { data: responses, error: responsesError } = await supabase
     .from("survey_responses")
-    .select(
-      `
-      id,
-      created_at,
-      question_responses (
-        question_id,
-        answer_text,
-        answer_data
-      )
-    `
-    )
-    .eq("survey_id", surveyId)
+    .select(`id, created_at, question_responses (question_id, answer_text, answer_data)`)
+    .eq("survey_id", surveyId);
 
-  if (responsesError) {
-    console.error("Error fetching responses:", responsesError)
-    return { error: "Failed to fetch response data." }
+  if (responsesError) throw new Error(`Failed to fetch responses: ${responsesError.message}`);
+
+  // 3. Process data into a structured format
+  const reportBody = responses.map((response: any) => {
+    const responseMap = new Map(response.question_responses.map((qr: any) => [qr.question_id, qr]));
+    const row = questionIds.map((qId: any) => {
+      const qr = responseMap.get(qId);
+      return qr ? qr.answer_text || JSON.stringify(qr.answer_data) || "" : "";
+    });
+    return row;
+  });
+
+  return { survey, company, questionHeaders, reportBody };
+}
+
+async function createReportRecord(supabase: any, config: any, reportType: "PDF" | "PPTX") {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("User not authenticated.");
+
+  const { error } = await supabase.from("reports").insert({
+    report_type: reportType,
+    company_id: config.company_id,
+    survey_id: config.survey_id,
+    generated_by: user.id,
+    editable_sections: config.editable_sections,
+    status: 'completed', // Assuming direct download means completed
+  });
+
+  if (error) {
+    // Log the error but don't block the report generation
+    console.error("Failed to create report record:", error);
+  }
+}
+
+export async function generatePdfReport(reportConfig: any) {
+  const cookieStore = cookies();
+  const supabase = createClient(cookieStore);
+  const { survey, company, questionHeaders, reportBody } = await getReportData(supabase, reportConfig.survey_id, reportConfig.company_id);
+
+  const doc = new jsPDF();
+  let y = 15;
+
+  // Title
+  doc.setFontSize(18);
+  doc.text(survey.title, 14, y);
+  y += 8;
+  doc.setFontSize(12);
+  doc.text(`Company: ${company.name}`, 14, y);
+  y += 10;
+
+  // Editable sections
+  doc.setFontSize(14);
+  for (const [key, value] of Object.entries(reportConfig.editable_sections)) {
+    if (y > 260) { doc.addPage(); y = 15; }
+    doc.text(key, 14, y);
+    y += 6;
+    doc.setFontSize(10);
+    const splitText = doc.splitTextToSize(String(value), 180);
+    doc.text(splitText, 14, y);
+    y += (splitText.length * 5) + 8;
   }
 
-  // 3. Process data into a worksheet format
-  const reportData = [["Response ID", "Submission Date", ...questionHeaders]]
+  // Data table
+  doc.addPage();
+  doc.setFontSize(14);
+  doc.text("Detailed Responses", 14, 15);
+  doc.autoTable({
+    startY: 20,
+    head: [questionHeaders],
+    body: reportBody,
+    theme: 'striped',
+    styles: { fontSize: 8 },
+    headStyles: { fillColor: [22, 160, 133] },
+  });
 
-  responses.forEach((response) => {
-    const row = [response.id, new Date(response.created_at).toLocaleString()]
-    const responseMap = new Map(response.question_responses.map((qr) => [qr.question_id, qr]))
+  await createReportRecord(supabase, reportConfig, "PDF");
 
-    questionIds.forEach((qId) => {
-      const qr = responseMap.get(qId)
-      let answer = ""
-      if (qr) {
-        answer = qr.answer_text || JSON.stringify(qr.answer_data) || ""
-      }
-      row.push(answer)
-    })
-    reportData.push(row)
-  })
+  const pdfOutput = doc.output("blob");
+  return pdfOutput;
+}
 
-  // 4. Create Workbook and Worksheet
-  const ws = XLSX.utils.aoa_to_sheet(reportData)
-  // Set column widths
-  const colWidths = [{ wch: 30 }, { wch: 20 }, ...questionHeaders.map((h) => ({ wch: h.length > 20 ? h.length : 20 }))]
-  ws["!cols"] = colWidths
+export async function generatePptxReport(reportConfig: any) {
+  const cookieStore = cookies();
+  const supabase = createClient(cookieStore);
+  const { survey, company, questionHeaders, reportBody } = await getReportData(supabase, reportConfig.survey_id, reportConfig.company_id);
 
-  const wb = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(wb, ws, "Survey Responses")
+  const pptx = new pptxgen();
 
-  // 5. Generate file buffer and convert to Base64
-  const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" })
-  const base64 = buf.toString("base64")
+  // Title Slide
+  const titleSlide = pptx.addSlide();
+  titleSlide.addText(survey.title, { x: 0.5, y: 2.0, fontSize: 24, bold: true, w: '90%' });
+  titleSlide.addText(`Report for ${company.name}`, { x: 0.5, y: 2.7, fontSize: 18, w: '90%' });
 
-  return {
-    data: {
-      fileName: `${survey.title.replace(/ /g, "_")}_Report.xlsx`,
-      fileContent: base64,
-    },
+  // Editable Sections Slides
+  for (const [key, value] of Object.entries(reportConfig.editable_sections)) {
+    const slide = pptx.addSlide();
+    slide.addText(key, { x: 0.5, y: 0.3, fontSize: 18, bold: true, w: '90%' });
+    slide.addText(String(value), { x: 0.5, y: 1.0, fontSize: 12, w: '90%', h: 4 });
   }
+
+  // Data Table Slide
+  const tableSlide = pptx.addSlide();
+  tableSlide.addText("Detailed Responses", { x: 0.5, y: 0.3, fontSize: 18, bold: true, w: '90%' });
+  tableSlide.addTable([questionHeaders, ...reportBody], {
+    x: 0.5, y: 0.8, w: 9.0,
+    fontSize: 8,
+    border: { type: 'solid', pt: 1 },
+    autoPage: true, // This will create new slides if the table is too large
+  });
+
+  await createReportRecord(supabase, reportConfig, "PPTX");
+
+  const pptxOutput = await pptx.write("blob");
+  return pptxOutput;
 }
