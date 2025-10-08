@@ -1,22 +1,23 @@
 -- Create audit_logs table
-CREATE TABLE IF NOT EXISTS public.audit_logs (
+-- Create audit_log table
+CREATE TABLE IF NOT EXISTS public.audit_log (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-  user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  user_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
   action TEXT NOT NULL,
   details JSONB
 );
 
 -- Add an index on user_id and timestamp for faster querying
-CREATE INDEX IF NOT EXISTS idx_audit_logs_user_id ON public.audit_logs(user_id);
-CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON public.audit_logs(created_at);
+CREATE INDEX IF NOT EXISTS idx_audit_log_user_id ON public.audit_log(user_id);
+CREATE INDEX IF NOT EXISTS idx_audit_log_created_at ON public.audit_log(created_at);
 
 -- Enable RLS
-ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.audit_log ENABLE ROW LEVEL SECURITY;
 
--- RLS Policies for audit_logs
+-- RLS Policies for audit_log
 -- Admins can view all logs
-CREATE POLICY "Admins can view audit logs" ON public.audit_logs
+CREATE POLICY "Admins can view audit logs" ON public.audit_log
   FOR SELECT USING (
     EXISTS (
       SELECT 1 FROM public.profiles

@@ -16,9 +16,9 @@ export async function logAdminAction(
     })
 
     if (error) {
-      // The audit_logs table might not exist, so we should handle this gracefully
+      // The audit_log table might not exist, so we should handle this gracefully
       if (error.code === 'PGRST205') {
-        console.warn(`Skipping admin action log because the 'audit_logs' table was not found.
+        console.warn(`Skipping admin action log because the 'audit_log' table was not found.
 Did you forget to run the database migrations?`)
       } else {
         console.error("Failed to log admin action:", error)

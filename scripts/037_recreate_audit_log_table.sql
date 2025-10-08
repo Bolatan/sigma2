@@ -1,4 +1,7 @@
 -- Create audit_logs table
+-- Drop the old audit_logs table if it exists
+DROP TABLE IF EXISTS public.audit_logs;
+
 -- Create audit_log table
 CREATE TABLE IF NOT EXISTS public.audit_log (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
