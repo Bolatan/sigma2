@@ -1,13 +1,12 @@
 import { cookies } from "next/headers"
-import { createAdminClient } from "./supabase/server"
+import { createServiceRoleClient } from "./supabase/server"
 
 export async function logAdminAction(
   action: string,
   details?: Record<string, any>
 ) {
   try {
-    const cookieStore = cookies()
-    const supabase = createAdminClient(cookieStore)
+    const supabase = createServiceRoleClient()
 
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
