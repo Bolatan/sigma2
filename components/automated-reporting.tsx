@@ -20,6 +20,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { generateExcelReport } from "@/app/admin/reports/actions"
 
 interface ScheduledReport {
   id: string
@@ -250,12 +251,8 @@ export function AutomatedReporting() {
     }
   }
 
-  const generateExcelReport = async (surveyId: string) => {
-    // Placeholder function
-    console.log(`Generating Excel report for survey ${surveyId}`)
-    return { data: { fileContent: "dummy-content", fileName: "report.xlsx" }, error: null }
-  }
-
+  const [selectedSurvey, setSelectedSurvey] = useState<string | undefined>(undefined);
+  const [generating, setGenerating] = useState(false);
   const handleGenerateExcel = async () => {
     if (!selectedSurvey) {
       alert("Please select a survey first.")
@@ -270,10 +267,10 @@ export function AutomatedReporting() {
         throw new Error(result.error)
       }
 
-      if (result.data) {
+      if (result.fileContent && result.fileName) {
         const link = document.createElement("a")
-        link.href = `data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,${result.data.fileContent}`
-        link.download = result.data.fileName
+        link.href = `data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,${result.fileContent}`
+        link.download = result.fileName
         document.body.appendChild(link)
         link.click()
         document.body.removeChild(link)
