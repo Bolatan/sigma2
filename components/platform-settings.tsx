@@ -26,12 +26,20 @@ export function PlatformSettings() {
   useEffect(() => {
     async function loadSettings() {
       setIsLoading(true)
-      const fetchedSettings = await getSettings()
-      setSettings({
-        site_title: fetchedSettings.site_title || "Marketing Survey App",
-        allow_registration: fetchedSettings.allow_registration || false,
-      })
-      setIsLoading(false)
+      try {
+        const fetchedSettings = await getSettings()
+        if (fetchedSettings) {
+          setSettings({
+            site_title: fetchedSettings.site_title || "Marketing Survey App",
+            allow_registration: fetchedSettings.allow_registration || false,
+          })
+        }
+      } catch (error) {
+        console.error("Error loading settings:", error)
+        toast.error("Could not load platform settings.")
+      } finally {
+        setIsLoading(false)
+      }
     }
     loadSettings()
   }, [])
