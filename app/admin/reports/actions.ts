@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import jsPDF from "jspdf";
 import "jspdf-autotable"; // Import the autotable plugin
 import pptxgen from "pptxgenjs";
+import * as XLSX from "xlsx";
 
 // Extend jsPDF interface for autotable
 declare module "jspdf" {
@@ -153,4 +154,25 @@ export async function generatePptxReport(reportConfig: any) {
 
   const pptxOutput = await pptx.write("blob");
   return pptxOutput;
+}
+
+export async function generateReport(reportConfig: any) {
+  // For now, this will just generate a PDF report.
+  // This can be expanded to support other formats in the future.
+  return await generatePdfReport(reportConfig);
+}
+
+export async function generateExcelReport(reportConfig: any) {
+  const cookieStore = cookies();
+  const supabase = createClient(cookieStore);
+  const { survey, questionHeaders, reportBody } = await getReportData(supabase, reportConfig.survey_id, reportConfig.company_id);
+
+  const workbook = XLSX.utils.book_new();
+  const worksheet = XLSX.utils.aoa_to_sheet([questionHeaders, ...reportBody]);
+  XLSX.utils.book_append_sheet(workbook, worksheet, survey.title);
+
+  await createReportRecord(supabase, reportConfig, "Excel");
+
+  const excelOutput = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+  return new Blob([excelOutput], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 }

@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { logAdminAction } from "@/lib/audit"
+import { cookies } from "next/headers"
 
 const SettingsSchema = z.object({
   site_title: z.string().min(1, "Site title is required."),

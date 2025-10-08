@@ -68,3 +68,24 @@ export const createSupabaseServiceRoleClient = () => {
     }
   )
 }
+
+// This function is used for fetching global data where no user session is involved.
+export const createServiceRoleClient = () => {
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    {
+      cookies: {
+        get: () => {
+          return undefined
+        },
+        set: (name: string, value: string, options: CookieOptions) => {
+          // This client is used for server-side operations and does not need to set cookies.
+        },
+        remove: (name: string, options: CookieOptions) => {
+          // This client is used for server-side operations and does not need to remove cookies.
+        },
+      },
+    }
+  )
+}

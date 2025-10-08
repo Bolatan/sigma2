@@ -34,13 +34,14 @@ export function LoginForm() {
     setError(null)
 
     try {
-      let email: string;
+      const trimmedIdentifier = identifier.trim()
+      let email: string
       // Basic check to see if the identifier is a username or email
-      if (!identifier.includes("@")) {
+      if (!trimmedIdentifier.includes("@")) {
         // It's a username, so we need to get the email from the profiles table using the secure RPC function
         const { data: foundEmail, error: rpcError } = await supabase.rpc(
           "get_email_for_username",
-          { p_username: identifier }
+          { p_username: trimmedIdentifier }
         )
 
         if (rpcError || !foundEmail) {
@@ -48,7 +49,7 @@ export function LoginForm() {
         }
         email = foundEmail
       } else {
-        email = identifier
+        email = trimmedIdentifier
       }
 
       const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({

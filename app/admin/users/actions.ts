@@ -2,7 +2,7 @@
 
 import {
   createClient,
-  createSupabaseServiceRoleClient,
+  createAdminClient,
 } from "@/lib/supabase/server"
 import { z } from "zod"
 
@@ -102,7 +102,7 @@ export async function getUsers() {
     return { error: "You do not have permission to view users." }
   }
 
-  const supabaseAdmin = createSupabaseServiceRoleClient(cookieStore)
+  const supabaseAdmin = createAdminClient(cookieStore)
   const { data, error } = await supabaseAdmin.auth.admin.listUsers()
 
   if (error) {

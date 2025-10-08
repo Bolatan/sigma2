@@ -2,7 +2,7 @@
 
 import {
   createClient,
-  createSupabaseServiceRoleClient,
+  createAdminClient,
 } from "@/lib/supabase/server"
 import { z } from "zod"
 
@@ -39,7 +39,7 @@ export async function createCompany(formData: FormData) {
     return { success: false, message: "Not authenticated." }
   }
 
-  const supabaseAdmin = createSupabaseServiceRoleClient()
+  const supabaseAdmin = createAdminClient()
   const { error } = await supabaseAdmin
     .from("companies")
     .insert({ name: validatedFields.data.name, created_by: user.id })
@@ -66,7 +66,7 @@ export async function updateCompany(formData: FormData) {
     return { success: false, message: "Invalid data." }
   }
 
-  const supabaseAdmin = createSupabaseServiceRoleClient()
+  const supabaseAdmin = createAdminClient()
   const { error } = await supabaseAdmin
     .from("companies")
     .update({ name: validatedFields.data.name })
@@ -84,7 +84,7 @@ export async function deleteCompany(companyId: string) {
     return { success: false, message: "Company ID is required." }
   }
 
-  const supabaseAdmin = createSupabaseServiceRoleClient()
+  const supabaseAdmin = createAdminClient()
   const { error } = await supabaseAdmin
     .from("companies")
     .delete()
