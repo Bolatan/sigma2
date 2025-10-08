@@ -1,8 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { AdvancedAnalytics } from "@/components/advanced-analytics"
-import { AutomatedReporting } from "@/components/automated-reporting"
+import { AnalyticsPageClient } from "@/components/analytics-page-client"
 
 export default async function AdminAnalyticsPage() {
   const supabase = createClient()
@@ -32,20 +30,7 @@ export default async function AdminAnalyticsPage() {
       </div>
 
       <div className="container mx-auto px-4 py-8">
-        <Tabs defaultValue="analytics" className="space-y-6">
-          <TabsList>
-            <TabsTrigger value="analytics">Analytics</TabsTrigger>
-            <TabsTrigger value="reporting">Automated Reports</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="analytics">
-            <AdvancedAnalytics />
-          </TabsContent>
-
-          <TabsContent value="reporting">
-            <AutomatedReporting />
-          </TabsContent>
-        </Tabs>
+        <AnalyticsPageClient />
       </div>
     </div>
   )
