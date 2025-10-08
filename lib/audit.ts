@@ -2,15 +2,21 @@ import { cookies } from "next/headers"
 import { createAdminClient } from "./supabase/server"
 
 export async function logAdminAction(
-  userId: string,
   action: string,
   details?: Record<string, any>
 ) {
   try {
     const cookieStore = cookies()
     const supabase = createAdminClient(cookieStore)
+
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      console.warn("Cannot log admin action: no user authenticated.")
+      return
+    }
+
     const { error } = await supabase.from("audit_log").insert({
-      user_id: userId,
+      user_id: user.id,
       action,
       details,
     })

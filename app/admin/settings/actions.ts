@@ -61,7 +61,7 @@ export async function updateSettings(formData: FormData) {
     return { success: false, message: `Failed to update settings: ${error.message}` };
   }
 
-  await logAdminAction(user.id, "update_settings", { updatedSettings: validated.data })
+  await logAdminAction("update_settings", { updatedSettings: validated.data })
   revalidatePath("/admin")
   return { success: true, message: "Settings updated successfully." }
 }
