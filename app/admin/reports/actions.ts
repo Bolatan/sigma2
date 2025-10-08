@@ -162,17 +162,51 @@ export async function generateReport(reportConfig: any) {
   return await generatePdfReport(reportConfig);
 }
 
-export async function generateExcelReport(reportConfig: any) {
-  const cookieStore = cookies();
-  const supabase = createClient(cookieStore);
-  const { survey, questionHeaders, reportBody } = await getReportData(supabase, reportConfig.survey_id, reportConfig.company_id);
+export async function generateExcelReport(surveyId: string): Promise<{
+  fileContent?: string;
+  fileName?: string;
+  error?: string;
+}> {
+  try {
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
 
-  const workbook = XLSX.utils.book_new();
-  const worksheet = XLSX.utils.aoa_to_sheet([questionHeaders, ...reportBody]);
-  XLSX.utils.book_append_sheet(workbook, worksheet, survey.title);
+    if (!user) {
+      throw new Error("User not authenticated.");
+    }
 
-  await createReportRecord(supabase, reportConfig, "Excel");
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("company_id")
+      .eq("id", user.id)
+      .single();
 
-  const excelOutput = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
-  return new Blob([excelOutput], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    if (profileError || !profile) {
+      throw new Error("Failed to retrieve user profile or company ID.");
+    }
+
+    const reportConfig = {
+      survey_id: surveyId,
+      company_id: profile.company_id,
+      editable_sections: {}
+    };
+
+    const { survey, questionHeaders, reportBody } = await getReportData(supabase, reportConfig.survey_id, reportConfig.company_id);
+
+    const workbook = XLSX.utils.book_new();
+    const worksheet = XLSX.utils.aoa_to_sheet([questionHeaders, ...reportBody]);
+    XLSX.utils.book_append_sheet(workbook, worksheet, survey.title.substring(0, 31)); // Sheet names must be 31 chars or less
+
+    await createReportRecord(supabase, reportConfig, "Excel");
+
+    const excelOutput = XLSX.write(workbook, { bookType: 'xlsx', type: 'base64' });
+
+    return {
+      fileContent: excelOutput,
+      fileName: `${survey.title.replace(/ /g, "_")}_Report.xlsx`,
+    };
+  } catch (error) {
+    console.error("Error generating Excel report:", error);
+    return { error: error instanceof Error ? error.message : "An unexpected error occurred." };
+  }
 }
