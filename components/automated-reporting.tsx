@@ -49,6 +49,8 @@ export function AutomatedReporting() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
   const [editingReport, setEditingReport] = useState<ScheduledReport | null>(null)
   const [loading, setLoading] = useState(true)
+  const [selectedSurvey, setSelectedSurvey] = useState<string | null>(null)
+  const [generating, setGenerating] = useState(false)
 
   const [newReport, setNewReport] = useState({
     title: "",
