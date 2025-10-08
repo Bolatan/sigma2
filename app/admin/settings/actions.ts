@@ -1,10 +1,10 @@
 "use server"
 
-import { cookies } from "next/headers"
-import { createClient } from "@/lib/supabase/server"
+import { createServiceRoleClient, createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { logAdminAction } from "@/lib/audit"
+import { cookies } from "next/headers"
 
 const SettingsSchema = z.object({
   site_title: z.string().min(1, "Site title is required."),
@@ -14,8 +14,7 @@ const SettingsSchema = z.object({
 })
 
 export async function getSettings() {
-  const cookieStore = cookies()
-  const supabase = createClient(cookieStore)
+  const supabase = createServiceRoleClient()
 
   const { data, error } = await supabase.from("settings").select("key, value")
 
