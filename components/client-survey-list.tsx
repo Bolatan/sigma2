@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
-import { ExternalLink } from "lucide-react"
+import { BarChart2, ExternalLink } from "lucide-react"
 
 interface Survey {
   id: string
@@ -150,12 +150,20 @@ export function ClientSurveyList() {
                   </TableCell>
                   <TableCell>{new Date(survey.created_at).toLocaleDateString()}</TableCell>
                   <TableCell className="text-right">
-                    <Button asChild variant="outline" size="sm" disabled={survey.status !== "active"}>
-                      <Link href={`/survey/${survey.id}`}>
-                        Take Survey
-                        <ExternalLink className="w-4 h-4 ml-2" />
-                      </Link>
-                    </Button>
+                    <div className="flex justify-end items-center gap-2">
+                      <Button asChild variant="ghost" size="sm" disabled={survey.status === "draft"}>
+                        <Link href={`/client/survey/${survey.id}/analytics`}>
+                          <BarChart2 className="w-4 h-4 mr-2" />
+                          Analytics
+                        </Link>
+                      </Button>
+                      <Button asChild variant="outline" size="sm" disabled={survey.status !== "active"}>
+                        <Link href={`/survey/${survey.id}`}>
+                          Take Survey
+                          <ExternalLink className="w-4 h-4 ml-2" />
+                        </Link>
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
