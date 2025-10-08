@@ -85,7 +85,7 @@ BEGIN
                 'surveyTitle', s.title,
                 'responses', COUNT(sr.id),
                 'completionRate', (COUNT(CASE WHEN sr.completed_at IS NOT NULL THEN 1 END)::FLOAT / NULLIF(COUNT(sr.id), 0)) * 100,
-                'satisfaction', COALESCE(ss.satisfaction, 0)
+                'satisfaction', COALESCE(MAX(ss.satisfaction), 0)
             )
         )
     INTO
@@ -101,7 +101,7 @@ BEGIN
         AND sr.started_at <= v_to_date
         AND (selected_survey_ids IS NULL OR s.id = ANY(selected_survey_ids))
     GROUP BY
-        s.id, s.title, ss.satisfaction;
+        s.id, s.title;
 
     -- Combine all data into a single JSONB object
     v_result := jsonb_build_object(
