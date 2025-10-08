@@ -25,9 +25,10 @@ interface Survey {
 
 interface SurveyListProps {
   isAdmin?: boolean
+  agentId?: string;
 }
 
-export function SurveyList({ isAdmin = false }: SurveyListProps) {
+export function SurveyList({ isAdmin = false, agentId }: SurveyListProps) {
   const router = useRouter()
   const [surveys, setSurveys] = useState<Survey[]>([])
   const [loading, setLoading] = useState(true)
@@ -38,7 +39,7 @@ export function SurveyList({ isAdmin = false }: SurveyListProps) {
 
   useEffect(() => {
     fetchSurveys()
-  }, [])
+  }, [agentId])
 
   const fetchSurveys = async () => {
     const supabase = createClient()
@@ -51,9 +52,18 @@ export function SurveyList({ isAdmin = false }: SurveyListProps) {
       return
     }
 
-    const { data, error } = await supabase.rpc("get_surveys_for_user", {
-      user_id_param: user.id,
-    })
+    let promise
+    if (agentId) {
+      promise = supabase.rpc("get_surveys_for_agent", {
+        agent_id_param: agentId,
+      })
+    } else {
+      promise = supabase.rpc("get_surveys_for_user", {
+        user_id_param: user.id,
+      })
+    }
+
+    const { data, error } = await promise
 
     if (!error && data) {
       const formattedSurveys = data.map(s => ({
