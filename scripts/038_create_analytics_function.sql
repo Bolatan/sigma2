@@ -73,7 +73,6 @@ BEGIN
       JOIN public.survey_responses sr ON qr.survey_response_id = sr.id
       WHERE
         q.question_type = 'rating_scale' AND
-        qr.answer_text ~ E'^-?\\\\d+(\\\\.\\\\d+)?$' AND -- Ensure answer_text is a valid number before casting
         sr.started_at >= v_from_date AND
         sr.started_at <= v_to_date AND
         (selected_survey_ids IS NULL OR sr.survey_id = ANY(selected_survey_ids))
