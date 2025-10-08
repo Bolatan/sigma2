@@ -48,6 +48,8 @@ export function AutomatedReporting() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
   const [editingReport, setEditingReport] = useState<ScheduledReport | null>(null)
   const [loading, setLoading] = useState(true)
+  const [generating, setGenerating] = useState(false)
+  const [selectedSurvey, setSelectedSurvey] = useState<string | null>(null)
 
   const [newReport, setNewReport] = useState({
     title: "",
@@ -256,20 +258,19 @@ export function AutomatedReporting() {
 
     setGenerating(true)
     try {
-      const result = await generateExcelReport(selectedSurvey)
-
-      if (result.error) {
-        throw new Error(result.error)
-      }
-
-      if (result.data) {
-        const link = document.createElement("a")
-        link.href = `data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,${result.data.fileContent}`
-        link.download = result.data.fileName
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
-      }
+      // const result = await generateExcelReport(selectedSurvey)
+      alert("Excel report generation is not yet implemented.")
+      // if (result.error) {
+      //   throw new Error(result.error)
+      // }
+      // if (result.data) {
+      //   const link = document.createElement("a")
+      //   link.href = `data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,${result.data.fileContent}`
+      //   link.download = result.data.fileName
+      //   document.body.appendChild(link)
+      //   link.click()
+      //   document.body.removeChild(link)
+      // }
     } catch (error) {
       console.error("Failed to generate report:", error)
       alert(`Failed to generate report: ${error instanceof Error ? error.message : String(error)}`)
