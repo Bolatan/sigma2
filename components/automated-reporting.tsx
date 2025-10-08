@@ -251,8 +251,6 @@ export function AutomatedReporting() {
     }
   }
 
-  const [selectedSurvey, setSelectedSurvey] = useState<string | undefined>(undefined);
-  const [generating, setGenerating] = useState(false);
   const handleGenerateExcel = async () => {
     if (!selectedSurvey) {
       alert("Please select a survey first.")
