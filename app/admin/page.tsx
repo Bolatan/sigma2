@@ -1,11 +1,9 @@
 import { AdminDashboard } from "@/components/admin-dashboard"
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
-import { cookies } from "next/headers"
 
 export default async function AdminPage() {
-  const cookieStore = cookies()
-  const supabase = createClient(cookieStore)
+  const supabase = createClient()
   const { data, error } = await supabase.auth.getUser()
   const user = data?.user
 

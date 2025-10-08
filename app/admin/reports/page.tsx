@@ -1,4 +1,3 @@
-import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import {
   Table,
@@ -12,8 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { CreateReportButton } from "./components/create-report-button";
 
 export default async function ReportsPage() {
-  const cookieStore = cookies();
-  const supabase = createClient(cookieStore);
+  const supabase = createClient();
 
   const { data: reports, error } = await supabase
     .from("reports")

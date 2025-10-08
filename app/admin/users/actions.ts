@@ -1,6 +1,5 @@
 "use server"
 
-import { cookies } from "next/headers"
 import {
   createClient,
   createSupabaseServiceRoleClient,
@@ -33,8 +32,7 @@ export async function createUser(formData: FormData) {
     }
   }
 
-  const cookieStore = cookies()
-  const supabase = createClient(cookieStore)
+  const supabase = createClient()
 
   const { data: authData, error: adminError } = await supabase.auth.getUser()
 
@@ -55,7 +53,7 @@ export async function createUser(formData: FormData) {
   }
 
   const { email, password, fullName, role, companyId } = validatedFields.data
-  const supabaseAdmin = createSupabaseServiceRoleClient(cookieStore)
+  const supabaseAdmin = createSupabaseServiceRoleClient()
 
   const userMetadata: { [key: string]: any } = {
     full_name: fullName,
@@ -85,8 +83,7 @@ export async function createUser(formData: FormData) {
 }
 
 export async function getUsers() {
-  const cookieStore = cookies()
-  const supabase = createClient(cookieStore)
+  const supabase = createClient()
 
   const { data: authData, error: adminError } = await supabase.auth.getUser()
 
@@ -139,8 +136,7 @@ export async function deleteUser(formData: FormData) {
     }
   }
 
-  const cookieStore = cookies()
-  const supabase = createClient(cookieStore)
+  const supabase = createClient()
 
   const {
     data: { user: adminUser },
@@ -167,7 +163,7 @@ export async function deleteUser(formData: FormData) {
     return { error: "You cannot delete your own account." }
   }
 
-  const supabaseAdmin = createSupabaseServiceRoleClient(cookieStore)
+  const supabaseAdmin = createSupabaseServiceRoleClient()
   const { data, error } = await supabaseAdmin.auth.admin.deleteUser(userId)
 
   if (error) {
@@ -216,8 +212,7 @@ export async function updateUser(formData: FormData) {
     }
   }
 
-  const cookieStore = cookies()
-  const supabase = createClient(cookieStore)
+  const supabase = createClient()
 
   const {
     data: { user: adminUser },
@@ -253,7 +248,7 @@ export async function updateUser(formData: FormData) {
     userUpdateData.password = password
   }
 
-  const supabaseAdmin = createSupabaseServiceRoleClient(cookieStore)
+  const supabaseAdmin = createSupabaseServiceRoleClient()
   const { data, error } = await supabaseAdmin.auth.admin.updateUserById(
     userId,
     userUpdateData

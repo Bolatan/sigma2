@@ -1,6 +1,5 @@
 "use server"
 
-import { cookies } from "next/headers"
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
@@ -14,8 +13,7 @@ const SettingsSchema = z.object({
 })
 
 export async function getSettings() {
-  const cookieStore = cookies()
-  const supabase = createClient(cookieStore)
+  const supabase = createClient()
 
   const { data, error } = await supabase.from("settings").select("key, value")
 
@@ -34,8 +32,7 @@ export async function getSettings() {
 }
 
 export async function updateSettings(formData: FormData) {
-  const cookieStore = cookies()
-  const supabase = createClient(cookieStore)
+  const supabase = createClient()
 
 
   const { data: { user } } = await supabase.auth.getUser()
