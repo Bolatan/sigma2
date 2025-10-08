@@ -21,7 +21,7 @@ BEGIN
     SELECT
         jsonb_build_object(
             'totalResponses', COUNT(*),
-            'avgCompletionRate', (COUNT(CASE WHEN completed_at IS NOT NULL THEN 1 END)::FLOAT / COUNT(*)) * 100,
+            'avgCompletionRate', (COUNT(CASE WHEN completed_at IS NOT NULL THEN 1 END)::FLOAT / NULLIF(COUNT(*), 0)) * 100,
             'avgResponseTime', AVG(EXTRACT(EPOCH FROM (completed_at - started_at))/60)
         )
     INTO
@@ -51,7 +51,7 @@ BEGIN
         SELECT
             DATE_TRUNC('day', started_at) as day,
             COUNT(*) as response_count,
-            (COUNT(CASE WHEN completed_at IS NOT NULL THEN 1 END)::FLOAT / COUNT(*)) * 100 as completion_rate,
+            (COUNT(CASE WHEN completed_at IS NOT NULL THEN 1 END)::FLOAT / NULLIF(COUNT(*), 0)) * 100 as completion_rate,
             AVG(EXTRACT(EPOCH FROM (completed_at - started_at))/60) as avg_time
         FROM
             public.survey_responses
@@ -84,7 +84,7 @@ BEGIN
             jsonb_build_object(
                 'surveyTitle', s.title,
                 'responses', COUNT(sr.id),
-                'completionRate', (COUNT(CASE WHEN sr.completed_at IS NOT NULL THEN 1 END)::FLOAT / COUNT(sr.id)) * 100,
+                'completionRate', (COUNT(CASE WHEN sr.completed_at IS NOT NULL THEN 1 END)::FLOAT / NULLIF(COUNT(sr.id), 0)) * 100,
                 'satisfaction', COALESCE(ss.satisfaction, 0)
             )
         )

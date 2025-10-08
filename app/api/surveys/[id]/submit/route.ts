@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createServiceRoleClient } from "@/lib/supabase/server"
 import { type NextRequest, NextResponse } from "next/server"
 import { cookies } from "next/headers"
 
@@ -10,8 +10,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     const body = await request.json()
     const { responses, respondentData } = body
 
-    const cookieStore = cookies()
-    const supabase = createAdminClient(cookieStore)
+    const supabase = createServiceRoleClient()
 
     // Verify survey exists and is active
     const { data: survey, error: surveyError } = await supabase
