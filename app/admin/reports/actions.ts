@@ -1,289 +1,406 @@
-"use server";
+"use server"
 
-import { createClient } from "@/lib/supabase/server";
-import jsPDF from "jspdf";
-import "jspdf-autotable"; // Import the autotable plugin
-import pptxgen from "pptxgenjs";
-import * as XLSX from "xlsx";
+import { createClient } from "@/lib/supabase/server"
+import jsPDF from "jspdf"
+import "jspdf-autotable"
+import pptxgen from "pptxgenjs"
+import * as XLSX from "xlsx"
+import { sectionTitleMap } from "@/lib/utils"
 
-// Extend jsPDF interface for autotable
+// #region --- TYPE DEFINITIONS ---
+
 declare module "jspdf" {
   interface jsPDF {
-    autoTable: (options: any) => jsPDF;
+    autoTable: (options: any) => jsPDF
   }
 }
 
-async function getReportData(supabase: any, surveyId: string, companyId: string) {
-  // 1. Fetch basic survey and company info
-  const { data: survey, error: surveyError } = await supabase
-    .from("surveys")
-    .select("title")
-    .eq("id", surveyId)
-    .single();
-  if (surveyError) throw new Error(`Failed to fetch survey data: ${surveyError.message}`);
-
-  const { data: company, error: companyError } = await supabase
-    .from("companies")
-    .select("name")
-    .eq("id", companyId)
-    .single();
-  if (companyError) throw new Error(`Failed to fetch company data: ${companyError.message}`);
-
-  // 2. Fetch analytics data from the new SQL function
-  const { data: analyticsData, error: analyticsError } = await supabase.rpc(
-    "get_survey_analytics",
-    { p_survey_id: surveyId }
-  );
-  if (analyticsError) throw new Error(`Failed to fetch survey analytics: ${analyticsError.message}`);
-  if (!analyticsData) throw new Error("No analytics data returned.");
-
-  // The SQL function now returns everything needed, except basic survey/company info
-  return { survey, company, analyticsData };
+interface Answer {
+  answer: string
+  count: number
+  percentage: number
 }
 
-async function createReportRecord(supabase: any, surveyId: string, companyId: string, reportType: "PDF" | "PPTX" | "Excel") {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error("User not authenticated.");
+interface QuestionData {
+  question: string
+  answers: Answer[]
+}
+
+interface RespondentProfileData {
+  question: string
+  answers: Answer[]
+}
+
+interface StudyOverviewData {
+  project_name: string
+  background: string
+  objectives: string
+  methodology: string
+  total_responses: number
+  company_name: string
+}
+
+interface ReportData {
+  study_overview?: StudyOverviewData
+  respondent_profile?: RespondentProfileData[]
+  brand_awareness_perception?: QuestionData[]
+  brand_usage_purchase_behavior?: QuestionData[]
+  customer_satisfaction_loyalty?: QuestionData[]
+  challenges_improvement_opportunities?: QuestionData[]
+  outlet_dynamics?: QuestionData[]
+  product_stocking_restocking?: QuestionData[]
+  supply_methods_barriers?: QuestionData[]
+  trade_margins_pricing?: QuestionData[]
+  trade_customer_lifecycle_support?: QuestionData[]
+  drivers_of_purchase?: QuestionData[]
+  marketing_channels_awareness?: QuestionData[]
+  [key: string]: any // For dynamic access
+}
+
+// #endregion --- TYPE DEFINITIONS ---
+
+// #region --- DATA FETCHING & RECORDING ---
+
+async function getCustomReportData(supabase: any, surveyId: string, sections: string[]): Promise<ReportData> {
+  const { data, error } = await supabase.rpc("get_custom_report_data", {
+    p_survey_id: surveyId,
+    p_sections: sections,
+  })
+  if (error) throw new Error(`Failed to fetch custom report data: ${error.message}`)
+  return data
+}
+
+async function createReportRecord(
+  supabase: any,
+  surveyId: string,
+  reportType: "PDF" | "PPTX" | "Excel",
+) {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) throw new Error("User not authenticated.")
+
+  const { data: profile } = await supabase.from("profiles").select("company_id").eq("id", user.id).single()
+  if (!profile) throw new Error("Failed to retrieve user profile.")
 
   const { error } = await supabase.from("reports").insert({
     report_type: reportType,
-    company_id: companyId,
+    company_id: profile.company_id,
     survey_id: surveyId,
     generated_by: user.id,
-    status: 'completed',
-  });
+    status: "completed",
+  })
 
   if (error) {
-    // Log the error but don't block the report generation
-    console.error("Failed to create report record:", error);
+    console.error("Failed to create report record:", error)
   }
 }
 
-export async function generatePdfReport(reportConfig: { survey_id: string, company_id: string }) {
-  const supabase = createClient();
-  const { survey, company, analyticsData } = await getReportData(supabase, reportConfig.survey_id, reportConfig.company_id);
+// #endregion --- DATA FETCHING & RECORDING ---
 
-  if (!analyticsData || analyticsData.total_responses === 0) {
-      const doc = new jsPDF();
-      doc.text("No response data available for this survey.", 14, 15);
-      return doc.output("blob");
+// #region --- PPTX GENERATION ---
+
+function addPptxTitleSlide(pptx: pptxgen, data: ReportData) {
+  const slide = pptx.addSlide()
+  const overview = data.study_overview
+  slide.addText(overview?.project_name || "Survey Report", {
+    x: 0.5,
+    y: 2.0,
+    fontSize: 32,
+    bold: true,
+    w: "90%",
+    align: "center",
+  })
+  if (overview?.company_name) {
+    slide.addText(`Report for ${overview.company_name}`, {
+      x: 0.5,
+      y: 2.8,
+      fontSize: 20,
+      w: "90%",
+      align: "center",
+    })
   }
-
-  const doc = new jsPDF();
-  let y = 15;
-
-  const addPageIfNeeded = (yPos: number) => {
-    if (yPos > 270) {
-      doc.addPage();
-      return 15;
-    }
-    return yPos;
-  };
-
-  // Title page
-  doc.setFontSize(22);
-  doc.text(survey.title, 105, y, { align: "center" });
-  y += 10;
-  doc.setFontSize(16);
-  doc.text(`Report for: ${company.name}`, 105, y, { align: "center" });
-  y += 5;
-  doc.setFontSize(12);
-  doc.text(`Total Responses: ${analyticsData.total_responses}`, 105, y, { align: "center" });
-  y += 20;
-
-  // Respondent Profile
-  if (analyticsData.respondent_profile) {
-    y = addPageIfNeeded(y);
-    doc.setFontSize(18);
-    doc.text("Respondent Profile", 14, y);
-    y += 10;
-
-    for (const [demographic_type, data] of Object.entries(analyticsData.respondent_profile)) {
-      y = addPageIfNeeded(y);
-      doc.setFontSize(14);
-      doc.text(demographic_type, 14, y);
-      y += 6;
-
-      const tableBody = (data as any[]).map(item => [item.answer, item.count, `${item.percentage}%`]);
-      doc.autoTable({
-        startY: y,
-        head: [['Answer', 'Count', 'Percentage']],
-        body: tableBody,
-        theme: 'striped',
-        headStyles: { fillColor: [22, 160, 133] },
-      });
-      y = (doc as any).lastAutoTable.finalY + 10;
-    }
+  if (overview?.total_responses !== undefined) {
+    slide.addText(`Total Responses: ${overview.total_responses}`, {
+      x: 0.5,
+      y: 3.3,
+      fontSize: 14,
+      w: "90%",
+      align: "center",
+      color: "666666",
+    })
   }
+}
 
-  // Core Insights
-  if (analyticsData.core_insights) {
-    doc.addPage();
-    y = 15;
-    doc.setFontSize(18);
-    doc.text("Core Insights", 14, y);
-    y += 10;
+function addPptxSectionSlides(pptx: pptxgen, title: string, questions: QuestionData[]) {
+  // Section Title Slide
+  const titleSlide = pptx.addSlide()
+  titleSlide.addText(title, { x: 0.5, y: 2.5, fontSize: 36, bold: true, w: "90%", align: "center" })
 
-    for (const [insight_type, questions] of Object.entries(analyticsData.core_insights)) {
-      y = addPageIfNeeded(y);
-      doc.setFontSize(16);
-      doc.text(insight_type, 14, y, { maxWidth: 180 });
-      y += 10;
+  // One slide per question
+  questions.forEach((q) => {
+    const questionSlide = pptx.addSlide()
+    questionSlide.addText(q.question, { x: 0.5, y: 0.3, fontSize: 18, bold: true, w: "90%" })
+    const tableBody = q.answers.map((ans) => [ans.answer, ans.count, `${ans.percentage}%`])
+    questionSlide.addTable([["Answer", "Count", "Percentage"], ...tableBody], {
+      x: 0.5,
+      y: 1.0,
+      w: 9.0,
+      fontSize: 12,
+      border: { type: "solid", pt: 1 },
+      autoPage: true,
+      rowH: 0.4,
+      colW: [6, 1.5, 1.5],
+    })
+  })
+}
 
-      for (const question of (questions as any[])) {
-        y = addPageIfNeeded(y);
+async function createPptx(data: ReportData, sections: string[]): Promise<Blob> {
+  const pptx = new pptxgen()
+  pptx.layout = "LAYOUT_WIDE"
+
+  // Master slide branding
+  pptx.defineSlideMaster({
+    title: "MASTER_SLIDE",
+    background: { color: "FFFFFF" },
+    objects: [{ image: { path: "public/logo.png", x: "90%", y: "90%", w: "8%", h: "8%" } }],
+  })
+
+  addPptxTitleSlide(pptx, data)
+
+  sections.forEach((sectionKey) => {
+    const sectionData = data[sectionKey]
+    if (!sectionData) return
+
+    const title = sectionTitleMap[sectionKey] || "Unnamed Section"
+
+    if (sectionKey === "respondent_profile" && Array.isArray(sectionData)) {
+      addPptxSectionSlides(pptx, title, sectionData as RespondentProfileData[])
+    } else if (Array.isArray(sectionData)) {
+      addPptxSectionSlides(pptx, title, sectionData as QuestionData[])
+    }
+  })
+
+  return pptx.write("blob")
+}
+
+// #endregion --- PPTX GENERATION ---
+
+// #region --- PDF GENERATION ---
+
+function addPdfTitlePage(doc: jsPDF, data: ReportData) {
+    const overview = data.study_overview;
+    doc.setFontSize(22);
+    doc.text(overview?.project_name || "Survey Report", 105, 40, { align: "center" });
+    if (overview?.company_name) {
+        doc.setFontSize(16);
+        doc.text(`Report for: ${overview.company_name}`, 105, 55, { align: "center" });
+    }
+    if (overview?.total_responses !== undefined) {
         doc.setFontSize(12);
-        doc.text(question.question, 14, y, { maxWidth: 180 });
-        y += 6;
+        doc.text(`Total Responses: ${overview.total_responses}`, 105, 65, { align: "center" });
+    }
+}
 
-        const tableBody = question.answers.map((ans: any) => [ans.answer, ans.count, `${ans.percentage}%`]);
+function addPdfSection(doc: jsPDF, title: string, questions: QuestionData[]) {
+    doc.addPage();
+    doc.setFontSize(18);
+    doc.text(title, 14, 22);
+    let y = 35;
+
+    questions.forEach(q => {
+        if (y > 250) {
+            doc.addPage();
+            y = 22;
+        }
+        doc.setFontSize(14);
+        doc.text(q.question, 14, y, { maxWidth: 180 });
+        y += 8;
+
+        const tableBody = q.answers.map(ans => [ans.answer, ans.count, `${ans.percentage}%`]);
         doc.autoTable({
-          startY: y,
-          head: [['Answer', 'Count', 'Percentage']],
-          body: tableBody,
-          theme: 'striped',
+            startY: y,
+            head: [['Answer', 'Count', 'Percentage']],
+            body: tableBody,
+            theme: 'striped',
+            headStyles: { fillColor: [41, 128, 185] },
         });
-        y = (doc as any).lastAutoTable.finalY + 10;
-      }
-    }
-  }
-
-  await createReportRecord(supabase, reportConfig.survey_id, reportConfig.company_id, "PDF");
-  return doc.output("blob");
+        y = (doc as any).lastAutoTable.finalY + 15;
+    });
 }
 
-export async function generatePptxReport(reportConfig: { survey_id: string, company_id: string }) {
-  const supabase = createClient();
-  const { survey, company, analyticsData } = await getReportData(supabase, reportConfig.survey_id, reportConfig.company_id);
-  const pptx = new pptxgen();
-  pptx.layout = "LAYOUT_WIDE";
+async function createPdf(data: ReportData, sections: string[]): Promise<Blob> {
+    const doc = new jsPDF();
+    addPdfTitlePage(doc, data);
 
-  // Title Slide
-  const titleSlide = pptx.addSlide();
-  titleSlide.addText(survey.title, { x: 0.5, y: 2.0, fontSize: 32, bold: true, w: '90%', align: 'center' });
-  titleSlide.addText(`Report for ${company.name}`, { x: 0.5, y: 2.8, fontSize: 20, w: '90%', align: 'center' });
-  if (analyticsData) {
-    titleSlide.addText(`Total Responses: ${analyticsData.total_responses}`, { x: 0.5, y: 3.3, fontSize: 14, w: '90%', align: 'center' });
-  }
+    sections.forEach(sectionKey => {
+        const sectionData = data[sectionKey];
+        if (!sectionData) return;
 
-  if (!analyticsData || analyticsData.total_responses === 0) {
-    const noDataSlide = pptx.addSlide();
-    noDataSlide.addText("No response data available for this survey.", { x: 0.5, y: 2.5, fontSize: 18, w: '90%', align: 'center' });
-    const blob = await pptx.write("blob");
-    return blob;
-  }
+        const title = sectionTitleMap[sectionKey] || "Unnamed Section";
+        if (sectionKey === "respondent_profile" && Array.isArray(sectionData)) {
+            addPdfSection(doc, title, sectionData as RespondentProfileData[]);
+        } else if (Array.isArray(sectionData)) {
+            addPdfSection(doc, title, sectionData as QuestionData[]);
+        }
+    });
 
-  // Respondent Profile
-  if (analyticsData.respondent_profile) {
-      const profileSlide = pptx.addSlide();
-      profileSlide.addText("Respondent Profile", { x: 0.5, y: 0.3, fontSize: 24, bold: true, w: '90%' });
-
-      const tableData = [];
-      for (const [demographic_type, data] of Object.entries(analyticsData.respondent_profile)) {
-          tableData.push([{ text: demographic_type, options: { bold: true, colspan: 3 } }]);
-          tableData.push(['Answer', 'Count', 'Percentage']);
-          (data as any[]).forEach(item => tableData.push([item.answer, item.count, `${item.percentage}%`]));
-      }
-      profileSlide.addTable(tableData, { x: 0.5, y: 1.0, w: 8.5, border: { type: 'solid', pt: 1 }, autoPage: true });
-  }
-
-  // Core Insights
-  if (analyticsData.core_insights) {
-    for (const [insight_type, questions] of Object.entries(analyticsData.core_insights)) {
-      const insightTitleSlide = pptx.addSlide();
-      insightTitleSlide.addText(insight_type, { x: 0.5, y: 2.5, fontSize: 36, bold: true, w: '90%', align: 'center' });
-
-      for (const question of (questions as any[])) {
-        const questionSlide = pptx.addSlide();
-        questionSlide.addText(question.question, { x: 0.5, y: 0.3, fontSize: 18, bold: true, w: '90%' });
-
-        const tableBody = question.answers.map((ans: any) => [ans.answer, ans.count, `${ans.percentage}%`]);
-        questionSlide.addTable([['Answer', 'Count', 'Percentage'], ...tableBody], {
-            x: 0.5, y: 1.0, w: 8.5,
-            fontSize: 12,
-            border: { type: 'solid', pt: 1 }
-        });
-      }
-    }
-  }
-
-  await createReportRecord(supabase, reportConfig.survey_id, reportConfig.company_id, "PPTX");
-  const blob = await pptx.write("blob");
-  return blob;
+    return doc.output("blob");
 }
 
-export async function generateReport(reportConfig: any) {
-  // This can be expanded to support other formats in the future.
-  if (reportConfig.reportType === 'pptx') {
-    return await generatePptxReport(reportConfig);
-  }
-  return await generatePdfReport(reportConfig);
+// #endregion --- PDF GENERATION ---
+
+// #region --- EXCEL GENERATION ---
+
+function addExcelSheet(workbook: XLSX.WorkBook, sheetName: string, questions: QuestionData[]) {
+    let worksheet_data: any[] = [];
+    questions.forEach((q, i) => {
+        if (i > 0) worksheet_data.push([]); // Add space between questions
+        worksheet_data.push([q.question]);
+        worksheet_data.push(['Answer', 'Count', 'Percentage']);
+        q.answers.forEach(a => worksheet_data.push([a.answer, a.count, a.percentage]));
+    });
+    const worksheet = XLSX.utils.aoa_to_sheet(worksheet_data);
+    XLSX.utils.book_append_sheet(workbook, worksheet, sheetName.substring(0, 31));
 }
 
-export async function generateExcelReport(surveyId: string): Promise<{
-  fileContent?: string;
-  fileName?: string;
-  error?: string;
-}> {
-  try {
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) throw new Error("User not authenticated.");
 
-    const { data: profile } = await supabase.from("profiles").select("company_id").eq("id", user.id).single();
-    if (!profile) throw new Error("Failed to retrieve user profile.");
-
-    const { survey, company, analyticsData } = await getReportData(supabase, surveyId, profile.company_id);
-    if (!analyticsData || analyticsData.total_responses === 0) {
-      return { error: "No response data available for this survey." };
-    }
-
+async function createExcel(data: ReportData, sections: string[]): Promise<string> {
     const workbook = XLSX.utils.book_new();
 
-    // Summary Sheet
-    const summary_ws_data: any[] = [
-      ["Survey Title", survey.title],
-      ["Company", company.name],
-      ["Total Responses", analyticsData.total_responses],
-      [],
-    ];
-    if (analyticsData.respondent_profile) {
-      summary_ws_data.push(["Respondent Profile"]);
-      for (const [key, values] of Object.entries(analyticsData.respondent_profile)) {
-          summary_ws_data.push([key]);
-          summary_ws_data.push(['Answer', 'Count', 'Percentage']);
-          (values as any[]).forEach(v => summary_ws_data.push([v.answer, v.count, v.percentage]));
-          summary_ws_data.push([]);
-      }
-    }
-    const summary_ws = XLSX.utils.aoa_to_sheet(summary_ws_data);
-    XLSX.utils.book_append_sheet(workbook, summary_ws, "Summary");
-
-    // Core Insights Sheets
-    if (analyticsData.core_insights) {
-      for (const [key, questions] of Object.entries(analyticsData.core_insights)) {
-          let insight_ws_data: any[] = [];
-          (questions as any[]).forEach((q, i) => {
-              if (i > 0) insight_ws_data.push([]);
-              insight_ws_data.push([q.question]);
-              insight_ws_data.push(['Answer', 'Count', 'Percentage']);
-              q.answers.forEach((a: any) => insight_ws_data.push([a.answer, a.count, a.percentage]));
-          });
-          const insight_ws = XLSX.utils.aoa_to_sheet(insight_ws_data);
-          const sheetName = key.replace(/[&/\\?*\[\]]/g, '').substring(0, 31);
-          XLSX.utils.book_append_sheet(workbook, insight_ws, sheetName);
-      }
+    // Overview Sheet
+    if (data.study_overview) {
+        const overview = data.study_overview;
+        const summary_ws_data = [
+            ["Project Name", overview.project_name],
+            ["Company", overview.company_name],
+            ["Total Responses", overview.total_responses],
+            ["Methodology", overview.methodology],
+        ];
+        const summary_ws = XLSX.utils.aoa_to_sheet(summary_ws_data);
+        XLSX.utils.book_append_sheet(workbook, summary_ws, "Overview");
     }
 
-    await createReportRecord(supabase, surveyId, profile.company_id, "Excel");
+    // Data Sheets
+    sections.forEach(sectionKey => {
+        const sectionData = data[sectionKey];
+        if (!sectionData || !Array.isArray(sectionData)) return;
 
-    const excelOutput = XLSX.write(workbook, { bookType: 'xlsx', type: 'base64' });
+        const title = sectionTitleMap[sectionKey] || "Unnamed Section";
+        addExcelSheet(workbook, title, sectionData);
+    });
+
+    return XLSX.write(workbook, { bookType: 'xlsx', type: 'base64' });
+}
+
+
+// #endregion --- EXCEL GENERATION ---
+
+// #region --- MAIN EXPORTED ACTION ---
+
+export async function generateCustomReport(
+  surveyId: string,
+  sections: string[],
+  format: "pptx" | "pdf" | "excel",
+): Promise<{
+  fileContent?: string
+  fileName?: string
+  error?: string
+  mimeType?: string
+}> {
+  try {
+    const supabase = createClient()
+    const reportData = await getCustomReportData(supabase, surveyId, sections)
+
+    if (!reportData || Object.keys(reportData).length === 0 || (reportData.study_overview?.total_responses === 0 && sections.length > 1)) {
+      return { error: "No response data available to generate this report." }
+    }
+
+    let fileContent: string | Blob;
+    let fileName: string;
+    let mimeType: string;
+
+    const baseFileName = `${reportData.study_overview?.project_name?.replace(/ /g, "_") || "Survey"}_Report`;
+
+    switch (format) {
+      case "pptx":
+        fileContent = await createPptx(reportData, sections)
+        fileName = `${baseFileName}.pptx`
+        mimeType = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        break
+      case "pdf":
+        fileContent = await createPdf(reportData, sections)
+        fileName = `${baseFileName}.pdf`
+        mimeType = "application/pdf"
+        break
+      case "excel":
+        fileContent = await createExcel(reportData, sections)
+        fileName = `${baseFileName}.xlsx`
+        mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        break
+      default:
+        return { error: "Unsupported report format." }
+    }
+
+    // Asynchronously log the report generation without blocking the response
+    createReportRecord(supabase, surveyId, format.toUpperCase() as "PPTX" | "PDF" | "EXCEL").catch(console.error);
+
+    if (fileContent instanceof Blob) {
+        const buffer = Buffer.from(await fileContent.arrayBuffer());
+        return {
+            fileContent: buffer.toString("base64"),
+            fileName,
+            mimeType,
+        };
+    }
+
     return {
-      fileContent: excelOutput,
-      fileName: `${survey.title.replace(/ /g, "_")}_Report.xlsx`,
-    };
+      fileContent: fileContent,
+      fileName,
+      mimeType,
+    }
   } catch (error) {
-    console.error("Error generating Excel report:", error);
-    return { error: error instanceof Error ? error.message : "An unexpected error occurred." };
+    console.error("Error generating custom report:", error)
+    return { error: error instanceof Error ? error.message : "An unexpected error occurred." }
   }
 }
+
+// #endregion --- MAIN EXPORTED ACTION ---
+
+// #region --- LEGACY/SIMPLE REPORT ---
+
+// This function is kept for the simple "Instant Report" button
+export async function generateExcelReport(surveyId: string): Promise<{
+  fileContent?: string
+  fileName?: string
+  error?: string
+}> {
+  try {
+    const supabase = createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) throw new Error("User not authenticated.")
+
+    // Fetch all sections for a full report
+    const allSections = Object.keys(sectionTitleMap);
+    const reportData = await getCustomReportData(supabase, surveyId, allSections)
+
+    if (!reportData || reportData.study_overview?.total_responses === 0) {
+      return { error: "No response data available for this survey." }
+    }
+
+    const fileContent = await createExcel(reportData, allSections);
+    const fileName = `${reportData.study_overview?.project_name?.replace(/ /g, "_") || "Survey"}_Full_Report.xlsx`;
+
+    createReportRecord(supabase, surveyId, "Excel").catch(console.error);
+
+    return {
+      fileContent,
+      fileName,
+    }
+  } catch (error) {
+    console.error("Error generating Excel report:", error)
+    return { error: error instanceof Error ? error.message : "An unexpected error occurred." }
+  }
+}
+
+// #endregion --- LEGACY/SIMPLE REPORT ---
