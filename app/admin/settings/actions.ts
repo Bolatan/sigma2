@@ -1,67 +1,112 @@
-"use server"
+"use server";
 
-import { createClient } from "@/lib/supabase/server"
-import { revalidatePath } from "next/cache"
-import { z } from "zod"
-import { logAdminAction } from "@/lib/audit"
-import { cookies } from "next/headers"
-
-const SettingsSchema = z.object({
-  site_title: z.string().min(1, "Site title is required."),
-  allow_registration: z.enum(['true', 'false']).transform(v => v === 'true'),
-  logo_url: z.string().url().optional(),
-  primary_color: z.string().optional(),
-})
+import { createClient } from "@/lib/supabase/server";
+import { revalidatePath } from "next/cache";
 
 export async function getSettings() {
-  const supabase = createClient()
-
-  const { data, error } = await supabase.from("settings").select("key, value")
+  const supabase = createClient();
+  const { data, error } = await supabase.from("settings").select("key, value");
 
   if (error) {
-    console.error("Error fetching settings:", error)
-    return {}
+    console.error("Error fetching settings:", error);
+    return null;
   }
 
-  // Convert array of {key, value} to a single object
   const settings = data.reduce((acc, { key, value }) => {
-    acc[key] = value
-    return acc
-  }, {} as Record<string, any>)
+    acc[key] = value;
+    return acc;
+  }, {} as { [key: string]: any });
 
-  return settings
+  return settings;
 }
 
-export async function updateSettings(formData: FormData) {
-  const supabase = createClient()
+export async function updateSettings(
+  formData: FormData
+): Promise<{ success: boolean; message: string }> {
+  const supabase = createClient();
 
-
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { success: false, message: "Not authenticated." }
-
-  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
-  if (profile?.role !== "admin") return { success: false, message: "Not authorized." }
-
-  const rawData = Object.fromEntries(formData.entries())
-  const validated = SettingsSchema.safeParse(rawData)
-
-  if (!validated.success) {
-    return { success: false, message: "Invalid data provided." }
-  }
-
-  const settingsToUpdate = Object.entries(validated.data).map(([key, value]) => ({
+  const updates = Array.from(formData.entries()).map(([key, value]) => ({
     key,
-    value,
+    value: value === "true" ? true : value === "false" ? false : value,
   }));
 
-  const { error } = await supabase.from('settings').upsert(settingsToUpdate);
+  try {
+    for (const { key, value } of updates) {
+      const { error } = await supabase
+        .from("settings")
+        .update({ value: value })
+        .eq("key", key);
+      if (error) throw error;
+    }
+
+    revalidatePath("/", "layout");
+    return { success: true, message: "Settings updated successfully." };
+  } catch (error) {
+    console.error("Error updating settings:", error);
+    return {
+      success: false,
+      message:
+        error instanceof Error ? error.message : "An unknown error occurred.",
+    };
+  }
+}
+
+
+export async function getReportConfiguration(companyId: string): Promise<{ sections:string[] } | null> {
+  if (!companyId) return null;
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("report_configurations")
+    .select("sections")
+    .eq("company_id", companyId)
+    .single();
 
   if (error) {
-    console.error('Error updating settings:', error);
-    return { success: false, message: `Failed to update settings: ${error.message}` };
+    // Don't throw, just return null if not found
+    console.error("Error fetching report config:", error.message);
+    return null;
   }
+  return data;
+}
 
-  await logAdminAction("update_settings", { updatedSettings: validated.data })
-  revalidatePath("/admin")
-  return { success: true, message: "Settings updated successfully." }
+export async function saveReportConfiguration(
+  companyId: string,
+  sections: string[]
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const supabase = createClient();
+
+    // Validate user is admin
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error("Authentication required.");
+
+    const { data: adminCheck, error: adminCheckError } = await supabase.rpc("is_admin", { user_id: user.id });
+    if (adminCheckError || !adminCheck) {
+      throw new Error("Permission denied. Admin access required.");
+    }
+
+    if (!companyId || !sections) {
+      throw new Error("Company ID and sections are required.");
+    }
+
+    const { error } = await supabase.from("report_configurations").upsert(
+      {
+        company_id: companyId,
+        sections: sections,
+      },
+      { onConflict: "company_id" }
+    );
+
+    if (error) {
+      throw new Error(`Failed to save configuration: ${error.message}`);
+    }
+
+    revalidatePath("/admin/settings/reports");
+    return { success: true };
+  } catch (error) {
+    console.error("Error in saveReportConfiguration:", error);
+    return { success: false, error: error instanceof Error ? error.message : "An unknown error occurred." };
+  }
 }
