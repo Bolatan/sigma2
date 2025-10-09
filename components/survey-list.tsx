@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { MoreHorizontal, Edit, Trash2, BarChart3, Copy, UserPlus, Building, Play, Download } from "lucide-react"
+import { MoreHorizontal, Edit, Trash2, BarChart3, Copy, UserPlus, Building, Play } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -19,19 +19,20 @@ interface Survey {
   description: string
   status: "draft" | "active" | "paused" | "completed"
   created_at: string
-  questions: { count: number }[]
-  survey_responses: { count: number }[]
+  question_count: number
+  response_count: number
 }
 
 interface SurveyListProps {
   isAdmin?: boolean
-  agentId?: string;
+  agentId?: string
 }
 
 export function SurveyList({ isAdmin = false, agentId }: SurveyListProps) {
   const router = useRouter()
   const [surveys, setSurveys] = useState<Survey[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [selectedSurvey, setSelectedSurvey] = useState<string | null>(null)
   const [deletingSurvey, setDeletingSurvey] = useState<Survey | null>(null)
   const [isAssignAgentDialogOpen, setIsAssignAgentDialogOpen] = useState(false)
@@ -42,36 +43,54 @@ export function SurveyList({ isAdmin = false, agentId }: SurveyListProps) {
   }, [agentId])
 
   const fetchSurveys = async () => {
+    setLoading(true)
+    setError(null)
     const supabase = createClient()
+    
     const {
       data: { user },
     } = await supabase.auth.getUser()
 
     if (!user) {
+      setError("You must be logged in to view surveys.")
       setLoading(false)
       return
     }
 
-    let promise
-    if (agentId) {
-      promise = supabase.rpc("get_surveys_for_agent", {
-        agent_id_param: agentId,
-      })
-    } else {
-      // FIXED: get_surveys_for_user takes NO parameters - RLS handles authorization
-      promise = supabase.rpc("get_surveys_for_user")
+    try {
+      let data, error
+
+      if (agentId) {
+        // Fetch surveys for a specific agent
+        const response = await supabase.rpc("get_surveys_for_agent", {
+          agent_id_param: agentId,
+        })
+        data = response.data
+        error = response.error
+      } else {
+        // Fetch surveys for current user - NO PARAMETERS
+        const response = await supabase.rpc("get_surveys_for_user")
+        data = response.data
+        error = response.error
+      }
+
+      if (error) {
+        console.error("Error fetching surveys:", error)
+        setError(`Failed to load surveys: ${error.message}`)
+        setLoading(false)
+        return
+      }
+
+      if (data) {
+        setSurveys(data)
+      } else {
+        setSurveys([])
+      }
+    } catch (err: any) {
+      console.error("Unexpected error:", err)
+      setError("An unexpected error occurred while loading surveys.")
     }
 
-    const { data, error } = await promise
-
-    if (!error && data) {
-      const formattedSurveys = data.map(s => ({
-        ...s,
-        questions: [{ count: s.question_count }],
-        survey_responses: [{ count: s.response_count }]
-      }))
-      setSurveys(formattedSurveys as any)
-    }
     setLoading(false)
   }
 
@@ -110,6 +129,25 @@ export function SurveyList({ isAdmin = false, agentId }: SurveyListProps) {
     )
   }
 
+  if (error) {
+    return (
+      <Card>
+        <CardContent className="p-6">
+          <div className="text-center text-red-500">
+            <p>{error}</p>
+            <Button 
+              onClick={fetchSurveys} 
+              variant="outline" 
+              className="mt-4"
+            >
+              Retry
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+
   if (surveys.length === 0) {
     return (
       <Card>
@@ -117,7 +155,9 @@ export function SurveyList({ isAdmin = false, agentId }: SurveyListProps) {
           <div className="text-center space-y-4">
             <div className="text-muted-foreground">No surveys found</div>
             {isAdmin && (
-              <Button onClick={() => router.push("/surveys/create")}>Create Your First Survey</Button>
+              <Button onClick={() => router.push("/surveys/create")}>
+                Create Your First Survey
+              </Button>
             )}
           </div>
         </CardContent>
@@ -134,10 +174,14 @@ export function SurveyList({ isAdmin = false, agentId }: SurveyListProps) {
               <div className="flex items-start justify-between">
                 <div className="space-y-1">
                   <CardTitle className="text-lg">{survey.title}</CardTitle>
-                  <CardDescription>{survey.description || "No description"}</CardDescription>
+                  <CardDescription>
+                    {survey.description || "No description"}
+                  </CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge className={getStatusColor(survey.status)}>{survey.status}</Badge>
+                  <Badge className={getStatusColor(survey.status)}>
+                    {survey.status}
+                  </Badge>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="ghost" size="sm">
@@ -189,14 +233,13 @@ export function SurveyList({ isAdmin = false, agentId }: SurveyListProps) {
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
-
               </div>
             </CardHeader>
             <CardContent>
               <div className="flex items-center justify-between text-sm text-muted-foreground">
                 <div className="flex items-center gap-4">
-                  <span>{survey.questions[0]?.count || 0} questions</span>
-                  <span>{survey.survey_responses[0]?.count || 0} responses</span>
+                  <span>{survey.question_count || 0} questions</span>
+                  <span>{survey.response_count || 0} responses</span>
                 </div>
                 <span>Created {new Date(survey.created_at).toLocaleDateString()}</span>
               </div>
@@ -204,6 +247,7 @@ export function SurveyList({ isAdmin = false, agentId }: SurveyListProps) {
           </Card>
         ))}
       </div>
+      
       {selectedSurvey && (
         <>
           <AssignSurveyDialog
@@ -220,6 +264,7 @@ export function SurveyList({ isAdmin = false, agentId }: SurveyListProps) {
           />
         </>
       )}
+      
       {deletingSurvey && (
         <DeleteSurveyDialog
           isOpen={!!deletingSurvey}
@@ -230,6 +275,5 @@ export function SurveyList({ isAdmin = false, agentId }: SurveyListProps) {
         />
       )}
     </>
-
   )
 }
