@@ -17,7 +17,7 @@ DECLARE
     user_company_id UUID;
 BEGIN
     -- Fetch the current user's role and company_id from their profile
-    SELECT role, company_id INTO user_role, user_company_id FROM public.profiles WHERE id = auth.uid();
+    SELECT role, company_id INTO user_role, user_company_id FROM public.profiles WHERE id = user_id_param;
 
     -- Return the surveys that the user is authorized to view
     RETURN QUERY
@@ -36,26 +36,26 @@ BEGIN
         -- Admins can see all surveys
         (user_role = 'admin') OR
         -- Agents can see surveys assigned to them
-        (user_role = 'agent' AND s.agent_id = auth.uid()) OR
+        (user_role = 'agent' AND s.agent_id = user_id_param) OR
         -- Other authenticated users have specific rules
         (
             user_role IS NOT NULL AND user_role NOT IN ('admin', 'agent') AND
             (
                 -- Users can see surveys they created
-                s.created_by = auth.uid() OR
+                s.created_by = user_id_param OR
                 -- Users can see surveys assigned to their company
                 (s.company_id IS NOT NULL AND s.company_id = user_company_id) OR
                 -- Users can see surveys assigned to their team
                 EXISTS (
                     SELECT 1
                     FROM public.team_members tm
-                    WHERE tm.team_id = s.team_id AND tm.user_id = auth.uid()
+                    WHERE tm.team_id = s.team_id AND tm.user_id = user_id_param
                 ) OR
                 -- Users can see surveys where they are a client
                 EXISTS (
                     SELECT 1
                     FROM public.survey_clients sc
-                    WHERE sc.survey_id = s.id AND sc.client_id = auth.uid()
+                    WHERE sc.survey_id = s.id AND sc.client_id = user_id_param
                 )
             )
         );
