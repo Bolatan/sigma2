@@ -8,19 +8,21 @@ import { Toaster } from "@/components/ui/sonner"
 export async function generateMetadata() {
   try {
     const settings = await getSettings()
-    return {
-      title: settings.site_title || "Next.js Admin Dashboard",
-      description: "A comprehensive admin dashboard built with Next.js.",
-      icons: {
-        icon: settings.logo_url || undefined,
-      },
+    if (settings) {
+      return {
+        title: settings.site_title || "Next.js Admin Dashboard",
+        description: "A comprehensive admin dashboard built with Next.js.",
+        icons: {
+          icon: settings.logo_url || undefined,
+        },
+      }
     }
   } catch (error) {
     console.error("Error fetching settings for metadata:", error)
-    return {
-      title: "Next.js Admin Dashboard",
-      description: "A comprehensive admin dashboard built with Next.js.",
-    }
+  }
+  return {
+    title: "Next.js Admin Dashboard",
+    description: "A comprehensive admin dashboard built with Next.js.",
   }
 }
 
