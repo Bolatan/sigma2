@@ -67,7 +67,7 @@ BEGIN
     WITH satisfaction_scores AS (
       SELECT
         sr.survey_id,
-        AVG(CASE WHEN qr.answer_text ~ '^[0-9\.]+$' THEN qr.answer_text::numeric ELSE NULL END) AS satisfaction
+        AVG(CASE WHEN qr.answer_text ~ '^[0-9]+(\.[0-9]+)?$' THEN qr.answer_text::numeric ELSE NULL END) AS satisfaction
       FROM public.question_responses qr
       JOIN public.questions q ON qr.question_id = q.id
       JOIN public.survey_responses sr ON qr.survey_response_id = sr.id
