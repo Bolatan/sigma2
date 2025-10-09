@@ -1,12 +1,13 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useRef, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
-import { ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronLeft, ChevronRight, Mic, StopCircle } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { QuestionRenderer } from "@/components/question-renderer"
+import { createClient } from "@/lib/supabase/client"
 
 interface Question {
   id: string
@@ -35,6 +36,14 @@ export function SurveyTaker({ survey }: SurveyTakerProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const router = useRouter()
+  const supabase = createClient()
+
+  // Audio recording state
+  const [isRecording, setIsRecording] = useState(false)
+  const [audioBlob, setAudioBlob] = useState<Blob | null>(null)
+  const [isUploading, setIsUploading] = useState(false)
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
+  const audioChunksRef = useRef<Blob[]>([])
 
   const currentQuestion = survey.questions[currentQuestionIndex]
   const isLastQuestion = currentQuestionIndex === survey.questions.length - 1
@@ -82,6 +91,59 @@ export function SurveyTaker({ survey }: SurveyTakerProps) {
     }
   }
 
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      mediaRecorderRef.current = new MediaRecorder(stream)
+      audioChunksRef.current = []
+
+      mediaRecorderRef.current.ondataavailable = (event) => {
+        audioChunksRef.current.push(event.data)
+      }
+
+      mediaRecorderRef.current.onstop = () => {
+        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' })
+        setAudioBlob(audioBlob)
+      }
+
+      mediaRecorderRef.current.start()
+      setIsRecording(true)
+    } catch (error) {
+      console.error("Error starting recording:", error)
+      alert("Could not start recording. Please ensure you have given microphone permissions.")
+    }
+  }
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop()
+      setIsRecording(false)
+    }
+  }
+
+  const uploadAudio = async (responseId: string): Promise<string | null> => {
+    if (!audioBlob) return null
+
+    setIsUploading(true)
+    const fileName = `survey-${survey.id}-response-${responseId}.webm`
+    const { data, error } = await supabase.storage
+      .from('audio-recordings')
+      .upload(fileName, audioBlob, {
+        cacheControl: '3600',
+        upsert: true,
+      })
+
+    setIsUploading(false)
+
+    if (error) {
+      console.error('Error uploading audio:', error)
+      return null
+    }
+
+    const { data: { publicUrl } } = supabase.storage.from('audio-recordings').getPublicUrl(data.path)
+    return publicUrl
+  }
+
   const submitSurvey = async () => {
     // Validate all required questions
     const newErrors: Record<string, string> = {}
@@ -93,7 +155,6 @@ export function SurveyTaker({ survey }: SurveyTakerProps) {
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors)
-      // Go to first question with error
       const firstErrorIndex = survey.questions.findIndex((q) => newErrors[q.id])
       if (firstErrorIndex !== -1) {
         setCurrentQuestionIndex(firstErrorIndex)
@@ -102,23 +163,40 @@ export function SurveyTaker({ survey }: SurveyTakerProps) {
     }
 
     setIsSubmitting(true)
+    if (isRecording) {
+      stopRecording()
+    }
 
     try {
+      const responseId = window.crypto.randomUUID()
+      let audioUrl: string | null = null
+
+      if (audioBlob) {
+        audioUrl = await uploadAudio(responseId)
+        if (!audioUrl) {
+          // Optional: handle upload failure more gracefully
+          alert("Failed to upload audio recording. The survey will be submitted without it.")
+        }
+      }
+
       const respondentData = {
         user_agent: navigator.userAgent,
         timestamp: new Date().toISOString(),
-      };
+      }
 
       const response = await fetch(`/api/surveys/${survey.id}/submit`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ responses, respondentData }),
-      });
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          responses,
+          respondentData,
+          responseId,
+          audio_recording_url: audioUrl,
+        }),
+      })
 
       if (!response.ok) {
-        throw new Error('Failed to submit survey');
+        throw new Error('Failed to submit survey')
       }
 
       router.push(`/survey/${survey.id}/thank-you`)
@@ -150,6 +228,22 @@ export function SurveyTaker({ survey }: SurveyTakerProps) {
                 </div>
                 <Progress value={progress} className="h-2" />
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Audio Recording Controls */}
+          <Card className="shadow-lg border-0 bg-card/95 backdrop-blur">
+            <CardContent className="p-4 sm:p-6 flex items-center justify-center gap-4">
+              <Button
+                onClick={isRecording ? stopRecording : startRecording}
+                disabled={isSubmitting || isUploading}
+                variant={isRecording ? "destructive" : "outline"}
+                className="flex items-center gap-2"
+              >
+                {isRecording ? <StopCircle className="w-5 h-5 animate-pulse" /> : <Mic className="w-5 h-5" />}
+                <span>{isRecording ? "Stop Recording" : "Start Recording"}</span>
+              </Button>
+              {isUploading && <span className="text-sm text-muted-foreground">Uploading audio...</span>}
             </CardContent>
           </Card>
 
