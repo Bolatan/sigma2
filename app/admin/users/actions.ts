@@ -1,9 +1,6 @@
 "use server"
 
-import {
-  createClient,
-  createSupabaseServiceRoleClient,
-} from "@/lib/supabase/server"
+import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { z } from "zod"
 
 const UserSchema = z.object({
@@ -102,7 +99,7 @@ export async function getUsers() {
     return { error: "You do not have permission to view users." }
   }
 
-  const supabaseAdmin = createSupabaseServiceRoleClient()
+  const supabaseAdmin = createServiceRoleClient()
   const { data, error } = await supabaseAdmin.auth.admin.listUsers()
 
   if (error) {
