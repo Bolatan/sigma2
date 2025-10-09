@@ -65,41 +65,22 @@ export function ClientSurveyList() {
         return
       }
 
-      // 2. Fetch survey IDs assigned to the user's company
-      const { data: companySurveys, error: companySurveyError } = await supabase
+      // 2. Fetch surveys assigned to the user's company
+      const { data: companySurveys, error: surveyError } = await supabase
         .from("company_surveys")
-        .select("survey_id")
+        .select("surveys(*)")
         .eq("company_id", profile.company_id)
 
-      if (companySurveyError) {
-        setError("Failed to fetch assigned survey IDs.")
-        console.error("Company survey fetch error:", companySurveyError)
+      if (surveyError) {
+        setError("Failed to fetch assigned surveys.")
+        console.error("Survey fetch error:", surveyError)
         setLoading(false)
         return
       }
 
-      const surveyIds = companySurveys?.map((cs) => cs.survey_id).filter(Boolean)
-
-      if (!surveyIds || surveyIds.length === 0) {
-        setSurveys([])
-        setLoading(false)
-        return
-      }
-
-      // 3. Fetch the actual surveys using the IDs
-      const { data: surveysData, error: surveysError } = await supabase
-        .from("surveys")
-        .select("*")
-        .in("id", surveyIds)
-
-      if (surveysError) {
-        setError("Failed to fetch surveys.")
-        console.error("Survey fetch error:", surveysError)
-        setLoading(false)
-        return
-      }
-
-      setSurveys(surveysData || [])
+      // Extract the survey details from the junction table response
+      const assignedSurveys = companySurveys?.map((cs) => cs.surveys).filter(Boolean) as Survey[] | null
+      setSurveys(assignedSurveys || [])
       setLoading(false)
     }
 
