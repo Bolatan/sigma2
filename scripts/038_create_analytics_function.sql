@@ -64,7 +64,21 @@ BEGIN
     ) rs ON rs.day = d.day;
 
     -- Generate survey comparison data
-    WITH satisfaction_scores AS (
+    WITH response_metrics AS (
+        SELECT
+            survey_id,
+            COUNT(id) AS response_count,
+            (COUNT(CASE WHEN completed_at IS NOT NULL THEN 1 END)::FLOAT / NULLIF(COUNT(id), 0)) * 100 AS completion_rate
+        FROM
+            public.survey_responses
+        WHERE
+            started_at >= v_from_date
+            AND started_at <= v_to_date
+            AND (selected_survey_ids IS NULL OR survey_id = ANY(selected_survey_ids))
+        GROUP BY
+            survey_id
+    ),
+    satisfaction_scores AS (
       SELECT
         sr.survey_id,
         AVG(CASE WHEN qr.answer_text ~ '^[0-9]+(\.[0-9]+)?$' THEN qr.answer_text::numeric ELSE NULL END) AS satisfaction
@@ -83,25 +97,19 @@ BEGIN
         jsonb_agg(
             jsonb_build_object(
                 'surveyTitle', s.title,
-                'responses', COUNT(sr.id),
-                'completionRate', (COUNT(CASE WHEN sr.completed_at IS NOT NULL THEN 1 END)::FLOAT / NULLIF(COUNT(sr.id), 0)) * 100,
-                'satisfaction', COALESCE(MAX(ss.satisfaction), 0)
+                'responses', COALESCE(rm.response_count, 0),
+                'completionRate', COALESCE(rm.completion_rate, 0),
+                'satisfaction', COALESCE(ss.satisfaction, 0)
             )
         )
     INTO
         v_survey_comparison
     FROM
-        public.surveys s
+        response_metrics rm
     JOIN
-        public.survey_responses sr ON s.id = sr.survey_id
+        public.surveys s ON s.id = rm.survey_id
     LEFT JOIN
-        satisfaction_scores ss ON s.id = ss.survey_id
-    WHERE
-        sr.started_at >= v_from_date
-        AND sr.started_at <= v_to_date
-        AND (selected_survey_ids IS NULL OR s.id = ANY(selected_survey_ids))
-    GROUP BY
-        s.id, s.title;
+        satisfaction_scores ss ON s.id = ss.survey_id;
 
     -- Combine all data into a single JSONB object
     v_result := jsonb_build_object(
