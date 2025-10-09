@@ -58,9 +58,8 @@ export function SurveyList({ isAdmin = false, agentId }: SurveyListProps) {
         agent_id_param: agentId,
       })
     } else {
-      promise = supabase.rpc("get_surveys_for_user", {
-        user_id_param: user.id,
-      })
+      // FIXED: get_surveys_for_user takes NO parameters - RLS handles authorization
+      promise = supabase.rpc("get_surveys_for_user")
     }
 
     const { data, error } = await promise
