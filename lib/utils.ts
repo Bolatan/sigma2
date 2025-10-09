@@ -6,8 +6,11 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export const sectionTitleMap: { [key: string]: string } = {
+  executive_summary: "Executive Summary",
+  recommendations: "Recommendations",
   study_overview: "Study Overview",
   respondent_profile: "Respondent Profile",
+  regional_outlet_findings: "Regional and Outlet-Level Findings",
   brand_awareness_perception: "Brand Awareness & Perception",
   brand_usage_purchase_behavior: "Brand Usage & Purchase Behavior",
   customer_satisfaction_loyalty: "Customer Satisfaction & Loyalty",
