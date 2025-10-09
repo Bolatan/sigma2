@@ -20,7 +20,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { generateExcelReport } from "@/app/admin/reports/actions"
+import { ReportGenerator } from "@/components/report-generator"
 import MultipleSelector, { Option } from "@/components/ui/multiple-selector"
 
 interface ScheduledReport {
@@ -50,9 +50,6 @@ export function AutomatedReporting() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
   const [editingReport, setEditingReport] = useState<ScheduledReport | null>(null)
   const [loading, setLoading] = useState(true)
-  const [generating, setGenerating] = useState(false)
-  const [selectedSurvey, setSelectedSurvey] = useState<string | null>(null)
-
   const [newReport, setNewReport] = useState({
     title: "",
     description: "",
@@ -252,35 +249,6 @@ export function AutomatedReporting() {
     }
   }
 
-  const handleGenerateExcel = async () => {
-    if (!selectedSurvey) {
-      alert("Please select a survey first.")
-      return
-    }
-
-    setGenerating(true)
-    try {
-      // const result = await generateExcelReport(selectedSurvey)
-      alert("Excel report generation is not yet implemented.")
-      // if (result.error) {
-      //   throw new Error(result.error)
-      // }
-      // if (result.data) {
-      //   const link = document.createElement("a")
-      //   link.href = `data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,${result.data.fileContent}`
-      //   link.download = result.data.fileName
-      //   document.body.appendChild(link)
-      //   link.click()
-      //   document.body.removeChild(link)
-      // }
-    } catch (error) {
-      console.error("Failed to generate report:", error)
-      alert(`Failed to generate report: ${error instanceof Error ? error.message : String(error)}`)
-    } finally {
-      setGenerating(false)
-    }
-  }
-
   if (loading) {
     return (
       <Card>
@@ -293,36 +261,7 @@ export function AutomatedReporting() {
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Instant Report</CardTitle>
-          <CardDescription>Generate an immediate Excel report for any survey.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex items-center gap-4">
-          <Select value={selectedSurvey} onValueChange={setSelectedSurvey}>
-            <SelectTrigger className="w-full md:w-1/3">
-              <SelectValue placeholder="Choose a survey" />
-            </SelectTrigger>
-            <SelectContent>
-              {surveys.length > 0 ? (
-                surveys.map((survey) => (
-                  <SelectItem key={survey.id} value={survey.id}>
-                    {survey.title}
-                  </SelectItem>
-                ))
-              ) : (
-                <SelectItem value="no-surveys" disabled>
-                  No surveys found
-                </SelectItem>
-              )}
-            </SelectContent>
-          </Select>
-          <Button onClick={handleGenerateExcel} disabled={!selectedSurvey || generating}>
-            <Download className="w-4 h-4 mr-2" />
-            {generating ? "Generating..." : "Generate Excel"}
-          </Button>
-        </CardContent>
-      </Card>
+      <ReportGenerator />
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
