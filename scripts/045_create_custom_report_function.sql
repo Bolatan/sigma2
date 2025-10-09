@@ -9,6 +9,8 @@ DECLARE
     core_insights_data JSONB;
     respondent_profile_data JSONB;
     study_overview_data JSONB;
+    regional_findings_data JSONB;
+    location_question_id UUID;
     total_responses INT;
     survey_info RECORD;
 BEGIN
@@ -146,12 +148,80 @@ BEGIN
         ) AS profile_data;
     END IF;
 
+    -- Section: Regional and Outlet-Level Findings
+    IF 'regional_outlet_findings' = ANY(p_sections) THEN
+        -- 1. Find a suitable location question ID, with a preference order.
+        SELECT id INTO location_question_id
+        FROM questions
+        WHERE survey_id = p_survey_id AND (lower(question_text) LIKE '%state%' OR lower(question_text) LIKE '%region%' OR lower(question_text) LIKE '%lga%' OR lower(question_text) LIKE '%city%' OR lower(question_text) LIKE '%location%')
+        ORDER BY
+            CASE
+                WHEN lower(question_text) LIKE '%state%' THEN 1
+                WHEN lower(question_text) LIKE '%region%' THEN 2
+                WHEN lower(question_text) LIKE '%lga%' THEN 3
+                WHEN lower(question_text) LIKE '%city%' THEN 4
+                WHEN lower(question_text) LIKE '%location%' THEN 5
+                ELSE 6
+            END
+        LIMIT 1;
+
+        -- 2. If a location question is found, build the cross-tabulation data.
+        IF location_question_id IS NOT NULL THEN
+            WITH location_answers AS (
+                SELECT survey_response_id, answer_text as location
+                FROM question_responses
+                WHERE question_id = location_question_id AND answer_text IS NOT NULL AND answer_text <> ''
+            ),
+            regional_data AS (
+                SELECT
+                    q.id as question_id,
+                    q.question_text,
+                    la.location,
+                    qr.answer_text,
+                    count(*) as response_count
+                FROM question_responses qr
+                JOIN questions q ON qr.question_id = q.id
+                JOIN location_answers la ON qr.survey_response_id = la.survey_response_id
+                JOIN survey_responses sr ON qr.survey_response_id = sr.id
+                WHERE q.survey_id = p_survey_id
+                  AND sr.completed_at IS NOT NULL
+                  AND q.id <> location_question_id -- Exclude the location question itself
+                  AND qr.answer_text IS NOT NULL AND qr.answer_text <> ''
+                GROUP BY q.id, q.question_text, la.location, qr.answer_text
+            )
+            -- 3. Aggregate this data into the final JSON structure for the section.
+            SELECT jsonb_build_object(
+                'regional_outlet_findings', jsonb_agg(
+                    jsonb_build_object(
+                        'question', rd.question_text,
+                        'breakdown', (
+                            SELECT jsonb_object_agg(
+                                rd_inner.location,
+                                (
+                                    SELECT jsonb_agg(jsonb_build_object('answer', rd_inner_agg.answer_text, 'count', rd_inner_agg.response_count) ORDER BY rd_inner_agg.response_count DESC)
+                                    FROM regional_data rd_inner_agg
+                                    WHERE rd_inner_agg.question_id = rd.question_id AND rd_inner_agg.location = rd_inner.location
+                                )
+                            )
+                            FROM (SELECT DISTINCT location FROM regional_data WHERE question_id = rd.question_id) AS rd_inner
+                        )
+                    )
+                )
+            )
+            INTO regional_findings_data
+            FROM (SELECT DISTINCT question_id, question_text FROM regional_data) rd;
+        END IF;
+    END IF;
+
     -- Merge all parts together
     IF core_insights_data IS NOT NULL THEN
         final_report_data := final_report_data || core_insights_data;
     END IF;
     IF respondent_profile_data IS NOT NULL THEN
         final_report_data := final_report_data || respondent_profile_data;
+    END IF;
+    IF regional_findings_data IS NOT NULL THEN
+        final_report_data := final_report_data || regional_findings_data;
     END IF;
 
     RETURN final_report_data;
