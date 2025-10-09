@@ -1,0 +1,102 @@
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
+
+// IMPORTANT: This Edge Function uses Resend (resend.com) to send emails.
+// 1. You need a Resend account and API key.
+// 2. Set RESEND_API_KEY as an environment variable in your Supabase project.
+// 3. The 'from' email address MUST be from a domain you have verified with Resend.
+
+const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY")
+const RESEND_API_URL = "https://api.resend.com/emails"
+// IMPORTANT: Replace this with your own verified sender email address.
+const SENDER_EMAIL = "reports@marketingsurvey.com"
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+}
+
+serve(async (req) => {
+  // Handle CORS preflight requests
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders })
+  }
+
+  try {
+    const {
+      recipients,
+      fileName,
+      fileContent, // base64 encoded
+      mimeType,
+      reportTitle,
+    } = await req.json()
+
+    // Validate inputs
+    if (!recipients || !Array.isArray(recipients) || recipients.length === 0) {
+      return new Response(JSON.stringify({ error: "Recipients array is required." }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 400,
+      })
+    }
+    if (!fileName || !fileContent || !mimeType || !reportTitle) {
+      return new Response(JSON.stringify({ error: "Missing required fields." }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 400,
+      })
+    }
+     if (!RESEND_API_KEY) {
+      console.error("RESEND_API_KEY is not set.")
+      throw new Error("Server configuration error: Email API key is missing.")
+    }
+
+    // Construct email body
+    const emailHtml = `
+      <div>
+        <h1>Your Scheduled Report is Ready</h1>
+        <p>Hello,</p>
+        <p>Please find attached the report: "<strong>${reportTitle}</strong>".</p>
+        <p>This report was generated at: ${new Date().toUTCString()}</p>
+        <p>If you have any questions, please contact our support team.</p>
+      </div>
+    `
+
+    // Send email using Resend
+    const resendResponse = await fetch(RESEND_API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${RESEND_API_KEY}`,
+      },
+      body: JSON.stringify({
+        from: `Marketing Survey Reports <${SENDER_EMAIL}>`,
+        to: recipients,
+        subject: `Your Report: ${reportTitle}`,
+        html: emailHtml,
+        attachments: [
+          {
+            filename: fileName,
+            content: fileContent,
+          },
+        ],
+      }),
+    })
+
+    if (!resendResponse.ok) {
+      const errorBody = await resendResponse.json()
+      console.error("Failed to send email via Resend:", errorBody)
+      throw new Error(`Failed to send email: ${errorBody.message || "Unknown Resend API error"}`)
+    }
+
+    const data = await resendResponse.json();
+
+    return new Response(JSON.stringify({ message: "Report sent successfully.", data }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 200,
+    })
+  } catch (error) {
+    console.error("Error in send-report function:", error)
+    return new Response(JSON.stringify({ error: error.message }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 500,
+    })
+  }
+})
