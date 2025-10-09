@@ -23,3 +23,29 @@ export const sectionTitleMap: { [key: string]: string } = {
   drivers_of_purchase: "Drivers of Purchase",
   marketing_channels_awareness: "Marketing Channels & Awareness Sources",
 };
+
+export const reportTypeToSectionsMap: { [key: string]: string[] } = {
+  summary: [
+    "executive_summary",
+    "recommendations",
+    "study_overview",
+    "respondent_profile",
+    "brand_awareness_perception",
+    "customer_satisfaction_loyalty",
+  ],
+  detailed: Object.keys(sectionTitleMap),
+  comparison: [
+    "study_overview",
+    "respondent_profile",
+    "brand_usage_purchase_behavior",
+    "customer_satisfaction_loyalty",
+    "trade_margins_pricing",
+  ],
+  trend: [
+    "study_overview",
+    "brand_awareness_perception",
+    "brand_usage_purchase_behavior",
+    "customer_satisfaction_loyalty",
+    "marketing_channels_awareness",
+  ],
+};
