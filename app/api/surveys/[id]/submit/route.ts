@@ -30,8 +30,6 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     const ipHeader = request.headers.get("x-forwarded-for")
     const ip = ipHeader ? ipHeader.split(',')[0].trim() : undefined
 
-    const responseId = randomUUID()
-
     // Create survey response
     const { error: responseError } = await supabase
       .from("survey_responses")
