@@ -47,6 +47,7 @@ const questionTypes = [
   { value: "email", label: "Email" },
   { value: "number", label: "Number" },
   { value: "date", label: "Date" },
+  { value: "audio_recording", label: "Audio Recording" },
 ]
 
 export function SurveyBuilder({ initialData }: SurveyBuilderProps) {

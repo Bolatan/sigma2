@@ -48,7 +48,12 @@ export function SurveyTaker({ survey }: SurveyTakerProps) {
     if (!question) return
 
     // Handle file uploads
-    if ((question.question_type === "picture_upload" || question.question_type === "video_upload") && value instanceof File) {
+    if (
+      (question.question_type === "picture_upload" ||
+        question.question_type === "video_upload" ||
+        question.question_type === "audio_recording") &&
+      value instanceof File
+    ) {
       setUploading((prev) => ({ ...prev, [questionId]: true }))
       setErrors((prev) => {
         const newErrors = { ...prev }
