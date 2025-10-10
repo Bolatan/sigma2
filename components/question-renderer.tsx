@@ -7,6 +7,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
 import { Star } from "lucide-react"
+import { AudioRecorder } from "@/components/audio-recorder"
 import { cn } from "@/lib/utils"
 
 interface Question {
@@ -188,6 +189,9 @@ export function QuestionRenderer({ question, value, onChange, error }: QuestionR
             className="w-full"
           />
         )
+
+      case "audio_recording":
+        return <AudioRecorder value={value} onChange={onChange} />
 
       default:
         return <div className="text-muted-foreground">Question type "{question.question_type}" not supported yet.</div>
