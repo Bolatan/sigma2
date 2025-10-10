@@ -1,13 +1,14 @@
 import { createClient } from "@/lib/supabase/server"
 import { notFound } from "next/navigation"
-import { SurveyTaker } from "@/components/survey-taker"
+import { SurveyLoader } from "@/components/survey-loader"
+import { Survey } from "@/lib/offline-db"
 
 interface SurveyPageProps {
-  params: Promise<{ id: string }>
+  params: { id: string }
 }
 
 export default async function SurveyPage({ params }: SurveyPageProps) {
-  const { id } = await params
+  const { id } = params
   const supabase = createClient()
 
   // Fetch survey data without authentication (public access)
@@ -19,6 +20,8 @@ export default async function SurveyPage({ params }: SurveyPageProps) {
       description,
       status,
       settings,
+      company_id,
+      created_at,
       questions (
         id,
         question_text,
@@ -40,5 +43,10 @@ export default async function SurveyPage({ params }: SurveyPageProps) {
   // Sort questions by order_index
   const sortedQuestions = survey.questions?.sort((a, b) => a.order_index - b.order_index) || []
 
-  return <SurveyTaker survey={{ ...survey, questions: sortedQuestions }} />
+  const surveyData: Survey = {
+    ...survey,
+    questions: sortedQuestions,
+  }
+
+  return <SurveyLoader survey={surveyData} />
 }
