@@ -65,33 +65,6 @@ export async function submitSurveyResponse(
     return { success: false, error: surveyResponseError }
   }
 
-  revalidatePath(`/surveys/${question.survey_id}/edit`)
-  return { success: true, message: "Question saved successfully.", data }
-}
-
-export async function uploadFile(formData: FormData) {
-  const supabase = createClient()
-  const file = formData.get("file") as File
-
-  if (!file) {
-    return { error: "No file provided to upload." }
-  }
-
-  // Create a unique path for the file to avoid name conflicts
-  const filePath = `public/${Date.now()}-${file.name}`
-
-  const { data, error } = await supabase.storage
-    .from("file-uploads") // This bucket must exist in your Supabase project
-    .upload(filePath, file)
-
-  if (error) {
-    console.error("Error uploading file:", error)
-    return { error: `File upload failed: ${error.message}` }
-  }
-
-  const { data: { publicUrl } } = supabase.storage
-    .from("file-uploads")
-    .getPublicUrl(data.path)
-
-  return { file_url: publicUrl }
+  revalidatePath(`/surveys/${surveyId}`)
+  return { success: true, message: "Survey response submitted successfully.", data: surveyResponse }
 }
