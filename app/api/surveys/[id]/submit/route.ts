@@ -6,8 +6,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
   try {
     const { id } = params
     const body = await request.json()
-    const { responses, respondentData, location } = body
-    const { responses, respondentData, responseId, audio_recording_url } = body
+    const { responses, respondentData, location, responseId, audio_recording_url } = body
 
     if (!responseId) {
       return NextResponse.json({ error: "Response ID is missing" }, { status: 400 })
