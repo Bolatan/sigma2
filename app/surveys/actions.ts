@@ -65,6 +65,8 @@ export async function submitSurveyResponse(
     return { success: false, error: surveyResponseError }
   }
 
+  revalidatePath(`/surveys/${question.survey_id}/edit`)
+  return { success: true, message: "Question saved successfully.", data }
   revalidatePath(`/surveys/${surveyId}`)
   return { success: true, message: "Survey response submitted successfully.", data: surveyResponse }
   // 2. Get all questions for the survey to know their types
