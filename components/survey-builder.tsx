@@ -47,6 +47,8 @@ const questionTypes = [
   { value: "email", label: "Email" },
   { value: "number", label: "Number" },
   { value: "date", label: "Date" },
+  { value: "picture_upload", label: "Picture Upload" },
+  { value: "video_upload", label: "Video Upload" },
 ]
 
 export function SurveyBuilder({ initialData }: SurveyBuilderProps) {
