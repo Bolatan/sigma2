@@ -23,6 +23,8 @@ BEGIN
     FROM
         surveys s
     WHERE
-        s.agent_id = agent_id_param;
+        s.agent_id = agent_id_param
+    ORDER BY
+        s.created_at DESC;
 END;
 $$ LANGUAGE plpgsql;
