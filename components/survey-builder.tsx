@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge"
 import { Plus, Trash2, GripVertical, Save, Eye, ArrowLeft } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd"
+import { updateQuestion as updateQuestionAction } from "@/app/surveys/actions"
 
 // Keep the existing Question interface
 interface Question {
@@ -57,6 +58,7 @@ export function SurveyBuilder({ initialData }: SurveyBuilderProps) {
   })
   const [questions, setQuestions] = useState<Question[]>([])
   const [saving, setSaving] = useState(false)
+  const [savingQuestionId, setSavingQuestionId] = useState<string | null>(null)
   const router = useRouter()
   const [projects, setProjects] = useState<{ id: string; name: string }[]>([])
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null)
@@ -163,6 +165,40 @@ export function SurveyBuilder({ initialData }: SurveyBuilderProps) {
     setQuestions(items)
   }
 
+  const saveQuestion = async (questionId: string) => {
+    const questionToSave = questions.find((q) => q.id.toString() === questionId)
+    if (!questionToSave || !initialData?.id) {
+      alert("Could not find the question or survey to save.")
+      return
+    }
+
+    setSavingQuestionId(questionId)
+
+    try {
+      const questionPayload = {
+        ...questionToSave,
+        survey_id: initialData.id,
+        order_index: questions.findIndex((q) => q.id.toString() === questionId),
+      }
+
+      // @ts-ignore
+      const result = await updateQuestionAction(questionPayload)
+
+      if (result.success && result.data) {
+        setQuestions((prevQuestions) =>
+          prevQuestions.map((q) => (q.id.toString() === questionId ? { ...result.data, id: result.data.id.toString() } : q))
+        )
+      } else {
+        alert(result.message || "An unknown error occurred.")
+      }
+    } catch (error) {
+      console.error("Failed to save question:", error)
+      alert("An unexpected error occurred while saving.")
+    } finally {
+      setSavingQuestionId(null)
+    }
+  }
+
   const saveSurvey = async (status: "draft" | "active" = "draft") => {
     if (!survey.title.trim()) {
       alert("Please enter a survey title")
@@ -180,8 +216,8 @@ export function SurveyBuilder({ initialData }: SurveyBuilderProps) {
 
       let surveyId: string
 
-      if (isEditMode) {
-        // Update existing survey
+      if (isEditMode && initialData) {
+        // Update existing survey metadata only
         const { data: updatedSurveyData, error: surveyUpdateError } = await supabase
           .from("surveys")
           .update({
@@ -197,11 +233,6 @@ export function SurveyBuilder({ initialData }: SurveyBuilderProps) {
 
         if (surveyUpdateError) throw surveyUpdateError
         surveyId = updatedSurveyData.id
-
-        // Overwrite questions for simplicity. A more complex implementation
-        // could diff the questions to only update/insert/delete what's changed.
-        const { error: deleteError } = await supabase.from("questions").delete().eq("survey_id", surveyId)
-        if (deleteError) throw deleteError
       } else {
         // Create new survey
         const { data: newSurveyData, error: surveyInsertError } = await supabase
@@ -220,31 +251,34 @@ export function SurveyBuilder({ initialData }: SurveyBuilderProps) {
 
         if (surveyInsertError) throw surveyInsertError
         surveyId = newSurveyData.id
-      }
 
-      // Insert questions for both create and update
-      if (questions.length > 0) {
-        const questionsToInsert = questions.map((q, index) => ({
-          survey_id: surveyId,
-          question_text: q.question_text,
-          question_type: q.question_type,
-          options: q.options,
-          required: q.required,
-          settings: q.settings,
-          order_index: index,
-        }))
+        // When creating a new survey, also save the questions that have been added so far.
+        if (questions.length > 0) {
+          const questionsToInsert = questions.map((q, index) => ({
+            survey_id: surveyId,
+            question_text: q.question_text,
+            question_type: q.question_type,
+            options: q.options,
+            required: q.required,
+            settings: q.settings,
+            order_index: index,
+          }))
 
-        const { error: questionsError } = await supabase.from("questions").insert(questionsToInsert)
-        if (questionsError) throw questionsError
+          const { error: questionsError } = await supabase.from("questions").insert(questionsToInsert)
+          if (questionsError) throw questionsError
+        }
       }
 
       // Redirect to the edit page. router.refresh() is important to refetch server-side props.
       if (userRole === "admin" && status === "active") {
         router.push("/admin")
         router.refresh()
-      } else {
+      } else if (!isEditMode) {
         router.push(`/surveys/${surveyId}/edit`)
         router.refresh()
+      } else {
+        router.refresh()
+        alert("Survey details saved!")
       }
     } catch (error) {
       console.error("Error saving survey:", error)
@@ -481,15 +515,33 @@ export function SurveyBuilder({ initialData }: SurveyBuilderProps) {
                                       </div>
                                     )}
 
-                                    <div className="flex items-center space-x-2">
-                                      <Switch
-                                        id={`required-${question.id}`}
-                                        checked={question.required}
-                                        onCheckedChange={(checked) =>
-                                          updateQuestion(question.id.toString(), { required: checked })
-                                        }
-                                      />
-                                      <Label htmlFor={`required-${question.id}`}>Required question</Label>
+                                    <div className="flex items-center justify-between pt-4 border-t mt-4">
+                                      <div className="flex items-center space-x-2">
+                                        <Switch
+                                          id={`required-${question.id}`}
+                                          checked={question.required}
+                                          onCheckedChange={(checked) =>
+                                            updateQuestion(question.id.toString(), { required: checked })
+                                          }
+                                        />
+                                        <Label htmlFor={`required-${question.id}`}>Required question</Label>
+                                      </div>
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => saveQuestion(question.id.toString())}
+                                        disabled={saving || savingQuestionId === question.id.toString() || !isEditMode}
+                                        title={!isEditMode ? "You must save the survey first" : "Save changes"}
+                                      >
+                                        {savingQuestionId === question.id.toString() ? (
+                                          "Saving..."
+                                        ) : (
+                                          <>
+                                            <Save className="w-3 h-3 mr-1.5" />
+                                            Save
+                                          </>
+                                        )}
+                                      </Button>
                                     </div>
                                   </div>
                                 </div>
