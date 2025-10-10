@@ -261,6 +261,7 @@ export async function updateUser(formData: FormData) {
     .from("profiles")
     .update({
       full_name: fullName,
+      role: role,
       company_id: role === "client" ? companyId || null : null,
     })
     .eq("id", userId)
