@@ -54,10 +54,10 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     if (responses && Object.keys(responses).length > 0) {
       const questionIdsFromClient = Object.keys(responses)
 
-      // Validate that all submitted question IDs are valid for this survey
+      // Validate that all submitted question IDs are valid for this survey and get their types
       const { data: validQuestions, error: validationError } = await supabase
         .from("questions")
-        .select("id")
+        .select("id, question_type")
         .eq("survey_id", id)
         .in("id", questionIdsFromClient)
 
@@ -76,12 +76,27 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
         return NextResponse.json({ error: "Invalid question ID in submission" }, { status: 400 })
       }
 
-      const questionResponses = Object.entries(responses).map(([questionId, answer]) => ({
-        survey_response_id: surveyResponse.id,
-        question_id: questionId,
-        answer_text: typeof answer === "string" ? answer : null,
-        answer_data: typeof answer === "string" ? null : (typeof answer === "object" ? answer : { value: answer }),
-      }))
+      const questionTypeMap = new Map(validQuestions.map(q => [q.id, q.question_type]));
+
+      // For online submissions, file-based questions (picture/video) are handled in two steps:
+      // 1. The client first calls the `uploadFile` server action to upload the file to storage.
+      // 2. The client then calls this API route, passing the returned URL as the answer for the question.
+      // This logic correctly identifies file upload questions and saves the URL in the `file_url` column.
+      const questionResponses = Object.entries(responses).map(([questionId, answer]) => {
+        const questionType = questionTypeMap.get(questionId);
+        const isFileUpload = questionType === 'picture_upload' || questionType === 'video_upload';
+
+        return {
+          survey_response_id: surveyResponse.id,
+          question_id: questionId,
+          // Only treat as text if it's not a file upload and is a string
+          answer_text: !isFileUpload && typeof answer === "string" ? answer : null,
+          // Handle JSON/other data types, but not for file uploads
+          answer_data: !isFileUpload && typeof answer !== "string" ? (typeof answer === "object" ? answer : { value: answer }) : null,
+          // If it's a file upload, the answer should be the URL from the `uploadFile` action
+          file_url: isFileUpload ? (answer as string) : null,
+        }
+      })
 
       const { error: questionsError } = await supabase.from("question_responses").insert(questionResponses)
 
