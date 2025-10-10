@@ -16,6 +16,7 @@ interface Question {
   options: string[]
   required: boolean
   settings: Record<string, any>
+  file_url?: string
 }
 
 interface QuestionRendererProps {
@@ -166,6 +167,26 @@ export function QuestionRenderer({ question, value, onChange, error }: QuestionR
               {selectedRating > 0 && `${selectedRating} out of ${maxRating} stars`}
             </div>
           </div>
+        )
+
+      case "picture_upload":
+        return (
+          <Input
+            type="file"
+            accept="image/*"
+            onChange={(e) => onChange(e.target.files ? e.target.files[0] : null)}
+            className="w-full"
+          />
+        )
+
+      case "video_upload":
+        return (
+          <Input
+            type="file"
+            accept="video/*"
+            onChange={(e) => onChange(e.target.files ? e.target.files[0] : null)}
+            className="w-full"
+          />
         )
 
       default:

@@ -4,9 +4,10 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
-import { ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { QuestionRenderer } from "@/components/question-renderer"
+import { uploadFile, submitSurveyResponse } from "@/app/surveys/actions"
 
 interface Question {
   id: string
@@ -16,6 +17,7 @@ interface Question {
   required: boolean
   settings: Record<string, any>
   order_index: number
+  file_url?: string
 }
 
 interface Survey {
@@ -33,6 +35,7 @@ export function SurveyTaker({ survey }: SurveyTakerProps) {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0)
   const [responses, setResponses] = useState<Record<string, any>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [uploading, setUploading] = useState<Record<string, boolean>>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
   const router = useRouter()
 
@@ -40,13 +43,51 @@ export function SurveyTaker({ survey }: SurveyTakerProps) {
   const isLastQuestion = currentQuestionIndex === survey.questions.length - 1
   const progress = ((currentQuestionIndex + 1) / survey.questions.length) * 100
 
-  const updateResponse = (questionId: string, value: any) => {
-    setResponses((prev) => ({
-      ...prev,
-      [questionId]: value,
-    }))
-    // Clear error when user provides an answer
-    if (errors[questionId]) {
+  const updateResponse = async (questionId: string, value: any) => {
+    const question = survey.questions.find((q) => q.id === questionId)
+    if (!question) return
+
+    // Handle file uploads
+    if ((question.question_type === "picture_upload" || question.question_type === "video_upload") && value instanceof File) {
+      setUploading((prev) => ({ ...prev, [questionId]: true }))
+      setErrors((prev) => {
+        const newErrors = { ...prev }
+        delete newErrors[questionId]
+        return newErrors
+      })
+
+      const formData = new FormData()
+      formData.append("file", value)
+
+      try {
+        const result = await uploadFile(formData)
+        if (result.success && result.url) {
+          setResponses((prev) => ({
+            ...prev,
+            [questionId]: result.url,
+          }))
+        } else {
+          throw new Error(result.error || "File upload failed")
+        }
+      } catch (error) {
+        console.error("Upload error:", error)
+        setErrors((prev) => ({
+          ...prev,
+          [questionId]: "File upload failed. Please try again.",
+        }))
+      } finally {
+        setUploading((prev) => ({ ...prev, [questionId]: false }))
+      }
+    } else {
+      // Handle other question types
+      setResponses((prev) => ({
+        ...prev,
+        [questionId]: value,
+      }))
+    }
+
+    // Clear error when user provides an answer for non-file inputs
+    if (errors[questionId] && !(value instanceof File)) {
       setErrors((prev) => {
         const newErrors = { ...prev }
         delete newErrors[questionId]
@@ -107,21 +148,16 @@ export function SurveyTaker({ survey }: SurveyTakerProps) {
       const respondentData = {
         user_agent: navigator.userAgent,
         timestamp: new Date().toISOString(),
-      };
-
-      const response = await fetch(`/api/surveys/${survey.id}/submit`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ responses, respondentData }),
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to submit survey');
       }
 
-      router.push(`/survey/${survey.id}/thank-you`)
+      const result = await submitSurveyResponse(survey.id, responses, respondentData)
+
+      if (!result.success) {
+        throw new Error(result.error?.message || "Failed to submit survey")
+      }
+
+      // Redirect to a thank you page or survey results
+      router.push(`/surveys/${survey.id}/thank-you`)
     } catch (error) {
       console.error("Error submitting survey:", error)
       alert("There was an error submitting your response. Please try again.")
@@ -156,12 +192,19 @@ export function SurveyTaker({ survey }: SurveyTakerProps) {
           {/* Current Question */}
           <Card className="shadow-lg border-0 bg-card/95 backdrop-blur">
             <CardContent className="p-4 sm:p-6 md:p-8">
-              <QuestionRenderer
-                question={currentQuestion}
-                value={responses[currentQuestion.id]}
-                onChange={(value) => updateResponse(currentQuestion.id, value)}
-                error={errors[currentQuestion.id]}
-              />
+              {uploading[currentQuestion.id] ? (
+                <div className="flex items-center justify-center p-8">
+                  <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                  <span className="ml-4 text-muted-foreground">Uploading file...</span>
+                </div>
+              ) : (
+                <QuestionRenderer
+                  question={currentQuestion}
+                  value={responses[currentQuestion.id]}
+                  onChange={(value) => updateResponse(currentQuestion.id, value)}
+                  error={errors[currentQuestion.id]}
+                />
+              )}
             </CardContent>
           </Card>
 

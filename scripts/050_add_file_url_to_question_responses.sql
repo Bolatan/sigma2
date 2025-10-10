@@ -1,0 +1,1 @@
+ALTER TABLE public.question_responses ADD COLUMN file_url TEXT;
