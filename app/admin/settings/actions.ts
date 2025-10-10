@@ -1,10 +1,17 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 
 export async function getSettings() {
-  const supabase = createClient();
+  // During the build process, env variables might be placeholders.
+  // This guard prevents fetch errors by returning null if the service key isn't a real one.
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY === "your-service-role-key") {
+    return null;
+  }
+
+  // Use the service role client for fetching global settings to avoid dynamic rendering issues during build.
+  const supabase = createServiceRoleClient();
   const { data, error } = await supabase.from("settings").select("key, value");
 
   if (error) {

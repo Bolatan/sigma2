@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
-export async function uploadFile(formData: FormData): Promise<{ success: boolean; url?: string; error?: any }> {
+export async function uploadFile(formData: FormData): Promise<{ success: boolean; file_url?: string; error?: any }> {
   const supabase = createClient()
   const file = formData.get("file") as File
 
@@ -22,7 +22,7 @@ export async function uploadFile(formData: FormData): Promise<{ success: boolean
 
   const fileExtension = file.name.split(".").pop()
   const fileName = `${user.id}/${Date.now()}.${fileExtension}`
-  const bucketName = "survey-uploads"
+  const bucketName = "file-uploads"
 
   const { data, error } = await supabase.storage.from(bucketName).upload(fileName, file)
 
@@ -35,14 +35,14 @@ export async function uploadFile(formData: FormData): Promise<{ success: boolean
     data: { publicUrl },
   } = supabase.storage.from(bucketName).getPublicUrl(data.path)
 
-  return { success: true, url: publicUrl }
+  return { success: true, file_url: publicUrl }
 }
 
 export async function submitSurveyResponse(
   surveyId: string,
   responses: Record<string, any>,
   respondentData: Record<string, any>,
-): Promise<{ success: boolean; error?: any }> {
+): Promise<{ success: boolean; error?: any; data?: any }> {
   const supabase = createClient()
 
   const {
@@ -65,6 +65,8 @@ export async function submitSurveyResponse(
     return { success: false, error: surveyResponseError }
   }
 
+  revalidatePath(`/surveys/${surveyId}`)
+  return { success: true, message: "Survey response submitted successfully.", data: surveyResponse }
   // 2. Get all questions for the survey to know their types
   const { data: questions, error: questionsError } = await supabase
     .from("questions")
