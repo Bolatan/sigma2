@@ -15,6 +15,7 @@ export function useOfflineSurvey(surveyId: string) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [location, setLocation] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [uploading, setUploading] = useState<Record<string, boolean>>({});
 
   // Audio recording state
   const [isRecording, setIsRecording] = useState(false);
@@ -187,6 +188,7 @@ export function useOfflineSurvey(surveyId: string) {
     errors,
     isSubmitting,
     isRecording,
+    uploading,
     updateResponse,
     goToNext,
     goToPrevious,

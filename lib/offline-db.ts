@@ -42,6 +42,7 @@ export interface Submission {
   latitude?: number;
   longitude?: number;
   audio_recording?: Blob;
+  audio_recording_url?: string;
 }
 
 // Define the structure for pending file uploads

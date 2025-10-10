@@ -26,6 +26,7 @@ export function SurveyTaker({ survey: initialSurvey }: SurveyTakerProps) {
     errors,
     isSubmitting,
     isRecording,
+    uploading,
     updateResponse,
     goToNext,
     goToPrevious,
