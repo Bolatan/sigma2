@@ -8,9 +8,9 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
   try {
     const { id } = params
     const body = await request.json()
-    const { responses, respondentData, location, responseId: existingResponseId, audio_recording_url } = body
+    const { responses, respondentData, location, responseId, audio_recording_url } = body
 
-    if (!existingResponseId) {
+    if (!responseId) {
       return NextResponse.json({ error: "Response ID is missing" }, { status: 400 })
     }
 
@@ -30,11 +30,13 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     const ipHeader = request.headers.get("x-forwarded-for")
     const ip = ipHeader ? ipHeader.split(',')[0].trim() : undefined
 
+    const responseId = randomUUID()
+
     // Create survey response
     const { error: responseError } = await supabase
       .from("survey_responses")
       .insert({
-        id: existingResponseId,
+        id: responseId,
         survey_id: id,
         respondent_data: respondentData || {},
         completed_at: new Date().toISOString(),
@@ -48,7 +50,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     }
 
     // Manually construct the surveyResponse object as we no longer get it from the DB
-    const surveyResponse = { id: existingResponseId }
+    const surveyResponse = { id: responseId }
 
     // Create question responses
     if (responses && Object.keys(responses).length > 0) {

@@ -2,18 +2,18 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr"
 import { cookies } from "next/headers"
 
 export const createClient = () => {
+  const cookieStore = cookies()
+
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL || "http://localhost:54321",
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WO8MecCtAkPnP7ADGDlIdJs6_L4U4ZMYAQC4",
     {
       cookies: {
         get(name: string) {
-          const cookieStore = cookies()
           return cookieStore.get(name)?.value
         },
         set(name: string, value: string, options: CookieOptions) {
           try {
-            const cookieStore = cookies()
             cookieStore.set({ name, value, ...options })
           } catch (error) {
             // The `set` method was called from a Server Component.
@@ -23,7 +23,6 @@ export const createClient = () => {
         },
         remove(name: string, options: CookieOptions) {
           try {
-            const cookieStore = cookies()
             cookieStore.set({ name, value: "", ...options })
           } catch (error) {
             // The `remove` method was called from a Server Component.
