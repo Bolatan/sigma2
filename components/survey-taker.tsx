@@ -13,34 +13,144 @@ interface SurveyTakerProps {
   survey: Survey;
 }
 
-export function SurveyTaker({ survey: initialSurvey }: SurveyTakerProps) {
-  // Use the custom hook to manage all survey logic
-  const {
-    survey,
-    currentQuestion,
-    currentQuestionIndex,
-    totalQuestions,
-    isLastQuestion,
-    progress,
-    responses,
-    errors,
-    isSubmitting,
-    isRecording,
-    updateResponse,
-    goToNext,
-    goToPrevious,
-    startRecording,
-    stopRecording,
-  } = useOfflineSurvey(initialSurvey.id);
+export function SurveyTaker({ survey }: SurveyTakerProps) {
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0)
+  const [responses, setResponses] = useState<Record<string, any>>({})
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [uploading, setUploading] = useState<Record<string, boolean>>({})
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const router = useRouter()
 
-  // Show a loading indicator while the survey is being loaded from IndexedDB
-  if (!survey || !currentQuestion) {
-    return (
-      <div className="flex justify-center items-center min-h-screen">
-        <Loader2 className="w-8 h-8 animate-spin" />
-        <p className="ml-2">Loading Survey...</p>
-      </div>
-    );
+  const currentQuestion = survey.questions[currentQuestionIndex]
+  const isLastQuestion = currentQuestionIndex === survey.questions.length - 1
+  const progress = ((currentQuestionIndex + 1) / survey.questions.length) * 100
+
+  const updateResponse = async (questionId: string, value: any) => {
+    const question = survey.questions.find((q) => q.id === questionId)
+    if (!question) return
+
+    // Handle file uploads
+    if (
+      (question.question_type === "picture_upload" ||
+        question.question_type === "video_upload" ||
+        question.question_type === "audio_recording") &&
+      value instanceof File
+    ) {
+      setUploading((prev) => ({ ...prev, [questionId]: true }))
+      setErrors((prev) => {
+        const newErrors = { ...prev }
+        delete newErrors[questionId]
+        return newErrors
+      })
+
+      const formData = new FormData()
+      formData.append("file", value)
+
+      try {
+        const result = await uploadFile(formData)
+        if (result.success && result.url) {
+          setResponses((prev) => ({
+            ...prev,
+            [questionId]: result.url,
+          }))
+        } else {
+          throw new Error(result.error || "File upload failed")
+        }
+      } catch (error) {
+        console.error("Upload error:", error)
+        setErrors((prev) => ({
+          ...prev,
+          [questionId]: "File upload failed. Please try again.",
+        }))
+      } finally {
+        setUploading((prev) => ({ ...prev, [questionId]: false }))
+      }
+    } else {
+      // Handle other question types
+      setResponses((prev) => ({
+        ...prev,
+        [questionId]: value,
+      }))
+    }
+
+    // Clear error when user provides an answer for non-file inputs
+    if (errors[questionId] && !(value instanceof File)) {
+      setErrors((prev) => {
+        const newErrors = { ...prev }
+        delete newErrors[questionId]
+        return newErrors
+      })
+    }
+  }
+
+  const validateCurrentQuestion = () => {
+    if (currentQuestion.required && !responses[currentQuestion.id]) {
+      setErrors((prev) => ({
+        ...prev,
+        [currentQuestion.id]: "This question is required",
+      }))
+      return false
+    }
+    return true
+  }
+
+  const goToNext = () => {
+    if (!validateCurrentQuestion()) return
+
+    if (isLastQuestion) {
+      submitSurvey()
+    } else {
+      setCurrentQuestionIndex(currentQuestionIndex + 1)
+    }
+  }
+
+  const goToPrevious = () => {
+    if (currentQuestionIndex > 0) {
+      setCurrentQuestionIndex(currentQuestionIndex - 1)
+    }
+  }
+
+  const submitSurvey = async () => {
+    // Validate all required questions
+    const newErrors: Record<string, string> = {}
+    survey.questions.forEach((question) => {
+      if (question.required && !responses[question.id]) {
+        newErrors[question.id] = "This question is required"
+      }
+    })
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors)
+      // Go to first question with error
+      const firstErrorIndex = survey.questions.findIndex((q) => newErrors[q.id])
+      if (firstErrorIndex !== -1) {
+        setCurrentQuestionIndex(firstErrorIndex)
+      }
+      return
+    }
+
+    setIsSubmitting(true)
+
+    try {
+      const respondentData = {
+        user_agent: navigator.userAgent,
+        timestamp: new Date().toISOString(),
+      }
+
+      const result = await submitSurveyResponse(survey.id, responses, respondentData)
+
+      if (!result.success) {
+        throw new Error(result.error?.message || "Failed to submit survey")
+      }
+
+      // Redirect to a thank you page or survey results
+      router.push(`/surveys/${survey.id}/thank-you`)
+    } catch (error) {
+      console.error("Error submitting survey:", error)
+      alert("There was an error submitting your response. Please try again.")
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
