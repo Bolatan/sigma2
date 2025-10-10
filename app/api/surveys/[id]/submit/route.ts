@@ -1,15 +1,16 @@
+import { randomUUID } from "crypto"
 import { createServiceRoleClient } from "@/lib/supabase/server"
 import { type NextRequest, NextResponse } from "next/server"
+import { cookies } from "next/headers"
 
 export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   try {
     const { id } = params
     const body = await request.json()
-    const { responses, respondentData, location } = body
-    const { responses, respondentData, responseId, audio_recording_url } = body
+    const { responses, respondentData, location, responseId: existingResponseId, audio_recording_url } = body
 
-    if (!responseId) {
+    if (!existingResponseId) {
       return NextResponse.json({ error: "Response ID is missing" }, { status: 400 })
     }
 
@@ -30,16 +31,16 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     const ip = ipHeader ? ipHeader.split(',')[0].trim() : undefined
 
     // Create survey response
-    const { error: responseError } = await supabase.from("survey_responses").insert({
-      id: responseId,
-      survey_id: id,
-      respondent_data: respondentData || {},
-      completed_at: new Date().toISOString(),
-      ip_address: ip,
-      user_agent: request.headers.get("user-agent"),
-      latitude: location?.latitude,
-      longitude: location?.longitude,
-    })
+    const { error: responseError } = await supabase
+      .from("survey_responses")
+      .insert({
+        id: existingResponseId,
+        survey_id: id,
+        respondent_data: respondentData || {},
+        completed_at: new Date().toISOString(),
+        ip_address: ip,
+        user_agent: request.headers.get("user-agent"),
+      })
 
     if (responseError) {
       console.error("Error creating survey response:", responseError)
@@ -47,7 +48,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     }
 
     // Manually construct the surveyResponse object as we no longer get it from the DB
-    const surveyResponse = { id: responseId }
+    const surveyResponse = { id: existingResponseId }
 
     // Create question responses
     if (responses && Object.keys(responses).length > 0) {

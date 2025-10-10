@@ -87,12 +87,19 @@ export function SurveyTaker({ survey: initialSurvey }: SurveyTakerProps) {
           {/* Current Question */}
           <Card className="shadow-lg border-0 bg-card/95 backdrop-blur-sm">
             <CardContent className="p-4 sm:p-6 md:p-8">
-              <QuestionRenderer
-                question={currentQuestion}
-                value={responses[currentQuestion.id]}
-                onChange={(value) => updateResponse(currentQuestion.id, value)}
-                error={errors[currentQuestion.id]}
-              />
+              {uploading[currentQuestion.id] ? (
+                <div className="flex items-center justify-center p-8">
+                  <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                  <span className="ml-4 text-muted-foreground">Uploading file...</span>
+                </div>
+              ) : (
+                <QuestionRenderer
+                  question={currentQuestion}
+                  value={responses[currentQuestion.id]}
+                  onChange={(value) => updateResponse(currentQuestion.id, value)}
+                  error={errors[currentQuestion.id]}
+                />
+              )}
             </CardContent>
           </Card>
 

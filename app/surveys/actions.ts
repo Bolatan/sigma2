@@ -2,48 +2,67 @@
 
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
+import { z } from "zod"
 
-interface Question {
-  id: any
-  survey_id: string
-  question_text: string
-  question_type: string
-  options: string[]
-  required: boolean
-  settings: Record<string, any>
-  order_index: number
+export async function uploadFile(formData: FormData): Promise<{ success: boolean; url?: string; error?: any }> {
+  const supabase = createClient()
+  const file = formData.get("file") as File
+
+  if (!file) {
+    return { success: false, error: "No file provided" }
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) {
+    return { success: false, error: "Not authenticated" }
+  }
+
+  const fileExtension = file.name.split(".").pop()
+  const fileName = `${user.id}/${Date.now()}.${fileExtension}`
+  const bucketName = "survey-uploads"
+
+  const { data, error } = await supabase.storage.from(bucketName).upload(fileName, file)
+
+  if (error) {
+    console.error("Error uploading file:", error)
+    return { success: false, error }
+  }
+
+  const {
+    data: { publicUrl },
+  } = supabase.storage.from(bucketName).getPublicUrl(data.path)
+
+  return { success: true, url: publicUrl }
 }
 
-export async function updateQuestion(question: Question) {
+export async function submitSurveyResponse(
+  surveyId: string,
+  responses: Record<string, any>,
+  respondentData: Record<string, any>,
+): Promise<{ success: boolean; error?: any }> {
   const supabase = createClient()
 
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
-    return { success: false, message: "Not authenticated." }
-  }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
 
-  // Ensure the question has a survey_id
-  if (!question.survey_id) {
-    return { success: false, message: "Survey ID is required to save a question." }
-  }
-
-  // Upsert the question
-  // If the ID is a temporary string (like `q_1629...`), it will be ignored by Supabase
-  // and a new row will be created with a new ID. If it's a real ID, it will update.
-  const questionToSave = {
-    ...question,
-    id: typeof question.id === 'string' && question.id.startsWith('q_') ? undefined : question.id,
-  }
-
-  const { data, error } = await supabase
-    .from("questions")
-    .upsert(questionToSave)
+  // 1. Create a survey_response record
+  const { data: surveyResponse, error: surveyResponseError } = await supabase
+    .from("survey_responses")
+    .insert({
+      survey_id: surveyId,
+      respondent_email: user?.email, // Or from responses if there's an email question
+      respondent_data: respondentData,
+    })
     .select()
     .single()
 
-  if (error) {
-    console.error("Error updating question:", error)
-    return { success: false, message: `Failed to save question: ${error.message}` }
+  if (surveyResponseError) {
+    console.error("Error creating survey response:", surveyResponseError)
+    return { success: false, error: surveyResponseError }
   }
 
   revalidatePath(`/surveys/${question.survey_id}/edit`)
