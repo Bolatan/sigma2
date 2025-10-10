@@ -6,6 +6,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
   try {
     const { id } = params
     const body = await request.json()
+    const { responses, respondentData, location } = body
     const { responses, respondentData, responseId, audio_recording_url } = body
 
     if (!responseId) {
@@ -29,17 +30,16 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     const ip = ipHeader ? ipHeader.split(',')[0].trim() : undefined
 
     // Create survey response
-    const { error: responseError } = await supabase
-      .from("survey_responses")
-      .insert({
-        id: responseId,
-        survey_id: id,
-        respondent_data: respondentData || {},
-        completed_at: new Date().toISOString(),
-        ip_address: ip,
-        user_agent: request.headers.get("user-agent"),
-        audio_recording_url: audio_recording_url,
-      })
+    const { error: responseError } = await supabase.from("survey_responses").insert({
+      id: responseId,
+      survey_id: id,
+      respondent_data: respondentData || {},
+      completed_at: new Date().toISOString(),
+      ip_address: ip,
+      user_agent: request.headers.get("user-agent"),
+      latitude: location?.latitude,
+      longitude: location?.longitude,
+    })
 
     if (responseError) {
       console.error("Error creating survey response:", responseError)

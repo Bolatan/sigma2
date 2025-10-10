@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useRef, useEffect } from "react"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
@@ -35,6 +35,7 @@ export function SurveyTaker({ survey }: SurveyTakerProps) {
   const [responses, setResponses] = useState<Record<string, any>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [location, setLocation] = useState<{ latitude: number, longitude: number } | null>(null)
   const router = useRouter()
   const supabase = createClient()
 
@@ -44,6 +45,23 @@ export function SurveyTaker({ survey }: SurveyTakerProps) {
   const [isUploading, setIsUploading] = useState(false)
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const audioChunksRef = useRef<Blob[]>([])
+
+  useEffect(() => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setLocation({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+          })
+        },
+        (error) => {
+          console.error("Error getting user location:", error)
+          // Optionally, inform the user that location could not be fetched
+        },
+      )
+    }
+  }, [])
 
   const currentQuestion = survey.questions[currentQuestionIndex]
   const isLastQuestion = currentQuestionIndex === survey.questions.length - 1
