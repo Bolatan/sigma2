@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
@@ -34,7 +34,25 @@ export function SurveyTaker({ survey }: SurveyTakerProps) {
   const [responses, setResponses] = useState<Record<string, any>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [location, setLocation] = useState<{ latitude: number, longitude: number } | null>(null)
   const router = useRouter()
+
+  useEffect(() => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setLocation({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+          })
+        },
+        (error) => {
+          console.error("Error getting user location:", error)
+          // Optionally, inform the user that location could not be fetched
+        },
+      )
+    }
+  }, [])
 
   const currentQuestion = survey.questions[currentQuestionIndex]
   const isLastQuestion = currentQuestionIndex === survey.questions.length - 1
@@ -107,15 +125,15 @@ export function SurveyTaker({ survey }: SurveyTakerProps) {
       const respondentData = {
         user_agent: navigator.userAgent,
         timestamp: new Date().toISOString(),
-      };
+      }
 
       const response = await fetch(`/api/surveys/${survey.id}/submit`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
         },
-        body: JSON.stringify({ responses, respondentData }),
-      });
+        body: JSON.stringify({ responses, respondentData, location }),
+      })
 
       if (!response.ok) {
         throw new Error('Failed to submit survey');
