@@ -92,17 +92,6 @@ BEGIN
           AND sr.completed_at IS NOT NULL
           AND qr.answer_text IS NOT NULL AND qr.answer_text <> ''
         GROUP BY cq.section_key, cq.id, cq.question_text, qr.answer_text
-    ),
-    -- Pre-calculate percentages to avoid window function in aggregate
-    answers_with_percentage AS (
-        SELECT
-            aa.section_key,
-            aa.question_id,
-            aa.question_text,
-            aa.answer_text,
-            aa.answer_count,
-            round((aa.answer_count::decimal / NULLIF(SUM(aa.answer_count) OVER (PARTITION BY aa.question_id), 0)) * 100, 2) as percentage
-        FROM aggregated_answers aa
     )
     -- This block handles all sections EXCEPT respondent_profile
     SELECT jsonb_object_agg(
@@ -113,19 +102,19 @@ BEGIN
                 'answers', (
                     SELECT jsonb_agg(
                         jsonb_build_object(
-                            'answer', awp_inner.answer_text,
-                            'count', awp_inner.answer_count,
-                            'percentage', awp_inner.percentage
-                        ) ORDER BY awp_inner.answer_count DESC
+                            'answer', aa_inner.answer_text,
+                            'count', aa_inner.answer_count,
+                            'percentage', round((aa_inner.answer_count::decimal / NULLIF(SUM(aa_inner.answer_count) OVER (PARTITION BY aa_inner.question_id), 0)) * 100, 2)
+                        ) ORDER BY aa_inner.answer_count DESC
                     )
-                    FROM answers_with_percentage awp_inner
-                    WHERE awp_inner.question_id = awp.question_id
+                    FROM aggregated_answers aa_inner
+                    WHERE aa_inner.question_id = aa.question_id
                 )
             )
         )
     )
     INTO core_insights_data
-    FROM (SELECT DISTINCT section_key, question_id, question_text FROM answers_with_percentage) AS awp
+    FROM (SELECT DISTINCT section_key, question_id, question_text FROM aggregated_answers) AS aa
     WHERE section_key <> 'other'
       AND section_key <> 'respondent_profile'
       AND section_key = ANY(p_sections)
@@ -150,10 +139,10 @@ BEGIN
                     jsonb_build_object(
                         'answer', answer_text,
                         'count', answer_count,
-                        'percentage', percentage
+                        'percentage', round((answer_count::decimal / NULLIF(SUM(answer_count) OVER (PARTITION BY question_id), 0)) * 100, 2)
                     ) ORDER BY answer_count DESC
                 ) as answers
-            FROM answers_with_percentage
+            FROM aggregated_answers
             WHERE section_key = 'respondent_profile'
             GROUP BY question_id, question_text
         ) AS profile_data;

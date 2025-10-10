@@ -33,17 +33,17 @@ export default async function AdminPage() {
 
   // Admin-specific data fetching
   const { data: stats, error: statsError } = await supabase.rpc("get_dashboard_stats").single()
-  const { data: companies, error: companiesError } = await supabase
+  const { data: teams, error: teamsError } = await supabase
     .from("teams")
-    .select("*, surveys(title)")
+    .select("*")
 
-  if (statsError || companiesError) {
-    console.error("Error fetching admin data:", { statsError, companiesError })
+  if (statsError || teamsError) {
+    console.error("Error fetching admin data:", { statsError, teamsError })
 
     // Build a detailed error message for admins
     const errorMessages = [];
     if (statsError) errorMessages.push(`Stats Error: ${statsError.message}`);
-    if (companiesError) errorMessages.push(`Teams Error: ${companiesError.message}`);
+    if (teamsError) errorMessages.push(`Teams Error: ${teamsError.message}`);
     const errorMessage = errorMessages.join("; ");
 
     return (
@@ -64,6 +64,6 @@ export default async function AdminPage() {
     )
   }
 
-  return <AdminDashboard initialStats={stats} teams={companies || []} />
+  return <AdminDashboard initialStats={stats} teams={teams || []} />
 
 }

@@ -1,5 +1,7 @@
+import { randomUUID } from "crypto"
 import { createServiceRoleClient } from "@/lib/supabase/server"
 import { type NextRequest, NextResponse } from "next/server"
+import { cookies } from "next/headers"
 
 export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
@@ -28,17 +30,19 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     const ipHeader = request.headers.get("x-forwarded-for")
     const ip = ipHeader ? ipHeader.split(',')[0].trim() : undefined
 
+    const responseId = randomUUID()
+
     // Create survey response
-    const { error: responseError } = await supabase.from("survey_responses").insert({
-      id: responseId,
-      survey_id: id,
-      respondent_data: respondentData || {},
-      completed_at: new Date().toISOString(),
-      ip_address: ip,
-      user_agent: request.headers.get("user-agent"),
-      latitude: location?.latitude,
-      longitude: location?.longitude,
-    })
+    const { error: responseError } = await supabase
+      .from("survey_responses")
+      .insert({
+        id: responseId,
+        survey_id: id,
+        respondent_data: respondentData || {},
+        completed_at: new Date().toISOString(),
+        ip_address: ip,
+        user_agent: request.headers.get("user-agent"),
+      })
 
     if (responseError) {
       console.error("Error creating survey response:", responseError)
