@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useTransition } from "react"
+import { toast } from "sonner"
 import { createClient } from "@/lib/supabase/client"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -10,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
 import { Textarea } from "@/components/ui/textarea"
-import { Clock, Mail, Plus, Trash2, Edit, Download } from "lucide-react"
+import { Clock, Mail, Plus, Trash2, Edit, Download, Send, Loader2 } from "lucide-react"
 import {
   Dialog,
   DialogContent,
@@ -22,6 +23,7 @@ import {
 } from "@/components/ui/dialog"
 import { ReportGenerator } from "@/components/report-generator"
 import MultipleSelector, { Option } from "@/components/ui/multiple-selector"
+import { sendScheduledReportNow } from "@/app/admin/analytics/actions"
 
 interface ScheduledReport {
   id: string
@@ -50,6 +52,8 @@ export function AutomatedReporting() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
   const [editingReport, setEditingReport] = useState<ScheduledReport | null>(null)
   const [loading, setLoading] = useState(true)
+  const [isSending, startSendingTransition] = useTransition()
+  const [sendingReportId, setSendingReportId] = useState<string | null>(null)
   const [newReport, setNewReport] = useState({
     title: "",
     description: "",
@@ -84,6 +88,22 @@ export function AutomatedReporting() {
     } finally {
       setLoading(false)
     }
+  }
+
+  const handleSendNow = (reportId: string) => {
+    setSendingReportId(reportId)
+    startSendingTransition(async () => {
+      toast.info("Sending report now...")
+      const result = await sendScheduledReportNow(reportId)
+      if (result.success) {
+        toast.success("Report sent successfully!")
+        // Optionally, update the last_sent time in the UI
+        await fetchData()
+      } else {
+        toast.error(`Failed to send report: ${result.error}`)
+      }
+      setSendingReportId(null)
+    })
   }
 
   const createScheduledReport = async () => {
@@ -428,6 +448,18 @@ export function AutomatedReporting() {
                         <CardDescription>{report.description}</CardDescription>
                       </div>
                       <div className="flex gap-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleSendNow(report.id)}
+                          disabled={isSending && sendingReportId === report.id}
+                        >
+                          {isSending && sendingReportId === report.id ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Send className="w-4 h-4" />
+                          )}
+                        </Button>
                         <Button variant="ghost" size="sm" onClick={() => handleEditClick(report)}>
                           <Edit className="w-4 h-4" />
                         </Button>

@@ -1,7 +1,5 @@
-import { randomUUID } from "crypto"
 import { createServiceRoleClient } from "@/lib/supabase/server"
 import { type NextRequest, NextResponse } from "next/server"
-import { cookies } from "next/headers"
 
 export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
@@ -9,6 +7,11 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     const { id } = params
     const body = await request.json()
     const { responses, respondentData, location } = body
+    const { responses, respondentData, responseId, audio_recording_url } = body
+
+    if (!responseId) {
+      return NextResponse.json({ error: "Response ID is missing" }, { status: 400 })
+    }
 
     const supabase = createServiceRoleClient()
 
@@ -25,8 +28,6 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
 
     const ipHeader = request.headers.get("x-forwarded-for")
     const ip = ipHeader ? ipHeader.split(',')[0].trim() : undefined
-
-    const responseId = randomUUID()
 
     // Create survey response
     const { error: responseError } = await supabase.from("survey_responses").insert({
