@@ -153,12 +153,12 @@ BEGIN
                     jsonb_build_object(
                         'answer', answer_text,
                         'count', answer_count,
-                        'percentage', percentage
+                        'percentage', round((answer_count::decimal / NULLIF(total_for_question, 0)) * 100, 2)
                     ) ORDER BY answer_count DESC
                 ) as answers
             FROM pre_aggregated_answers
             WHERE section_key = 'respondent_profile'
-            GROUP BY question_id, question_text
+            GROUP BY question_id, question_text, total_for_question
         ) AS profile_data;
     END IF;
 

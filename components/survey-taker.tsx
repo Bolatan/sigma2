@@ -162,7 +162,7 @@ export function SurveyTaker({ survey }: SurveyTakerProps) {
       }
 
       // Redirect to a thank you page or survey results
-      router.push(`/surveys/${survey.id}/thank-you`)
+      router.push(`/survey/${survey.id}/thank-you`)
     } catch (error) {
       console.error("Error submitting survey:", error)
       alert("There was an error submitting your response. Please try again.")
