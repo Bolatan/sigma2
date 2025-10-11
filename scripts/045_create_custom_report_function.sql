@@ -78,7 +78,8 @@ BEGIN
         FROM questions
         WHERE survey_id = p_survey_id
     ),
-    aggregated_answers AS (
+    -- First, aggregate counts for each answer
+    aggregated_answers_base AS (
         SELECT
             cq.section_key,
             cq.id AS question_id,
@@ -92,6 +93,13 @@ BEGIN
           AND sr.completed_at IS NOT NULL
           AND qr.answer_text IS NOT NULL AND qr.answer_text <> ''
         GROUP BY cq.section_key, cq.id, cq.question_text, qr.answer_text
+    ),
+    -- Then, calculate total responses per question using a window function
+    aggregated_answers AS (
+        SELECT
+            *,
+            SUM(answer_count) OVER (PARTITION BY question_id) as total_for_question
+        FROM aggregated_answers_base
     )
     -- This block handles all sections EXCEPT respondent_profile
     SELECT jsonb_object_agg(
@@ -104,7 +112,7 @@ BEGIN
                         jsonb_build_object(
                             'answer', aa_inner.answer_text,
                             'count', aa_inner.answer_count,
-                            'percentage', round((aa_inner.answer_count::decimal / NULLIF(SUM(aa_inner.answer_count) OVER (PARTITION BY aa_inner.question_id), 0)) * 100, 2)
+                            'percentage', round((aa_inner.answer_count::decimal / NULLIF(aa_inner.total_for_question, 0)) * 100, 2)
                         ) ORDER BY aa_inner.answer_count DESC
                     )
                     FROM aggregated_answers aa_inner
@@ -139,12 +147,12 @@ BEGIN
                     jsonb_build_object(
                         'answer', answer_text,
                         'count', answer_count,
-                        'percentage', round((answer_count::decimal / NULLIF(SUM(answer_count) OVER (PARTITION BY question_id), 0)) * 100, 2)
+                        'percentage', round((answer_count::decimal / NULLIF(total_for_question, 0)) * 100, 2)
                     ) ORDER BY answer_count DESC
                 ) as answers
             FROM aggregated_answers
             WHERE section_key = 'respondent_profile'
-            GROUP BY question_id, question_text
+            GROUP BY question_id, question_text, total_for_question
         ) AS profile_data;
     END IF;
 
