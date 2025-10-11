@@ -178,12 +178,7 @@ export async function deleteUser(formData: FormData) {
     }
   }
 
-  await logAdminAction("update_user", {
-    updated_user_id: userId,
-    email,
-    full_name: fullName,
-    role,
-  })
+  await logAdminAction("delete_user", { deleted_user_id: userId })
   revalidatePath("/admin")
 
   return {
@@ -278,6 +273,7 @@ export async function updateUser(formData: FormData) {
     .from("profiles")
     .update({
       full_name: fullName,
+      role: role,
       company_id: role === "client" ? companyId || null : null,
     })
     .eq("id", userId)
@@ -288,7 +284,12 @@ export async function updateUser(formData: FormData) {
     }
   }
 
-  await logAdminAction("delete_user", { deleted_user_id: userId })
+  await logAdminAction("update_user", {
+    updated_user_id: userId,
+    email,
+    full_name: fullName,
+    role,
+  })
   revalidatePath("/admin")
 
   return {
