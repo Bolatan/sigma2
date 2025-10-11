@@ -152,7 +152,7 @@ BEGIN
                         FROM pre_aggregated_answers paa
                         WHERE paa.question_id = agg.question_id
                     )
-                )
+                ) ORDER BY agg.question_text
             )
         )
         INTO respondent_profile_data
