@@ -1,35 +1,39 @@
-CREATE OR REPLACE FUNCTION get_custom_report_data(p_survey_id UUID, p_sections TEXT[])
+-- This function generates data for customized reports based on selected sections.
+CREATE OR REPLACE FUNCTION get_custom_report_data(
+    p_survey_id UUID,
+    p_sections TEXT[]
+)
 RETURNS JSONB AS $$
 DECLARE
     final_report_data JSONB := '{}'::jsonb;
-    study_overview_data JSONB;
     core_insights_data JSONB;
     respondent_profile_data JSONB;
+    study_overview_data JSONB;
     regional_findings_data JSONB;
-    survey_info RECORD;
-    total_responses INT;
     location_question_id UUID;
+    total_responses INT;
+    survey_info RECORD;
 BEGIN
-    -- Get total number of completed responses
+    -- Get total number of responses for percentage calculations
     SELECT count(*) INTO total_responses
     FROM survey_responses
     WHERE survey_id = p_survey_id AND completed_at IS NOT NULL;
 
     -- Get basic survey info
-    SELECT s.title, s.description, c.name as company_name
+    SELECT s.title, s.description, s.created_at, c.name as company_name
     INTO survey_info
     FROM surveys s
     LEFT JOIN companies c ON s.company_id = c.id
     WHERE s.id = p_survey_id;
 
-    -- Build Study Overview section
+    -- Section: Study Overview
     IF 'study_overview' = ANY(p_sections) THEN
         study_overview_data := jsonb_build_object(
             'study_overview', jsonb_build_object(
                 'project_name', survey_info.title,
                 'background', survey_info.description,
-                'objectives', 'To be defined',
-                'methodology', 'Online Survey',
+                'objectives', 'To be defined', -- Placeholder
+                'methodology', 'Online Survey', -- Placeholder
                 'total_responses', total_responses,
                 'company_name', survey_info.company_name
             )
@@ -37,55 +41,60 @@ BEGIN
         final_report_data := final_report_data || study_overview_data;
     END IF;
 
-    -- Exit early if no responses
+    -- If no responses, no need to process further data-heavy sections
     IF total_responses = 0 THEN
-        RETURN final_report_data;
+        RETURN final_report_data || jsonb_build_object('message', 'No responses for this survey yet.');
     END IF;
 
-    -- Create a temporary table to hold categorized questions
-    CREATE TEMP TABLE categorized_questions AS
-    SELECT
-        id,
-        question_text,
-        CASE
-            WHEN lower(question_text) LIKE ANY (ARRAY['%location%', '%state%', '%city%', '%region%', '%gender%', '%sex%', '%age%', '%old are you%', '%occupation%', '%job%', '%income%', '%earn%', '%outlet type%', '%shop type%']) THEN 'respondent_profile'
-            WHEN lower(question_text) LIKE ANY (ARRAY['%brand awareness%', '%aided awareness%', '%unaided awareness%', '%brand perception%', '%brand image%']) THEN 'brand_awareness_perception'
-            WHEN lower(question_text) LIKE ANY (ARRAY['%brand usage%', '%purchase behavior%', '%frequency%']) THEN 'brand_usage_purchase_behavior'
-            WHEN lower(question_text) LIKE ANY (ARRAY['%nps%', '%net promoter score%', '%csat%', '%customer satisfaction%', '%ces%', '%customer effort score%', '%loyalty%']) THEN 'customer_satisfaction_loyalty'
-            WHEN lower(question_text) LIKE ANY (ARRAY['%challenges%', '%improvement%', '%pain points%']) THEN 'challenges_improvement_opportunities'
-            WHEN lower(question_text) LIKE ANY (ARRAY['%outlet dynamics%', '%channel performance%']) THEN 'outlet_dynamics'
-            WHEN lower(question_text) LIKE ANY (ARRAY['%stocking%', '%restocking%', '%inventory%']) THEN 'product_stocking_restocking'
-            WHEN lower(question_text) LIKE ANY (ARRAY['%supply method%', '%distributor%', '%delivery%']) THEN 'supply_methods_barriers'
-            WHEN lower(question_text) LIKE ANY (ARRAY['%trade margin%', '%pricing%', '%markup%']) THEN 'trade_margins_pricing'
-            WHEN lower(question_text) LIKE ANY (ARRAY['%customer lifecycle%', '%onboarding%', '%training%', '%support%']) THEN 'trade_customer_lifecycle_support'
-            WHEN lower(question_text) LIKE ANY (ARRAY['%drivers of purchase%', '%decision factors%']) THEN 'drivers_of_purchase'
-            WHEN lower(question_text) LIKE ANY (ARRAY['%marketing channels%', '%awareness source%']) THEN 'marketing_channels_awareness'
-            ELSE 'other'
-        END AS section_key
-    FROM questions
-    WHERE survey_id = p_survey_id;
-
-    -- Create a temporary table for pre-aggregated answer counts
-    CREATE TEMP TABLE answer_counts AS
-    SELECT
-        cq.section_key,
-        cq.id AS question_id,
-        cq.question_text,
-        qr.answer_text,
-        count(qr.id) AS answer_count
-    FROM question_responses qr
-    JOIN survey_responses sr ON qr.survey_response_id = sr.id
-    JOIN categorized_questions cq ON qr.question_id = cq.id
-    WHERE sr.survey_id = p_survey_id
-      AND sr.completed_at IS NOT NULL
-      AND qr.answer_text IS NOT NULL AND qr.answer_text <> ''
-    GROUP BY cq.section_key, cq.id, cq.question_text, qr.answer_text;
-
-    -- Create a temporary table for aggregated answers with percentages
-    CREATE TEMP TABLE aggregated_answers AS
-    WITH question_totals AS (
-        SELECT question_id, SUM(answer_count) as total_for_question
-        FROM answer_counts
+    -- Create a temporary table to hold pre-aggregated data with percentages
+    CREATE TEMP TABLE pre_aggregated_answers AS
+    WITH categorized_questions AS (
+        SELECT
+            id,
+            question_text,
+            CASE
+                WHEN lower(question_text) LIKE ANY (ARRAY['%location%', '%state%', '%city%', '%region%']) THEN 'respondent_profile'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%gender%', '%sex%']) THEN 'respondent_profile'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%age%', '%old are you%']) THEN 'respondent_profile'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%occupation%', '%job%']) THEN 'respondent_profile'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%income%', '%earn%']) THEN 'respondent_profile'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%outlet type%', '%shop type%']) THEN 'respondent_profile'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%brand awareness%', '%aided awareness%', '%unaided awareness%', '%brand perception%', '%brand image%']) THEN 'brand_awareness_perception'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%brand usage%', '%purchase behavior%', '%frequency%']) THEN 'brand_usage_purchase_behavior'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%nps%', '%net promoter score%', '%csat%', '%customer satisfaction%', '%ces%', '%customer effort score%', '%loyalty%']) THEN 'customer_satisfaction_loyalty'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%challenges%', '%improvement%', '%pain points%']) THEN 'challenges_improvement_opportunities'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%outlet dynamics%', '%channel performance%']) THEN 'outlet_dynamics'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%stocking%', '%restocking%', '%inventory%']) THEN 'product_stocking_restocking'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%supply method%', '%distributor%', '%delivery%']) THEN 'supply_methods_barriers'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%trade margin%', '%pricing%', '%markup%']) THEN 'trade_margins_pricing'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%customer lifecycle%', '%onboarding%', '%training%', '%support%']) THEN 'trade_customer_lifecycle_support'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%drivers of purchase%', '%decision factors%']) THEN 'drivers_of_purchase'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%marketing channels%', '%awareness source%']) THEN 'marketing_channels_awareness'
+                ELSE 'other'
+            END AS section_key
+        FROM questions
+        WHERE survey_id = p_survey_id
+    ),
+    aggregated_counts AS (
+        SELECT
+            cq.section_key,
+            cq.id AS question_id,
+            cq.question_text,
+            qr.answer_text,
+            count(qr.id) AS answer_count
+        FROM question_responses qr
+        JOIN survey_responses sr ON qr.survey_response_id = sr.id
+        JOIN categorized_questions cq ON qr.question_id = cq.id
+        WHERE sr.survey_id = p_survey_id
+          AND sr.completed_at IS NOT NULL
+          AND qr.answer_text IS NOT NULL AND qr.answer_text <> ''
+        GROUP BY cq.section_key, cq.id, cq.question_text, qr.answer_text
+    ),
+    total_counts AS (
+        SELECT
+            question_id,
+            SUM(answer_count) as total_question_responses
+        FROM aggregated_counts
         GROUP BY question_id
     )
     SELECT
@@ -94,77 +103,69 @@ BEGIN
         ac.question_text,
         ac.answer_text,
         ac.answer_count,
-        round((ac.answer_count::decimal / NULLIF(qt.total_for_question, 0)) * 100, 2) as percentage
-    FROM answer_counts ac
-    JOIN question_totals qt ON ac.question_id = qt.question_id;
+        round((ac.answer_count::decimal / NULLIF(tc.total_question_responses, 0)) * 100, 2) as percentage
+    FROM aggregated_counts ac
+    JOIN total_counts tc ON ac.question_id = tc.question_id;
 
-    -- Build Respondent Profile section
-    IF 'respondent_profile' = ANY(p_sections) THEN
-        WITH answers_agg AS (
-            SELECT
-                question_id,
-                jsonb_agg(
-                    jsonb_build_object(
-                        'answer', answer_text,
-                        'count', answer_count,
-                        'percentage', percentage
-                    ) ORDER BY answer_count DESC
-                ) as answers
-            FROM aggregated_answers
-            WHERE section_key = 'respondent_profile'
-            GROUP BY question_id
-        ),
-        questions_agg AS (
-             SELECT jsonb_agg(
-                jsonb_build_object(
-                    'question', aa.question_text,
-                    'answers', ans.answers
+    -- This block handles all sections EXCEPT respondent_profile
+    SELECT jsonb_object_agg(
+        section_key,
+        jsonb_agg(DISTINCT
+            jsonb_build_object(
+                'question', question_text,
+                'answers', (
+                    SELECT jsonb_agg(
+                        jsonb_build_object(
+                            'answer', paa.answer_text,
+                            'count', paa.answer_count,
+                            'percentage', paa.percentage
+                        ) ORDER BY paa.answer_count DESC
+                    )
+                    FROM pre_aggregated_answers paa
+                    WHERE paa.question_id = agg.question_id
                 )
-            ) as data
-            FROM (SELECT DISTINCT question_id, question_text FROM aggregated_answers WHERE section_key = 'respondent_profile') aa
-            JOIN answers_agg ans ON aa.question_id = ans.question_id
+            )
         )
-        SELECT jsonb_build_object('respondent_profile', data) INTO respondent_profile_data FROM questions_agg;
-        final_report_data := final_report_data || respondent_profile_data;
-    END IF;
-
-    -- Build Core Insights sections
-    WITH answers_agg AS (
-        SELECT
-            question_id,
-            jsonb_agg(
-                jsonb_build_object(
-                    'answer', answer_text,
-                    'count', answer_count,
-                    'percentage', percentage
-                ) ORDER BY answer_count DESC
-            ) as answers
-        FROM aggregated_answers
-        WHERE section_key <> 'respondent_profile' AND section_key <> 'other'
-        GROUP BY question_id
-    ),
-    questions_agg AS (
-        SELECT
-            section_key,
-            jsonb_agg(
-                jsonb_build_object(
-                    'question', aa.question_text,
-                    'answers', ans.answers
-                )
-            ) as questions
-        FROM (SELECT DISTINCT section_key, question_id, question_text FROM aggregated_answers WHERE section_key <> 'respondent_profile' AND section_key <> 'other') aa
-        JOIN answers_agg ans ON aa.question_id = ans.question_id
-        WHERE aa.section_key = ANY(p_sections)
-        GROUP BY section_key
     )
-    SELECT jsonb_object_agg(section_key, questions) INTO core_insights_data FROM questions_agg;
+    INTO core_insights_data
+    FROM (SELECT DISTINCT section_key, question_id, question_text FROM pre_aggregated_answers) AS agg
+    WHERE section_key <> 'other'
+      AND section_key <> 'respondent_profile'
+      AND section_key = ANY(p_sections)
+    GROUP BY section_key;
 
-    IF core_insights_data IS NOT NULL THEN
-        final_report_data := final_report_data || core_insights_data;
+    -- This block specifically handles respondent_profile
+    IF 'respondent_profile' = ANY(p_sections) THEN
+        SELECT jsonb_build_object(
+            'respondent_profile',
+            jsonb_agg(
+                jsonb_build_object(
+                    'question', agg.question_text,
+                    'answers', (
+                        SELECT jsonb_agg(
+                            jsonb_build_object(
+                                'answer', paa.answer_text,
+                                'count', paa.answer_count,
+                                'percentage', paa.percentage
+                            ) ORDER BY paa.answer_count DESC
+                        )
+                        FROM pre_aggregated_answers paa
+                        WHERE paa.question_id = agg.question_id
+                    )
+                ) ORDER BY agg.question_text
+            )
+        )
+        INTO respondent_profile_data
+        FROM (
+            SELECT DISTINCT question_id, question_text
+            FROM pre_aggregated_answers
+            WHERE section_key = 'respondent_profile'
+        ) AS agg;
     END IF;
 
-    -- Build Regional/Outlet Findings section
+    -- Section: Regional and Outlet-Level Findings
     IF 'regional_outlet_findings' = ANY(p_sections) THEN
+        -- 1. Find a suitable location question ID, with a preference order.
         SELECT id INTO location_question_id
         FROM questions
         WHERE survey_id = p_survey_id AND (lower(question_text) LIKE '%state%' OR lower(question_text) LIKE '%region%' OR lower(question_text) LIKE '%lga%' OR lower(question_text) LIKE '%city%' OR lower(question_text) LIKE '%location%')
@@ -179,13 +180,14 @@ BEGIN
             END
         LIMIT 1;
 
+        -- 2. If a location question is found, build the cross-tabulation data.
         IF location_question_id IS NOT NULL THEN
             WITH location_answers AS (
                 SELECT survey_response_id, answer_text as location
                 FROM question_responses
                 WHERE question_id = location_question_id AND answer_text IS NOT NULL AND answer_text <> ''
             ),
-            cross_tab_data AS (
+            regional_data AS (
                 SELECT
                     q.id as question_id,
                     q.question_text,
@@ -198,47 +200,47 @@ BEGIN
                 JOIN survey_responses sr ON qr.survey_response_id = sr.id
                 WHERE q.survey_id = p_survey_id
                   AND sr.completed_at IS NOT NULL
-                  AND q.id <> location_question_id
+                  AND q.id <> location_question_id -- Exclude the location question itself
                   AND qr.answer_text IS NOT NULL AND qr.answer_text <> ''
                 GROUP BY q.id, q.question_text, la.location, qr.answer_text
-            ),
-            location_agg AS (
-                SELECT
-                    question_id,
-                    location,
-                    jsonb_agg(jsonb_build_object('answer', answer_text, 'count', response_count) ORDER BY response_count DESC) as answers
-                FROM cross_tab_data
-                GROUP BY question_id, location
-            ),
-            breakdown_agg AS (
-                SELECT
-                    question_id,
-                    jsonb_object_agg(location, answers) as breakdown
-                FROM location_agg
-                GROUP BY question_id
-            ),
-            regional_agg AS (
-                SELECT jsonb_agg(
-                    jsonb_build_object(
-                        'question', ctd.question_text,
-                        'breakdown', ba.breakdown
-                    )
-                ) as data
-                FROM (SELECT DISTINCT question_id, question_text FROM cross_tab_data) ctd
-                JOIN breakdown_agg ba ON ctd.question_id = ba.question_id
             )
-            SELECT jsonb_build_object('regional_outlet_findings', data) INTO regional_findings_data FROM regional_agg;
-
-            IF regional_findings_data IS NOT NULL THEN
-                final_report_data := final_report_data || regional_findings_data;
-            END IF;
+            -- 3. Aggregate this data into the final JSON structure for the section.
+            SELECT jsonb_build_object(
+                'regional_outlet_findings', jsonb_agg(
+                    jsonb_build_object(
+                        'question', rd.question_text,
+                        'breakdown', (
+                            SELECT jsonb_object_agg(
+                                rd_inner.location,
+                                (
+                                    SELECT jsonb_agg(jsonb_build_object('answer', rd_inner_agg.answer_text, 'count', rd_inner_agg.response_count) ORDER BY rd_inner_agg.response_count DESC)
+                                    FROM regional_data rd_inner_agg
+                                    WHERE rd_inner_agg.question_id = rd.question_id AND rd_inner_agg.location = rd_inner.location
+                                )
+                            )
+                            FROM (SELECT DISTINCT location FROM regional_data WHERE question_id = rd.question_id) AS rd_inner
+                        )
+                    )
+                )
+            )
+            INTO regional_findings_data
+            FROM (SELECT DISTINCT question_id, question_text FROM regional_data) rd;
         END IF;
     END IF;
 
-    -- Clean up temporary tables
-    DROP TABLE categorized_questions;
-    DROP TABLE answer_counts;
-    DROP TABLE aggregated_answers;
+    -- Merge all parts together
+    IF core_insights_data IS NOT NULL THEN
+        final_report_data := final_report_data || core_insights_data;
+    END IF;
+    IF respondent_profile_data IS NOT NULL THEN
+        final_report_data := final_report_data || respondent_profile_data;
+    END IF;
+    IF regional_findings_data IS NOT NULL THEN
+        final_report_data := final_report_data || regional_findings_data;
+    END IF;
+
+    -- Drop the temporary table
+    DROP TABLE pre_aggregated_answers;
 
     RETURN final_report_data;
 END;
