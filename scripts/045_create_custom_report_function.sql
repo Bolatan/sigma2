@@ -46,22 +46,19 @@ BEGIN
         RETURN final_report_data || jsonb_build_object('message', 'No responses for this survey yet.');
     END IF;
 
-    -- Prepare categorized questions and aggregated responses in a CTE
+    -- Create a temporary table to hold pre-aggregated data with percentages
+    CREATE TEMP TABLE pre_aggregated_answers AS
     WITH categorized_questions AS (
         SELECT
             id,
             question_text,
-            -- This CASE statement categorizes questions into report sections
             CASE
-                -- Respondent Profile
                 WHEN lower(question_text) LIKE ANY (ARRAY['%location%', '%state%', '%city%', '%region%']) THEN 'respondent_profile'
                 WHEN lower(question_text) LIKE ANY (ARRAY['%gender%', '%sex%']) THEN 'respondent_profile'
                 WHEN lower(question_text) LIKE ANY (ARRAY['%age%', '%old are you%']) THEN 'respondent_profile'
                 WHEN lower(question_text) LIKE ANY (ARRAY['%occupation%', '%job%']) THEN 'respondent_profile'
                 WHEN lower(question_text) LIKE ANY (ARRAY['%income%', '%earn%']) THEN 'respondent_profile'
                 WHEN lower(question_text) LIKE ANY (ARRAY['%outlet type%', '%shop type%']) THEN 'respondent_profile'
-
-                -- Core Insight Areas
                 WHEN lower(question_text) LIKE ANY (ARRAY['%brand awareness%', '%aided awareness%', '%unaided awareness%', '%brand perception%', '%brand image%']) THEN 'brand_awareness_perception'
                 WHEN lower(question_text) LIKE ANY (ARRAY['%brand usage%', '%purchase behavior%', '%frequency%']) THEN 'brand_usage_purchase_behavior'
                 WHEN lower(question_text) LIKE ANY (ARRAY['%nps%', '%net promoter score%', '%csat%', '%customer satisfaction%', '%ces%', '%customer effort score%', '%loyalty%']) THEN 'customer_satisfaction_loyalty'
@@ -78,8 +75,7 @@ BEGIN
         FROM questions
         WHERE survey_id = p_survey_id
     ),
-    -- First, aggregate counts for each answer
-    aggregated_answers_base AS (
+    aggregated_counts AS (
         SELECT
             cq.section_key,
             cq.id AS question_id,
@@ -94,13 +90,23 @@ BEGIN
           AND qr.answer_text IS NOT NULL AND qr.answer_text <> ''
         GROUP BY cq.section_key, cq.id, cq.question_text, qr.answer_text
     ),
-    -- Then, calculate total responses per question using a window function
-    aggregated_answers AS (
+    total_counts AS (
         SELECT
-            *,
-            SUM(answer_count) OVER (PARTITION BY question_id) as total_for_question
-        FROM aggregated_answers_base
+            question_id,
+            SUM(answer_count) as total_question_responses
+        FROM aggregated_counts
+        GROUP BY question_id
     )
+    SELECT
+        ac.section_key,
+        ac.question_id,
+        ac.question_text,
+        ac.answer_text,
+        ac.answer_count,
+        round((ac.answer_count::decimal / NULLIF(tc.total_question_responses, 0)) * 100, 2) as percentage
+    FROM aggregated_counts ac
+    JOIN total_counts tc ON ac.question_id = tc.question_id;
+
     -- This block handles all sections EXCEPT respondent_profile
     SELECT jsonb_object_agg(
         section_key,
@@ -110,19 +116,19 @@ BEGIN
                 'answers', (
                     SELECT jsonb_agg(
                         jsonb_build_object(
-                            'answer', aa_inner.answer_text,
-                            'count', aa_inner.answer_count,
-                            'percentage', round((aa_inner.answer_count::decimal / NULLIF(aa_inner.total_for_question, 0)) * 100, 2)
-                        ) ORDER BY aa_inner.answer_count DESC
+                            'answer', paa.answer_text,
+                            'count', paa.answer_count,
+                            'percentage', paa.percentage
+                        ) ORDER BY paa.answer_count DESC
                     )
-                    FROM aggregated_answers aa_inner
-                    WHERE aa_inner.question_id = aa.question_id
+                    FROM pre_aggregated_answers paa
+                    WHERE paa.question_id = agg.question_id
                 )
             )
         )
     )
     INTO core_insights_data
-    FROM (SELECT DISTINCT section_key, question_id, question_text FROM aggregated_answers) AS aa
+    FROM (SELECT DISTINCT section_key, question_id, question_text FROM pre_aggregated_answers) AS agg
     WHERE section_key <> 'other'
       AND section_key <> 'respondent_profile'
       AND section_key = ANY(p_sections)
@@ -150,7 +156,7 @@ BEGIN
                         'percentage', round((answer_count::decimal / NULLIF(total_for_question, 0)) * 100, 2)
                     ) ORDER BY answer_count DESC
                 ) as answers
-            FROM aggregated_answers
+            FROM pre_aggregated_answers
             WHERE section_key = 'respondent_profile'
             GROUP BY question_id, question_text, total_for_question
         ) AS profile_data;
@@ -231,6 +237,9 @@ BEGIN
     IF regional_findings_data IS NOT NULL THEN
         final_report_data := final_report_data || regional_findings_data;
     END IF;
+
+    -- Drop the temporary table
+    DROP TABLE pre_aggregated_answers;
 
     RETURN final_report_data;
 END;
