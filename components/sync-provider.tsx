@@ -1,0 +1,92 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import { useLiveQuery } from "dexie-react-hooks"
+import { db } from "@/lib/db"
+import { submitSurveyResponse, uploadFile } from "@/app/surveys/actions"
+import { Toaster, toast } from "sonner"
+import { useOnlineStatus } from "@/hooks/use-online-status";
+
+export function SyncProvider({ children }: { children: React.ReactNode }) {
+  const isOnline = useOnlineStatus();
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  const unsyncedSubmissions = useLiveQuery(
+    () => db.submissions.where("synced").equals(0).toArray(),
+    []
+  )
+
+  useEffect(() => {
+    if (isOnline && unsyncedSubmissions && unsyncedSubmissions.length > 0 && !isSyncing) {
+      syncData()
+    }
+  }, [isOnline, unsyncedSubmissions, isSyncing])
+
+  const syncData = async () => {
+    if (!unsyncedSubmissions || unsyncedSubmissions.length === 0) return
+
+    setIsSyncing(true)
+    toast.info(`Syncing ${unsyncedSubmissions.length} offline submission(s)...`)
+
+    for (const submission of unsyncedSubmissions) {
+      try {
+        const responses = submission.responses;
+        let allUploadsSuccessful = true;
+
+        // Handle file uploads (if any) before submitting the survey response
+        // This is a simplified example. A real implementation would need to
+        // get the question types to identify file-based questions.
+        for (const questionId in responses) {
+            const answer = responses[questionId];
+            if (answer instanceof Blob) {
+                const formData = new FormData();
+                formData.append('file', answer, 'offline-recording.webm'); // Example filename
+
+                const uploadResult = await uploadFile(formData);
+                if (uploadResult.success && uploadResult.file_url) {
+                    responses[questionId] = uploadResult.file_url;
+                } else {
+                    console.error("Failed to upload file for question:", questionId, uploadResult.error);
+                    toast.error(`Failed to upload a file for submission #${submission.id}.`);
+                    allUploadsSuccessful = false;
+                    break;
+                }
+            }
+        }
+
+        if (!allUploadsSuccessful) {
+            continue; // Move to the next submission if a file upload failed
+        }
+
+        const result = await submitSurveyResponse(
+          submission.survey_id,
+          responses,
+          { source: "offline-sync" }
+        )
+
+        if (result.success) {
+          await db.submissions.update(submission.id!, { synced: 1 })
+          toast.success(`Submission #${submission.id} synced successfully!`)
+        } else {
+          throw new Error(result.error?.message || "Unknown error during submission")
+        }
+      } catch (error) {
+        console.error(`Failed to sync submission #${submission.id}:`, error)
+        toast.error(`Failed to sync submission #${submission.id}. It will be retried later.`)
+      }
+    }
+
+    setIsSyncing(false)
+    const remaining = await db.submissions.where("synced").equals(0).count();
+    if (remaining === 0) {
+        toast.success("All offline data has been successfully synced.");
+    }
+  }
+
+  return (
+    <>
+      <Toaster richColors />
+      {children}
+    </>
+  )
+}
