@@ -65,10 +65,6 @@ export async function submitSurveyResponse(
     return { success: false, error: surveyResponseError }
   }
 
-  revalidatePath(`/surveys/${question.survey_id}/edit`)
-  return { success: true, message: "Question saved successfully.", data }
-  revalidatePath(`/surveys/${surveyId}`)
-  return { success: true, message: "Survey response submitted successfully.", data: surveyResponse }
   // 2. Get all questions for the survey to know their types
   const { data: questions, error: questionsError } = await supabase
     .from("questions")
@@ -114,5 +110,5 @@ export async function submitSurveyResponse(
   // Assuming a results page exists
   revalidatePath(`/surveys/${surveyId}/results`)
 
-  return { success: true }
+  return { success: true, data: surveyResponse }
 }

@@ -1,9 +1,8 @@
 import { GeistSans } from "geist/font/sans"
 import { GeistMono } from "geist/font/mono"
 import "./globals.css"
-import { ThemeProvider } from "@/components/theme-provider"
 import { getSettings } from "@/app/admin/settings/actions"
-import { Toaster } from "@/components/ui/sonner"
+import { ClientProviders } from "@/components/client-providers"
 
 export async function generateMetadata() {
   try {
@@ -52,15 +51,7 @@ export default async function RootLayout({
     <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
       <body>
         <style dangerouslySetInnerHTML={{ __html: customCss }} />
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem
-          disableTransitionOnChange
-        >
-          {children}
-          <Toaster />
-        </ThemeProvider>
+        <ClientProviders>{children}</ClientProviders>
       </body>
     </html>
   )
