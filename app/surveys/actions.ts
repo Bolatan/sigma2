@@ -54,6 +54,7 @@ export async function submitSurveyResponse(
     .from("survey_responses")
     .insert({
       survey_id: surveyId,
+      user_id: user?.id,
       respondent_email: user?.email, // Or from responses if there's an email question
       respondent_data: respondentData,
     })
