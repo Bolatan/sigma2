@@ -213,7 +213,6 @@ BEGIN
                   AND qr.answer_text IS NOT NULL AND qr.answer_text <> ''
                 GROUP BY q.id, q.question_text, la.location, qr.answer_text
             ),
-            -- Pre-aggregate answers by location to avoid nested aggregation
             answers_by_location AS (
                 SELECT
                     question_id,
@@ -222,11 +221,10 @@ BEGIN
                 FROM regional_data
                 GROUP BY question_id, location
             ),
-            -- Pre-aggregate locations for each question
             breakdown_by_question AS (
                 SELECT
                     question_id,
-                    jsonb_object_agg(location, answers) as breakdown
+                    jsonb_object_agg(location, answers ORDER BY location) as breakdown
                 FROM answers_by_location
                 GROUP BY question_id
             )
@@ -234,14 +232,14 @@ BEGIN
             SELECT jsonb_build_object(
                 'regional_outlet_findings', jsonb_agg(
                     jsonb_build_object(
-                        'question', rd.question_text,
-                        'breakdown', bq.breakdown
+                        'question', q.question_text,
+                        'breakdown', b.breakdown
                     )
                 )
             )
             INTO regional_findings_data
-            FROM (SELECT DISTINCT question_id, question_text FROM regional_data) rd
-            JOIN breakdown_by_question bq ON rd.question_id = bq.question_id;
+            FROM breakdown_by_question b
+            JOIN (SELECT DISTINCT id, question_text FROM questions WHERE survey_id = p_survey_id) q ON b.question_id = q.id;
         END IF;
     END IF;
 
