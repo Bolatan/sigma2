@@ -203,28 +203,34 @@ BEGIN
                   AND q.id <> location_question_id -- Exclude the location question itself
                   AND qr.answer_text IS NOT NULL AND qr.answer_text <> ''
                 GROUP BY q.id, q.question_text, la.location, qr.answer_text
+            ),
+            answers_by_location AS (
+                SELECT
+                    question_id,
+                    location,
+                    jsonb_agg(jsonb_build_object('answer', answer_text, 'count', response_count) ORDER BY response_count DESC) as answers
+                FROM regional_data
+                GROUP BY question_id, location
+            ),
+            breakdown_by_question AS (
+                SELECT
+                    question_id,
+                    jsonb_object_agg(location, answers ORDER BY location) as breakdown
+                FROM answers_by_location
+                GROUP BY question_id
             )
             -- 3. Aggregate this data into the final JSON structure for the section.
             SELECT jsonb_build_object(
                 'regional_outlet_findings', jsonb_agg(
                     jsonb_build_object(
-                        'question', rd.question_text,
-                        'breakdown', (
-                            SELECT jsonb_object_agg(
-                                rd_inner.location,
-                                (
-                                    SELECT jsonb_agg(jsonb_build_object('answer', rd_inner_agg.answer_text, 'count', rd_inner_agg.response_count) ORDER BY rd_inner_agg.response_count DESC)
-                                    FROM regional_data rd_inner_agg
-                                    WHERE rd_inner_agg.question_id = rd.question_id AND rd_inner_agg.location = rd_inner.location
-                                )
-                            )
-                            FROM (SELECT DISTINCT location FROM regional_data WHERE question_id = rd.question_id) AS rd_inner
-                        )
+                        'question', q.question_text,
+                        'breakdown', b.breakdown
                     )
                 )
             )
             INTO regional_findings_data
-            FROM (SELECT DISTINCT question_id, question_text FROM regional_data) rd;
+            FROM breakdown_by_question b
+            JOIN (SELECT DISTINCT id, question_text FROM questions WHERE survey_id = p_survey_id) q ON b.question_id = q.id;
         END IF;
     END IF;
 
