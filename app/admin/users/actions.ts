@@ -247,9 +247,9 @@ export async function updateUser(formData: FormData) {
 
   const userUpdateData: any = {
     email,
-    role,
     user_metadata: {
       full_name: fullName,
+      role: role,
       company_id: role === "client" ? companyId || null : null,
     },
   }
