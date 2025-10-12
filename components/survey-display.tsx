@@ -45,9 +45,18 @@ export function SurveyDisplay() {
           .eq("status", "active")
           .single()
 
-        if (error || !data) {
-          setNotFound(true)
-        } else {
+        if (error) {
+          if (error.code === 'PGRST116') {
+            // PGRST116: "The result contains 0 rows" - this means the survey was not found
+            setNotFound(true);
+          } else {
+            // For other errors (network, etc.), let it fallback to offline
+            console.warn("An error occurred fetching the survey, attempting offline fallback.", error);
+          }
+        } else if (!data) {
+            setNotFound(true); // Also not found if no data and no error
+        }
+        else {
           const sortedQuestions = data.questions?.sort((a, b) => a.order_index - b.order_index) || []
           setSurvey({ ...data, questions: sortedQuestions })
         }
