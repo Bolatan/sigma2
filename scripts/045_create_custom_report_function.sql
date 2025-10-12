@@ -108,27 +108,31 @@ BEGIN
     JOIN total_counts tc ON ac.question_id = tc.question_id;
 
     -- This block handles all sections EXCEPT respondent_profile
+    WITH pre_aggregated_questions AS (
+      SELECT
+        question_id,
+        jsonb_agg(
+            jsonb_build_object(
+                'answer', answer_text,
+                'count', answer_count,
+                'percentage', percentage
+            ) ORDER BY answer_count DESC
+        ) as answers
+      FROM pre_aggregated_answers
+      GROUP BY question_id
+    )
     SELECT jsonb_object_agg(
         section_key,
-        jsonb_agg(DISTINCT
+        jsonb_agg(
             jsonb_build_object(
                 'question', question_text,
-                'answers', (
-                    SELECT jsonb_agg(
-                        jsonb_build_object(
-                            'answer', paa.answer_text,
-                            'count', paa.answer_count,
-                            'percentage', paa.percentage
-                        ) ORDER BY paa.answer_count DESC
-                    )
-                    FROM pre_aggregated_answers paa
-                    WHERE paa.question_id = agg.question_id
-                )
+                'answers', paq.answers
             )
         )
     )
     INTO core_insights_data
     FROM (SELECT DISTINCT section_key, question_id, question_text FROM pre_aggregated_answers) AS agg
+    JOIN pre_aggregated_questions paq ON agg.question_id = paq.question_id
     WHERE section_key <> 'other'
       AND section_key <> 'respondent_profile'
       AND section_key = ANY(p_sections)
@@ -136,22 +140,26 @@ BEGIN
 
     -- This block specifically handles respondent_profile
     IF 'respondent_profile' = ANY(p_sections) THEN
+        WITH pre_aggregated_questions AS (
+          SELECT
+            question_id,
+            jsonb_agg(
+                jsonb_build_object(
+                    'answer', answer_text,
+                    'count', answer_count,
+                    'percentage', percentage
+                ) ORDER BY answer_count DESC
+            ) as answers
+          FROM pre_aggregated_answers
+          WHERE section_key = 'respondent_profile'
+          GROUP BY question_id
+        )
         SELECT jsonb_build_object(
             'respondent_profile',
             jsonb_agg(
                 jsonb_build_object(
                     'question', agg.question_text,
-                    'answers', (
-                        SELECT jsonb_agg(
-                            jsonb_build_object(
-                                'answer', paa.answer_text,
-                                'count', paa.answer_count,
-                                'percentage', paa.percentage
-                            ) ORDER BY paa.answer_count DESC
-                        )
-                        FROM pre_aggregated_answers paa
-                        WHERE paa.question_id = agg.question_id
-                    )
+                    'answers', paq.answers
                 ) ORDER BY agg.question_text
             )
         )
@@ -160,7 +168,8 @@ BEGIN
             SELECT DISTINCT question_id, question_text
             FROM pre_aggregated_answers
             WHERE section_key = 'respondent_profile'
-        ) AS agg;
+        ) AS agg
+        JOIN pre_aggregated_questions paq ON agg.question_id = paq.question_id;
     END IF;
 
     -- Section: Regional and Outlet-Level Findings
@@ -203,28 +212,36 @@ BEGIN
                   AND q.id <> location_question_id -- Exclude the location question itself
                   AND qr.answer_text IS NOT NULL AND qr.answer_text <> ''
                 GROUP BY q.id, q.question_text, la.location, qr.answer_text
+            ),
+            -- Pre-aggregate answers by location to avoid nested aggregation
+            answers_by_location AS (
+                SELECT
+                    question_id,
+                    location,
+                    jsonb_agg(jsonb_build_object('answer', answer_text, 'count', response_count) ORDER BY response_count DESC) as answers
+                FROM regional_data
+                GROUP BY question_id, location
+            ),
+            -- Pre-aggregate locations for each question
+            breakdown_by_question AS (
+                SELECT
+                    question_id,
+                    jsonb_object_agg(location, answers) as breakdown
+                FROM answers_by_location
+                GROUP BY question_id
             )
             -- 3. Aggregate this data into the final JSON structure for the section.
             SELECT jsonb_build_object(
                 'regional_outlet_findings', jsonb_agg(
                     jsonb_build_object(
                         'question', rd.question_text,
-                        'breakdown', (
-                            SELECT jsonb_object_agg(
-                                rd_inner.location,
-                                (
-                                    SELECT jsonb_agg(jsonb_build_object('answer', rd_inner_agg.answer_text, 'count', rd_inner_agg.response_count) ORDER BY rd_inner_agg.response_count DESC)
-                                    FROM regional_data rd_inner_agg
-                                    WHERE rd_inner_agg.question_id = rd.question_id AND rd_inner_agg.location = rd_inner.location
-                                )
-                            )
-                            FROM (SELECT DISTINCT location FROM regional_data WHERE question_id = rd.question_id) AS rd_inner
-                        )
+                        'breakdown', bq.breakdown
                     )
                 )
             )
             INTO regional_findings_data
-            FROM (SELECT DISTINCT question_id, question_text FROM regional_data) rd;
+            FROM (SELECT DISTINCT question_id, question_text FROM regional_data) rd
+            JOIN breakdown_by_question bq ON rd.question_id = bq.question_id;
         END IF;
     END IF;
 
