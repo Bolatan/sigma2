@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useRef, useEffect } from "react";
@@ -12,7 +11,7 @@ interface AudioRecorderProps {
 
 export function AudioRecorder({ value, onChange }: AudioRecorderProps) {
   const [isRecording, setIsRecording] = useState(false);
-  const [audioURL, setAudioURL] = useState<string | undefined>(
+  const [audioUrl, setAudioUrl] = useState<string | undefined>(
     typeof value === 'string' ? value : undefined
   );
   const [isPlaying, setIsPlaying] = useState(false);
