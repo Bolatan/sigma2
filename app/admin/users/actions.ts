@@ -250,6 +250,7 @@ export async function updateUser(formData: FormData) {
     user_metadata: {
       full_name: fullName,
       role: role,
+      company_id: role === "client" ? companyId || null : null,
     },
   }
 
