@@ -109,59 +109,62 @@ BEGIN
 
     -- This block handles all sections EXCEPT respondent_profile
     WITH pre_aggregated_questions AS (
-      SELECT
-        question_id,
-        jsonb_agg(
-            jsonb_build_object(
-                'answer', answer_text,
-                'count', answer_count,
-                'percentage', percentage
-            ) ORDER BY answer_count DESC
-        ) as answers
-      FROM pre_aggregated_answers
-      GROUP BY question_id
+        SELECT
+            question_id,
+            COALESCE(jsonb_agg(
+                jsonb_build_object(
+                    'answer', answer_text,
+                    'count', answer_count,
+                    'percentage', percentage
+                ) ORDER BY answer_count DESC
+            ), '[]'::jsonb) as answers
+        FROM pre_aggregated_answers
+        GROUP BY question_id
+    ),
+    questions_by_section AS (
+        SELECT
+            agg.section_key,
+            COALESCE(jsonb_agg(
+                jsonb_build_object(
+                    'question', agg.question_text,
+                    'answers', paq.answers
+                )
+            ), '[]'::jsonb) AS questions_json
+        FROM (SELECT DISTINCT section_key, question_id, question_text FROM pre_aggregated_answers) AS agg
+        JOIN pre_aggregated_questions paq ON agg.question_id = paq.question_id
+        WHERE agg.section_key <> 'other'
+          AND agg.section_key <> 'respondent_profile'
+          AND agg.section_key = ANY(p_sections)
+        GROUP BY agg.section_key
     )
-    SELECT jsonb_object_agg(
-        section_key,
-        jsonb_agg(
-            jsonb_build_object(
-                'question', question_text,
-                'answers', paq.answers
-            )
-        )
-    )
+    SELECT COALESCE(jsonb_object_agg(section_key, questions_json), '{}'::jsonb)
     INTO core_insights_data
-    FROM (SELECT DISTINCT section_key, question_id, question_text FROM pre_aggregated_answers) AS agg
-    JOIN pre_aggregated_questions paq ON agg.question_id = paq.question_id
-    WHERE section_key <> 'other'
-      AND section_key <> 'respondent_profile'
-      AND section_key = ANY(p_sections)
-    GROUP BY section_key;
+    FROM questions_by_section;
 
     -- This block specifically handles respondent_profile
     IF 'respondent_profile' = ANY(p_sections) THEN
         WITH pre_aggregated_questions AS (
           SELECT
             question_id,
-            jsonb_agg(
+            COALESCE(jsonb_agg(
                 jsonb_build_object(
                     'answer', answer_text,
                     'count', answer_count,
                     'percentage', percentage
                 ) ORDER BY answer_count DESC
-            ) as answers
+            ), '[]'::jsonb) as answers
           FROM pre_aggregated_answers
           WHERE section_key = 'respondent_profile'
           GROUP BY question_id
         )
         SELECT jsonb_build_object(
             'respondent_profile',
-            jsonb_agg(
+            COALESCE(jsonb_agg(
                 jsonb_build_object(
                     'question', agg.question_text,
                     'answers', paq.answers
                 ) ORDER BY agg.question_text
-            )
+            ), '[]'::jsonb)
         )
         INTO respondent_profile_data
         FROM (
@@ -217,25 +220,25 @@ BEGIN
                 SELECT
                     question_id,
                     location,
-                    jsonb_agg(jsonb_build_object('answer', answer_text, 'count', response_count) ORDER BY response_count DESC) as answers
+                    COALESCE(jsonb_agg(jsonb_build_object('answer', answer_text, 'count', response_count) ORDER BY response_count DESC), '[]'::jsonb) as answers
                 FROM regional_data
                 GROUP BY question_id, location
             ),
             breakdown_by_question AS (
                 SELECT
                     question_id,
-                    jsonb_object_agg(location, answers ORDER BY location) as breakdown
+                    COALESCE(jsonb_object_agg(location, answers ORDER BY location), '{}'::jsonb) as breakdown
                 FROM answers_by_location
                 GROUP BY question_id
             )
             -- 3. Aggregate this data into the final JSON structure for the section.
             SELECT jsonb_build_object(
-                'regional_outlet_findings', jsonb_agg(
+                'regional_outlet_findings', COALESCE(jsonb_agg(
                     jsonb_build_object(
                         'question', q.question_text,
                         'breakdown', b.breakdown
                     )
-                )
+                ), '[]'::jsonb)
             )
             INTO regional_findings_data
             FROM breakdown_by_question b
