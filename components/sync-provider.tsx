@@ -34,24 +34,24 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
         let allUploadsSuccessful = true;
 
         // Handle file uploads (if any) before submitting the survey response
-        // This is a simplified example. A real implementation would need to
-        // get the question types to identify file-based questions.
         for (const questionId in responses) {
-            const answer = responses[questionId];
-            if (answer instanceof Blob) {
-                const formData = new FormData();
-                formData.append('file', answer, 'offline-recording.webm'); // Example filename
+          const answer = responses[questionId]
+          if (answer instanceof File || answer instanceof Blob) {
+            const formData = new FormData()
+            // Use a more specific filename if available, otherwise fallback
+            const fileName = answer instanceof File ? answer.name : `offline-upload-${questionId}.${answer.type.split("/")[1]}`
+            formData.append("file", answer, fileName)
 
-                const uploadResult = await uploadFile(formData);
-                if (uploadResult.success && uploadResult.file_url) {
-                    responses[questionId] = uploadResult.file_url;
-                } else {
-                    console.error("Failed to upload file for question:", questionId, uploadResult.error);
-                    toast.error(`Failed to upload a file for submission #${submission.id}.`);
-                    allUploadsSuccessful = false;
-                    break;
-                }
+            const uploadResult = await uploadFile(formData)
+            if (uploadResult.success && uploadResult.file_url) {
+              responses[questionId] = uploadResult.file_url
+            } else {
+              console.error("Failed to upload file for question:", questionId, uploadResult.error)
+              toast.error(`Failed to upload a file for submission #${submission.id}.`)
+              allUploadsSuccessful = false
+              break // Exit the loop for this submission
             }
+          }
         }
 
         if (!allUploadsSuccessful) {
