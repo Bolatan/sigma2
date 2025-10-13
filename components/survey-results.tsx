@@ -28,7 +28,7 @@ interface SurveyResultsProps {
     }>
     survey_responses: Array<{
       id: string
-      created_at: string
+      started_at: string
       completed_at: string
       question_responses: Array<{
         question_id: string
