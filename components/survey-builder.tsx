@@ -12,6 +12,8 @@ import { Badge } from "@/components/ui/badge"
 import { Plus, Trash2, GripVertical, Save, Eye, ArrowLeft } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd"
+import { saveSurvey as saveSurveyAction } from "@/app/admin/surveys/actions"
+import { createClient } from "@/lib/supabase/client"
 
 // Keep the existing Question interface
 interface Question {
@@ -165,9 +167,6 @@ export function SurveyBuilder({ initialData }: SurveyBuilderProps) {
     setQuestions(items)
   }
 
-import { saveSurvey as saveSurveyAction } from "@/app/admin/surveys/actions"
-
-// ... inside the component ...
   const saveSurvey = async (status: "draft" | "active" = "draft") => {
     if (!survey.title.trim()) {
       alert("Please enter a survey title")
