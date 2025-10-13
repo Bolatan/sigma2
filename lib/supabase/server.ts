@@ -38,11 +38,20 @@ export const createClient = () => {
 
 // This function is used for fetching global data where no user session is involved.
 export const createServiceRoleClient = () => {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  // Guard against missing or placeholder environment variables during build.
+  if (!supabaseUrl || !serviceRoleKey || serviceRoleKey.includes('placeholder')) {
+    // console.warn("Service role client not initialized. Missing or placeholder environment variables.");
+    return null;
+  }
+
   // IMPORTANT: This client bypasses RLS and should be used with caution.
   // It's intended for server-side operations where admin privileges are required.
   return createClientJS(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    supabaseUrl,
+    serviceRoleKey,
     {
       auth: {
         // This client should not be used for user-facing operations, so we disable
