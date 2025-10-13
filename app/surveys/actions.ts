@@ -13,7 +13,7 @@ export async function uploadFile(formData: FormData): Promise<{ success: boolean
   const supabase = isOfflineSync ? createServiceRoleClient() : createClient();
 
   if (!supabase) {
-    return { success: false, error: "Service client is not configured." };
+    return { success: false, error: "Service client is not available. Check server configuration." };
   }
 
   if (!file) {
@@ -60,7 +60,7 @@ export async function submitSurveyResponse(
   const supabase = isOfflineSync ? createServiceRoleClient() : createClient();
 
   if (!supabase) {
-    return { success: false, error: "Service client is not configured." };
+    return { success: false, error: "Service client is not available. Check server configuration." };
   }
 
   let userId: string | undefined;
