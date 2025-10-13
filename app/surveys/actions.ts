@@ -119,3 +119,15 @@ export async function submitSurveyResponse(
 
   return { success: true, data: surveyResponse }
 }
+
+export async function getSurvey(surveyId: string) {
+  const supabase = createClient()
+  const { data: survey, error } = await supabase.from("surveys").select("*, questions(*)").eq("id", surveyId).single()
+
+  if (error) {
+    console.error("Error fetching survey:", error)
+    return null
+  }
+
+  return survey
+}
