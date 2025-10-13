@@ -16,10 +16,26 @@ export async function logAdminAction(
       return
     }
 
-    // Use the service role client to insert into the audit_log table
+    // The user_id in audit_log is a foreign key to the profiles table,
+    // so we need to fetch the profile_id for the current user.
     const supabaseAdmin = createServiceRoleClient()
+    const { data: profile, error: profileError } = await supabaseAdmin
+      .from("profiles")
+      .select("id")
+      .eq("user_id", user.id)
+      .single()
+
+    if (profileError || !profile) {
+      console.error(
+        `Failed to find profile for user ${user.id}:`,
+        profileError
+      )
+      return
+    }
+
+    // Use the service role client to insert into the audit_log table
     const { error } = await supabaseAdmin.from("audit_log").insert({
-      user_id: user.id,
+      user_id: profile.id, // Use the profile ID
       action,
       details,
     })
