@@ -7,6 +7,7 @@ import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
 import path from "path"
+import { htmlToText } from "html-to-text"
 
 // #region --- TYPE DEFINITIONS ---
 
@@ -41,6 +42,12 @@ interface StudyOverviewData {
   company_name: string
 }
 
+interface RawResponseData {
+  question: string;
+  answer: string | string[];
+  respondent_id: string;
+}
+
 interface ReportData {
   study_overview?: StudyOverviewData
   respondent_profile?: RespondentProfileData[]
@@ -57,6 +64,7 @@ interface ReportData {
   marketing_channels_awareness?: QuestionData[]
   executive_summary?: string
   recommendations?: string
+  raw_responses?: RawResponseData[]
   [key: string]: any // For dynamic access
 }
 
@@ -69,7 +77,9 @@ interface EditableContent {
 // #region --- DATA FETCHING & RECORDING ---
 
 async function getCustomReportData(supabase: any, surveyId: string, sections: string[]): Promise<ReportData> {
-  const dataSections = sections.filter((s) => s !== "executive_summary" && s !== "recommendations")
+  const dataSections = sections.filter((s) => s !== "executive_summary" && s !== "recommendations" && s !== "raw_responses")
+  if (dataSections.length === 0) return {}
+
   const { data, error } = await supabase.rpc("get_custom_report_data", {
     p_survey_id: surveyId,
     p_sections: dataSections,
@@ -77,6 +87,29 @@ async function getCustomReportData(supabase: any, surveyId: string, sections: st
   if (error) throw new Error(`Failed to fetch custom report data: ${error.message}`)
   return data
 }
+
+async function getRawResponses(supabase: any, surveyId: string): Promise<RawResponseData[]> {
+    const { data, error } = await supabase
+        .from('question_responses')
+        .select(`
+            answer,
+            question:questions(text),
+            survey_response:survey_responses(id)
+        `)
+        .eq('survey_id', surveyId);
+
+    if (error) {
+        throw new Error(`Failed to fetch raw responses: ${error.message}`);
+    }
+
+    // @ts-ignore
+    return data.map(r => ({
+        question: r.question.text,
+        answer: r.answer,
+        respondent_id: r.survey_response.id.toString().substring(0, 8)
+    }));
+}
+
 
 async function createReportRecord(
   supabase: any,
@@ -163,6 +196,29 @@ function addPptxSectionSlides(pptx: pptxgen, title: string, questions: QuestionD
   })
 }
 
+function addPptxRawResponsesSlide(pptx: pptxgen, title: string, responses: RawResponseData[]) {
+    const slide = pptx.addSlide();
+    slide.addText(title, { x: 0.5, y: 0.3, fontSize: 24, bold: true, w: "90%" });
+
+    const tableBody = responses.map(r => [
+        r.respondent_id,
+        r.question,
+        Array.isArray(r.answer) ? r.answer.join(", ") : r.answer
+    ]);
+
+    slide.addTable([["Respondent ID", "Question", "Answer"], ...tableBody], {
+        x: 0.5,
+        y: 1.0,
+        w: 9.0,
+        fontSize: 10,
+        border: { type: "solid", pt: 1 },
+        autoPage: true,
+        rowH: 0.4,
+        colW: [1.5, 3.5, 4],
+    });
+}
+
+
 function addPptxContentSlide(pptx: pptxgen, title: string, content: string) {
   const slide = pptx.addSlide()
   slide.addText(title, { x: 0.5, y: 0.3, fontSize: 24, bold: true, w: "90%" })
@@ -194,6 +250,8 @@ async function createPptx(data: ReportData, sections: string[]): Promise<Blob> {
       if (typeof sectionData === "string" && sectionData.trim() !== "") {
         addPptxContentSlide(pptx, title, sectionData)
       }
+    } else if (sectionKey === "raw_responses" && Array.isArray(sectionData)) {
+        addPptxRawResponsesSlide(pptx, title, sectionData as RawResponseData[]);
     } else if (sectionKey === "respondent_profile" && Array.isArray(sectionData)) {
       addPptxSectionSlides(pptx, title, sectionData as RespondentProfileData[])
     } else if (Array.isArray(sectionData)) {
@@ -249,6 +307,36 @@ function addPdfSection(doc: jsPDF, title: string, questions: QuestionData[]) {
   })
 }
 
+function addPdfRawResponsesPage(doc: jsPDF, title: string, responses: RawResponseData[]) {
+    doc.addPage();
+    doc.setFontSize(18);
+    doc.text(title, 14, 22);
+
+    const tableBody = responses.map(r => [
+        r.respondent_id,
+        r.question,
+        Array.isArray(r.answer) ? r.answer.join(", ") : r.answer
+    ]);
+
+    doc.autoTable({
+        startY: 30,
+        head: [["Respondent ID", "Question", "Answer"]],
+        body: tableBody,
+        theme: "striped",
+        headStyles: { fillColor: [41, 128, 185] },
+        columnStyles: {
+            0: { cellWidth: 25 },
+            1: { cellWidth: 70 },
+            2: { cellWidth: 'auto' },
+        },
+        didDrawPage: (data) => {
+            // Header
+            doc.setFontSize(18);
+            doc.text(title, 14, 22);
+        }
+    });
+}
+
 function addPdfContentSection(doc: jsPDF, title: string, content: string) {
   doc.addPage()
   doc.setFontSize(18)
@@ -275,6 +363,8 @@ async function createPdf(data: ReportData, sections: string[]): Promise<Blob> {
       if (sectionData.trim() !== "") {
         addPdfContentSection(doc, title, sectionData)
       }
+    } else if (sectionKey === "raw_responses" && Array.isArray(sectionData)) {
+        addPdfRawResponsesPage(doc, title, sectionData as RawResponseData[]);
     } else if (sectionKey === "respondent_profile" && Array.isArray(sectionData)) {
       addPdfSection(doc, title, sectionData as RespondentProfileData[])
     } else if (Array.isArray(sectionData)) {
@@ -358,7 +448,11 @@ export async function generateCustomReport(
 }> {
   try {
     const supabase = createClient()
-    const reportData = await getCustomReportData(supabase, surveyId, sections)
+    const reportData: ReportData = await getCustomReportData(supabase, surveyId, sections)
+
+    if (sections.includes("raw_responses")) {
+        reportData.raw_responses = await getRawResponses(supabase, surveyId);
+    }
 
     // Overwrite fetched data with editable content where provided
     sections.forEach(sectionKey => {
@@ -367,13 +461,16 @@ export async function generateCustomReport(
       }
     });
 
-    if (
-      !reportData ||
-      Object.keys(reportData).length === 0 ||
-      (reportData.study_overview?.total_responses === 0 && sections.length > 1)
-    ) {
+    const hasData = Object.values(reportData).some(value => {
+        if (Array.isArray(value)) return value.length > 0;
+        if (typeof value === 'object' && value !== null) return Object.keys(value).length > 0;
+        return value !== undefined && value !== null && value !== '';
+    });
+
+    if (!hasData) {
       return { error: "No response data available to generate this report." }
     }
+
 
     let fileContent: string | Blob
     let fileName: string
