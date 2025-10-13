@@ -1,39 +1,30 @@
 "use server"
 
-import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
+import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
 export async function uploadFile(formData: FormData): Promise<{ success: boolean; file_url?: string; error?: string }> {
-  const file = formData.get("file") as File;
-  const source = formData.get("source") as string;
-  const userIdFromForm = formData.get("user_id") as string;
-
-  const isOfflineSync = source === "offline-sync";
-  const supabase = isOfflineSync ? createServiceRoleClient() : createClient();
+  const supabase = createClient()
+  const file = formData.get("file") as File
 
   if (!file) {
-    return { success: false, error: "No file provided" };
+    return { success: false, error: "No file provided" }
   }
 
-  let userId: string | undefined;
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
 
-  if (isOfflineSync) {
-    userId = userIdFromForm;
-  } else {
-    const { data: { user } } = await supabase.auth.getUser();
-    userId = user?.id;
+  if (!user) {
+    return { success: false, error: "Not authenticated" }
   }
 
-  if (!userId) {
-    return { success: false, error: "User ID is missing. Cannot upload file." };
-  }
+  const fileExtension = file.name.split(".").pop()
+  const fileName = `${user.id}/${Date.now()}.${fileExtension}`
+  const bucketName = "file-uploads"
 
-  const fileExtension = file.name.split(".").pop();
-  const fileName = `${userId}/${Date.now()}.${fileExtension}`;
-  const bucketName = "file-uploads";
-
-  const { data, error } = await supabase.storage.from(bucketName).upload(fileName, file);
+  const { data, error } = await supabase.storage.from(bucketName).upload(fileName, file)
 
   if (error) {
     console.error("Error uploading file:", error)
@@ -52,20 +43,16 @@ export async function submitSurveyResponse(
   responses: Record<string, any>,
   respondentData: Record<string, any>,
 ): Promise<{ success: boolean; error?: any; data?: any }> {
-  const isOfflineSync = respondentData?.source === "offline-sync";
-  const supabase = isOfflineSync ? createServiceRoleClient() : createClient();
+  const supabase = createClient()
 
-  let userId: string | undefined;
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
 
-  if (isOfflineSync) {
-    userId = respondentData?.user_id;
-  } else {
-    const { data: { user } } = await supabase.auth.getUser();
-    userId = user?.id;
-  }
+  const userId = respondentData?.user_id || user?.id
 
   if (!userId) {
-    return { success: false, error: "User ID is missing. Cannot submit response." };
+    return { success: false, error: "User ID is missing. Cannot submit response." }
   }
 
   // 1. Create a survey_response record
@@ -74,12 +61,11 @@ export async function submitSurveyResponse(
     .insert({
       survey_id: surveyId,
       user_id: userId,
-      // For offline, we might not have the email readily available unless stored.
-      // Passing user_id is the most critical part for RLS.
+      respondent_email: user?.email, // This might need adjustment for offline
       respondent_data: respondentData,
     })
     .select()
-    .single();
+    .single()
 
   if (surveyResponseError) {
     console.error("Error creating survey response:", surveyResponseError)

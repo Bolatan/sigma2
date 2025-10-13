@@ -37,13 +37,12 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
         for (const questionId in responses) {
           const answer = responses[questionId]
           if (answer instanceof File || answer instanceof Blob) {
-            const formData = new FormData();
-            const fileName = answer instanceof File ? answer.name : `offline-upload-${questionId}.${answer.type.split("/")[1]}`;
-            formData.append("file", answer, fileName);
-            formData.append("user_id", submission.user_id);
-            formData.append("source", "offline-sync");
+            const formData = new FormData()
+            // Use a more specific filename if available, otherwise fallback
+            const fileName = answer instanceof File ? answer.name : `offline-upload-${questionId}.${answer.type.split("/")[1]}`
+            formData.append("file", answer, fileName)
 
-            const uploadResult = await uploadFile(formData);
+            const uploadResult = await uploadFile(formData)
             if (uploadResult.success && uploadResult.file_url) {
               responses[questionId] = uploadResult.file_url
             } else {
