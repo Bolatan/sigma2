@@ -1,9 +1,6 @@
 "use client"
 
-import "react-quill/dist/quill.snow.css"
-import dynamic from "next/dynamic"
-
-const ReactQuill = dynamic(() => import("react-quill"), { ssr: false })
+import { Editor } from "@tinymce/tinymce-react"
 
 interface RichTextEditorProps {
   value: string
@@ -14,19 +11,40 @@ interface RichTextEditorProps {
 export function RichTextEditor({ value, onChange, placeholder }: RichTextEditorProps) {
   return (
     <div className="bg-background">
-      <ReactQuill
-        theme="snow"
+      <Editor
+        apiKey="no-api-key"
         value={value}
-        onChange={onChange}
-        placeholder={placeholder}
-        modules={{
-          toolbar: [
-            [{ header: [1, 2, 3, false] }],
-            ["bold", "italic", "underline", "strike", "blockquote"],
-            [{ list: "ordered" }, { list: "bullet" }],
-            ["link", "image"],
-            ["clean"],
+        onEditorChange={onChange}
+        init={{
+          placeholder,
+          height: 500,
+          menubar: false,
+          plugins: [
+            "advlist",
+            "autolink",
+            "lists",
+            "link",
+            "image",
+            "charmap",
+            "preview",
+            "anchor",
+            "searchreplace",
+            "visualblocks",
+            "code",
+            "fullscreen",
+            "insertdatetime",
+            "media",
+            "table",
+            "code",
+            "help",
+            "wordcount",
           ],
+          toolbar:
+            "undo redo | blocks | " +
+            "bold italic forecolor | alignleft aligncenter " +
+            "alignright alignjustify | bullist numlist outdent indent | " +
+            "removeformat | help",
+          content_style: "body { font-family:Helvetica,Arial,sans-serif; font-size:14px }",
         }}
       />
     </div>

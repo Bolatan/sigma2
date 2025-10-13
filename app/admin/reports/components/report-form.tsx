@@ -22,7 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { RichTextEditor } from "./rich-text-editor";
+import { RichTextEditor } from "@/components/rich-text-editor";
 import { createClient } from "@/lib/supabase/client";
 import { generateCustomReport } from "../actions";
 import { getReportConfiguration } from "@/app/admin/settings/actions";
