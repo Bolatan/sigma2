@@ -426,4 +426,48 @@ export async function generateCustomReport(
   }
 }
 
+export async function shareReport(
+  surveyId: string,
+  sections: string[],
+  format: "pptx" | "pdf" | "excel",
+  editableContent: EditableContent,
+  recipients: string[],
+  reportTitle: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const report = await generateCustomReport(
+      surveyId,
+      sections,
+      format,
+      editableContent
+    );
+
+    if (report.error) {
+      throw new Error(report.error);
+    }
+
+    const supabase = createClient();
+    const { data, error } = await supabase.functions.invoke("send-report", {
+      body: {
+        recipients,
+        fileName: report.fileName,
+        fileContent: report.fileContent,
+        mimeType: report.mimeType,
+        reportTitle,
+      },
+    });
+
+    if (error) {
+      throw new Error(`Failed to send report: ${error.message}`);
+    }
+
+    return { success: true };
+  } catch (error) {
+    console.error("Error sharing report:", error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "An unexpected error occurred.",
+    };
+  }
+}
 // #endregion --- MAIN EXPORTED ACTION ---

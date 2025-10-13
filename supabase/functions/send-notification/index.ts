@@ -8,13 +8,11 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 //    You MUST replace it with an email address from a domain you have verified with Resend.
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY")
-const RESEND_FROM_EMAIL = Deno.env.get("RESEND_FROM_EMAIL")
 const RESEND_API_URL = "https://api.resend.com/emails"
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
 }
 
 serve(async (req) => {
@@ -81,10 +79,6 @@ serve(async (req) => {
       throw new Error("RESEND_API_KEY is not set. Email notification cannot be sent.")
     }
 
-    if (!RESEND_FROM_EMAIL) {
-      throw new Error("RESEND_FROM_EMAIL is not set. Email notification cannot be sent.")
-    }
-
     const resendResponse = await fetch(RESEND_API_URL, {
       method: "POST",
       headers: {
@@ -92,7 +86,7 @@ serve(async (req) => {
         "Authorization": `Bearer ${RESEND_API_KEY}`,
       },
       body: JSON.stringify({
-        from: RESEND_FROM_EMAIL,
+        from: "Acme <onboarding@resend.dev>", // IMPORTANT: Replace with your verified sender email
         to: agent.email,
         subject: `New Survey Assigned: ${survey.title}`,
         html: emailHtml,
