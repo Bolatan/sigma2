@@ -1,12 +1,13 @@
-import { createServerClient, type CookieOptions } from "@supabase/ssr"
+import { createServerClient as createServerClientSSR, type CookieOptions } from "@supabase/ssr"
 import { cookies } from "next/headers"
+import { createClient as createClientJS } from "@supabase/supabase-js"
 
 export const createClient = () => {
   const cookieStore = cookies()
 
-  return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL || "http://localhost:54321",
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WO8MecCtAkPnP7ADGDlIdJs6_L4U4ZMYAQC4",
+  return createServerClientSSR(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
         get(name: string) {
@@ -37,20 +38,18 @@ export const createClient = () => {
 
 // This function is used for fetching global data where no user session is involved.
 export const createServiceRoleClient = () => {
-  return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL || "http://localhost:54321",
-    process.env.SUPABASE_SERVICE_ROLE_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGgM-f_jT2F0gMDc4WH2-EX_1lAN1_j-ANL8Y-50J_A",
+  // IMPORTANT: This client bypasses RLS and should be used with caution.
+  // It's intended for server-side operations where admin privileges are required.
+  return createClientJS(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
     {
-      cookies: {
-        get: () => {
-          return undefined
-        },
-        set: (name: string, value: string, options: CookieOptions) => {
-          // This client is used for server-side operations and does not need to set cookies.
-        },
-        remove: (name: string, options: CookieOptions) => {
-          // This client is used for server-side operations and does not need to remove cookies.
-        },
+      auth: {
+        // This client should not be used for user-facing operations, so we disable
+        // auto-refreshing the token.
+        autoRefreshToken: false,
+        // We also don't want to persist the session on the server.
+        persistSession: false,
       },
     }
   )
