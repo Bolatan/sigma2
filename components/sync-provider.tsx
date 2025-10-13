@@ -1,11 +1,12 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useCallback } from "react"
 import { useLiveQuery } from "dexie-react-hooks"
 import { db } from "@/lib/db"
 import { submitSurveyResponse, uploadFile } from "@/app/surveys/actions"
 import { Toaster, toast } from "sonner"
-import { useOnlineStatus } from "@/hooks/use-online-status";
+import { useOnlineStatus } from "@/hooks/use-online-status"
+import { createClient } from "@/lib/supabase/client"
 
 export function SyncProvider({ children }: { children: React.ReactNode }) {
   const isOnline = useOnlineStatus();
@@ -20,17 +21,33 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     if (isOnline && unsyncedSubmissions && unsyncedSubmissions.length > 0 && !isSyncing) {
       syncData()
     }
-  }, [isOnline, unsyncedSubmissions, isSyncing])
+  }, [isOnline, unsyncedSubmissions, isSyncing, syncData])
 
-  const syncData = async () => {
+  const getCurrentUserId = useCallback(async () => {
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    return user?.id;
+  }, []);
+
+  const syncData = useCallback(async () => {
     if (!unsyncedSubmissions || unsyncedSubmissions.length === 0) return
 
     setIsSyncing(true)
     toast.info(`Syncing ${unsyncedSubmissions.length} offline submission(s)...`)
 
+    const currentUserId = await getCurrentUserId();
+
     for (const submission of unsyncedSubmissions) {
       try {
-        const responses = submission.responses;
+        const userId = submission.user_id || currentUserId;
+
+        if (!userId) {
+          console.error(`Submission #${submission.id} has no user_id and no user is logged in. Skipping.`);
+          toast.warn(`Could not sync submission #${submission.id} because user is unknown. Please log in and try again.`);
+          continue;
+        }
+
+        const responses = { ...submission.responses };
         let allUploadsSuccessful = true;
 
         // Handle file uploads (if any) before submitting the survey response
@@ -40,7 +57,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
             const formData = new FormData();
             const fileName = answer instanceof File ? answer.name : `offline-upload-${questionId}.${answer.type.split("/")[1]}`;
             formData.append("file", answer, fileName);
-            formData.append("user_id", submission.user_id);
+            formData.append("user_id", userId); // Use the repaired userId
             formData.append("source", "offline-sync");
 
             const uploadResult = await uploadFile(formData);
@@ -63,7 +80,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
         const result = await submitSurveyResponse(
           submission.survey_id,
           responses,
-          { source: "offline-sync", user_id: submission.user_id }
+          { source: "offline-sync", user_id: userId } // Use the repaired userId
         )
 
         if (result.success) {
@@ -83,7 +100,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     if (remaining === 0) {
         toast.success("All offline data has been successfully synced.");
     }
-  }
+  }, [unsyncedSubmissions, isSyncing, getCurrentUserId])
 
   return (
     <>
