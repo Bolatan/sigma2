@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from "react"
 import { useLiveQuery } from "dexie-react-hooks"
 import { db } from "@/lib/db"
 import { submitSurveyResponse, uploadFile } from "@/app/surveys/actions"
-import { Toaster, toast } from "sonner"
+import { toast } from "sonner"
 import { useOnlineStatus } from "@/hooks/use-online-status"
 import { createClient } from "@/lib/supabase/client"
 
@@ -16,12 +16,6 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     () => db.submissions.where("synced").equals(0).toArray(),
     []
   )
-
-  useEffect(() => {
-    if (isOnline && unsyncedSubmissions && unsyncedSubmissions.length > 0 && !isSyncing) {
-      syncData()
-    }
-  }, [isOnline, unsyncedSubmissions, isSyncing, syncData])
 
   const getCurrentUserId = useCallback(async () => {
     const supabase = createClient();
@@ -102,10 +96,11 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     }
   }, [unsyncedSubmissions, isSyncing, getCurrentUserId])
 
-  return (
-    <>
-      <Toaster richColors />
-      {children}
-    </>
-  )
+  useEffect(() => {
+    if (isOnline && unsyncedSubmissions && unsyncedSubmissions.length > 0 && !isSyncing) {
+      syncData()
+    }
+  }, [isOnline, unsyncedSubmissions, isSyncing, syncData])
+
+  return <>{children}</>
 }
