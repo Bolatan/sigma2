@@ -6,6 +6,7 @@ import "jspdf-autotable"
 import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
+import { htmlToText } from 'html-to-text';
 
 // #region --- TYPE DEFINITIONS ---
 
@@ -60,8 +61,7 @@ interface ReportData {
 }
 
 interface EditableContent {
-  executive_summary?: string
-  recommendations?: string
+  [key: string]: string | undefined;
 }
 
 // #endregion --- TYPE DEFINITIONS ---
@@ -166,7 +166,8 @@ function addPptxSectionSlides(pptx: pptxgen, title: string, questions: QuestionD
 function addPptxContentSlide(pptx: pptxgen, title: string, content: string) {
   const slide = pptx.addSlide()
   slide.addText(title, { x: 0.5, y: 0.3, fontSize: 24, bold: true, w: "90%" })
-  slide.addText(content, { x: 0.5, y: 1.0, fontSize: 12, w: "90%", h: "75%", align: "left" })
+  const plainText = htmlToText(content);
+  slide.addText(plainText, { x: 0.5, y: 1.0, fontSize: 12, w: "90%", h: "75%", align: "left" })
 }
 
 async function createPptx(data: ReportData, sections: string[]): Promise<Blob> {
@@ -252,7 +253,10 @@ function addPdfContentSection(doc: jsPDF, title: string, content: string) {
   doc.setFontSize(18)
   doc.text(title, 14, 22)
   doc.setFontSize(12)
-  const splitContent = doc.splitTextToSize(content, 180)
+  const plainText = htmlToText(content, {
+    wordwrap: 180,
+  });
+  const splitContent = doc.splitTextToSize(plainText, 180)
   doc.text(splitContent, 14, 35)
 }
 
@@ -260,14 +264,14 @@ async function createPdf(data: ReportData, sections: string[]): Promise<Blob> {
   const doc = new jsPDF()
   addPdfTitlePage(doc, data)
 
-  sections.forEach((sectionKey) => {
-    const sectionData = data[sectionKey]
-    if (!sectionData) return
+  for (const sectionKey of sections) {
+    const sectionData = data[sectionKey];
+    if (!sectionData) continue;
 
-    const title = sectionTitleMap[sectionKey as keyof typeof sectionTitleMap] || "Unnamed Section"
+    const title = sectionTitleMap[sectionKey as keyof typeof sectionTitleMap] || "Unnamed Section";
 
-    if (sectionKey === "executive_summary" || sectionKey === "recommendations") {
-      if (typeof sectionData === "string" && sectionData.trim() !== "") {
+    if (typeof sectionData === 'string') {
+      if (sectionData.trim() !== "") {
         addPdfContentSection(doc, title, sectionData)
       }
     } else if (sectionKey === "respondent_profile" && Array.isArray(sectionData)) {
@@ -275,7 +279,7 @@ async function createPdf(data: ReportData, sections: string[]): Promise<Blob> {
     } else if (Array.isArray(sectionData)) {
       addPdfSection(doc, title, sectionData as QuestionData[])
     }
-  })
+  }
 
   return doc.output("blob")
 }
@@ -355,13 +359,12 @@ export async function generateCustomReport(
     const supabase = createClient()
     const reportData = await getCustomReportData(supabase, surveyId, sections)
 
-    // Add editable content to reportData if provided and selected
-    if (sections.includes("executive_summary") && editableContent.executive_summary) {
-      reportData.executive_summary = editableContent.executive_summary
-    }
-    if (sections.includes("recommendations") && editableContent.recommendations) {
-      reportData.recommendations = editableContent.recommendations
-    }
+    // Overwrite fetched data with editable content where provided
+    sections.forEach(sectionKey => {
+      if (editableContent[sectionKey]) {
+        reportData[sectionKey] = editableContent[sectionKey];
+      }
+    });
 
     if (
       !reportData ||
