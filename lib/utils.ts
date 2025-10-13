@@ -22,6 +22,7 @@ export const sectionTitleMap: { [key: string]: string } = {
   trade_customer_lifecycle_support: "Trade Customer Lifecycle & Support",
   drivers_of_purchase: "Drivers of Purchase",
   marketing_channels_awareness: "Marketing Channels & Awareness Sources",
+  raw_responses: "Raw Responses",
 };
 
 export const reportTypeToSectionsMap: { [key: string]: string[] } = {
