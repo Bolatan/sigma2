@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, Survey, Submission } from '@/lib/db';
+import { db, Submission } from '@/lib/db';
 import { useRouter } from 'next/navigation';
+import { createClient } from '@/lib/supabase/client';
 
 export function useOfflineSurvey(surveyId: string) {
   const router = useRouter();
@@ -50,8 +51,18 @@ export function useOfflineSurvey(surveyId: string) {
 
     setIsSubmitting(true);
     try {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+
+      if (!user) {
+        setError("You must be logged in to submit a survey.");
+        setIsSubmitting(false);
+        return;
+      }
+
       const submission: Submission = {
         survey_id: survey.id,
+        user_id: user.id,
         responses,
         created_at: new Date(),
         synced: false,

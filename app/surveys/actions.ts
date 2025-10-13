@@ -49,13 +49,19 @@ export async function submitSurveyResponse(
     data: { user },
   } = await supabase.auth.getUser()
 
+  const userId = respondentData?.user_id || user?.id
+
+  if (!userId) {
+    return { success: false, error: "User ID is missing. Cannot submit response." }
+  }
+
   // 1. Create a survey_response record
   const { data: surveyResponse, error: surveyResponseError } = await supabase
     .from("survey_responses")
     .insert({
       survey_id: surveyId,
-      user_id: user?.id,
-      respondent_email: user?.email, // Or from responses if there's an email question
+      user_id: userId,
+      respondent_email: user?.email, // This might need adjustment for offline
       respondent_data: respondentData,
     })
     .select()

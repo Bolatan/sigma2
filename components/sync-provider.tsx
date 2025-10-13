@@ -62,7 +62,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
         const result = await submitSurveyResponse(
           submission.survey_id,
           responses,
-          { source: "offline-sync" }
+          { source: "offline-sync", user_id: submission.user_id }
         )
 
         if (result.success) {
