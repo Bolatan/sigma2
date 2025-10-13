@@ -5,10 +5,17 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts"
-import { Download, Share2, ArrowLeft, Users, Clock, Target } from "lucide-react"
+import { Download, Share2, ArrowLeft, Users, Clock, Target, MoreVertical } from "lucide-react"
 import Link from "next/link"
-
 import { useState } from "react"
+import { useUserRole } from "@/hooks/use-user-role"
+import { useReportExport } from "@/hooks/use-report-export"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { ShareSurveyDialog } from "./share-survey-dialog"
 
 interface SurveyResultsProps {
@@ -43,9 +50,36 @@ const COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#00ff00", "#ff00ff"
 
 export function SurveyResults({ survey }: SurveyResultsProps) {
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false)
+  const { role } = useUserRole()
+  const { exportReport, isExporting } = useReportExport()
+
   const totalResponses = survey.survey_responses.length
   const completedResponses = survey.survey_responses.filter((r) => r.completed_at).length
   const completionRate = totalResponses > 0 ? (completedResponses / totalResponses) * 100 : 0
+
+  const handleExport = (format: "pdf" | "pptx" | "excel") => {
+    // For now, we'll export all sections. This can be customized later.
+    const allSections = [
+      "study_overview",
+      "respondent_profile",
+      "brand_awareness_perception",
+      "brand_usage_purchase_behavior",
+      "customer_satisfaction_loyalty",
+      "challenges_improvement_opportunities",
+      "outlet_dynamics",
+      "product_stocking_restocking",
+      "supply_methods_barriers",
+      "trade_margins_pricing",
+      "trade_customer_lifecycle_support",
+      "drivers_of_purchase",
+      "marketing_channels_awareness",
+      "executive_summary",
+      "recommendations",
+    ]
+    exportReport({ surveyId: survey.id, sections: allSections, format, editableContent: {} })
+  }
+
+  const dashboardUrl = role === "admin" ? "/admin" : role === "agent" ? "/agent" : "/client"
 
   // Process question results
   const questionResults = survey.questions.map((question) => {
@@ -77,7 +111,7 @@ export function SurveyResults({ survey }: SurveyResultsProps) {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               <Button variant="ghost" size="sm" asChild>
-                <Link href="/client">
+                <Link href={dashboardUrl}>
                   <ArrowLeft className="w-4 h-4 mr-2" />
                   Back to Dashboard
                 </Link>
@@ -88,10 +122,26 @@ export function SurveyResults({ survey }: SurveyResultsProps) {
               </div>
             </div>
             <div className="flex gap-2">
-              <Button variant="outline">
-                <Download className="w-4 h-4 mr-2" />
-                Export Results
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" disabled={isExporting}>
+                    <Download className="w-4 h-4 mr-2" />
+                    {isExporting ? "Exporting..." : "Export Results"}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => handleExport("pdf")}>
+                    Export as PDF
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handleExport("pptx")}>
+                    Export as PPTX
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handleExport("excel")}>
+                    Export as Excel
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+
               <Button variant="outline" onClick={() => setIsShareDialogOpen(true)} disabled={!survey.team_id}>
                 <Share2 className="w-4 h-4 mr-2" />
                 Share Report
