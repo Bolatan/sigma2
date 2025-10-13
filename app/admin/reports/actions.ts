@@ -7,7 +7,7 @@ import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
 import path from "path"
-import { htmlToText } from "html-to-text"
+const { htmlToText } = require("html-to-text")
 
 // #region --- TYPE DEFINITIONS ---
 
