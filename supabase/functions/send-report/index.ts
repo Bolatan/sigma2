@@ -43,9 +43,9 @@ serve(async (req) => {
         status: 400,
       })
     }
-     if (!RESEND_API_KEY) {
-      console.error("RESEND_API_KEY is not set.")
-      throw new Error("Server configuration error: Email API key is missing.")
+     if (!RESEND_API_KEY || !RESEND_FROM_EMAIL) {
+      console.error("RESEND_API_KEY or RESEND_FROM_EMAIL is not set.")
+      throw new Error("Server configuration error: Email environment variables are missing.")
     }
 
     // Construct email body
