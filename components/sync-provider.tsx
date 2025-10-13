@@ -17,12 +17,6 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     []
   )
 
-  useEffect(() => {
-    if (isOnline && unsyncedSubmissions && unsyncedSubmissions.length > 0 && !isSyncing) {
-      syncData()
-    }
-  }, [isOnline, unsyncedSubmissions, isSyncing, syncData])
-
   const getCurrentUserId = useCallback(async () => {
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
@@ -100,7 +94,13 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     if (remaining === 0) {
         toast.success("All offline data has been successfully synced.");
     }
-  }, [unsyncedSubmissions, isSyncing, getCurrentUserId])
+  }, [unsyncedSubmissions, isSyncing, getCurrentUserId, uploadFile, submitSurveyResponse]);
+
+  useEffect(() => {
+    if (isOnline && unsyncedSubmissions && unsyncedSubmissions.length > 0 && !isSyncing) {
+      syncData()
+    }
+  }, [isOnline, unsyncedSubmissions, isSyncing, syncData]);
 
   return (
     <>
