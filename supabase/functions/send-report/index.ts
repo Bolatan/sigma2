@@ -6,13 +6,13 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 // 3. The 'from' email address MUST be from a domain you have verified with Resend.
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY")
+const RESEND_FROM_EMAIL = Deno.env.get("RESEND_FROM_EMAIL")
 const RESEND_API_URL = "https://api.resend.com/emails"
-// IMPORTANT: Replace this with your own verified sender email address.
-const SENDER_EMAIL = "reports@marketingsurvey.com"
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
 }
 
 serve(async (req) => {
@@ -67,7 +67,7 @@ serve(async (req) => {
         "Authorization": `Bearer ${RESEND_API_KEY}`,
       },
       body: JSON.stringify({
-        from: `Marketing Survey Reports <${SENDER_EMAIL}>`,
+        from: RESEND_FROM_EMAIL,
         to: recipients,
         subject: `Your Report: ${reportTitle}`,
         html: emailHtml,

@@ -152,8 +152,7 @@ export function SurveyResults({ survey }: SurveyResultsProps) {
       </div>
 
       <ShareSurveyDialog
-        surveyId={survey.id}
-        teamId={survey.team_id}
+        survey={survey}
         isOpen={isShareDialogOpen}
         onOpenChange={setIsShareDialogOpen}
       />

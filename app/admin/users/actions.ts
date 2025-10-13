@@ -88,20 +88,6 @@ export async function createUser(formData: FormData) {
   }
 }
 
-export async function getAgents() {
-  const supabase = createClient()
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("id, full_name, email")
-    .eq("role", "agent")
-
-  if (error) {
-    return { error: error.message }
-  }
-
-  return { data }
-}
-
 export async function getUsers() {
   const supabase = createClient()
 

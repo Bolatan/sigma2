@@ -153,29 +153,3 @@ export async function getSurvey(surveyId: string) {
 
   return survey
 }
-
-export async function shareSurvey(surveyId: string, agentIds: string[]) {
-  const supabase = createServiceRoleClient()
-  if (!supabase) {
-    return { success: false, error: "Supabase client not initialized" }
-  }
-
-  try {
-    const notifications = agentIds.map(async (agentId) => {
-      const { data, error } = await supabase.functions.invoke("send-notification", {
-        body: { surveyId, agentId },
-      })
-
-      if (error) {
-        throw new Error(`Failed to send notification to agent ${agentId}: ${error.message}`)
-      }
-      return data
-    })
-
-    await Promise.all(notifications)
-
-    return { success: true, message: "Survey shared successfully." }
-  } catch (error: any) {
-    return { success: false, error: error.message }
-  }
-}

@@ -9,12 +9,11 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
-import { Plus, Trash2, GripVertical, Save, Eye, ArrowLeft, Share2 } from "lucide-react"
+import { Plus, Trash2, GripVertical, Save, Eye, ArrowLeft } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd"
 import { saveSurvey as saveSurveyAction } from "@/app/admin/surveys/actions"
 import { createClient } from "@/lib/supabase/client"
-import { SurveyShare } from "./survey-share"
 
 // Keep the existing Question interface
 interface Question {
@@ -234,7 +233,6 @@ export function SurveyBuilder({ initialData }: SurveyBuilderProps) {
               </div>
             </div>
             <div className="flex gap-2">
-              {isEditMode && initialData?.id && <SurveyShare surveyId={initialData.id} />}
               <Button variant="outline" onClick={() => saveSurvey("draft")} disabled={saving}>
                 <Save className="w-4 h-4 mr-2" />
                 Save Draft
