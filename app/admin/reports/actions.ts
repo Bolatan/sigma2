@@ -1,11 +1,13 @@
 "use server"
 
 import { createClient } from "@/lib/supabase/server"
+import { createClient } from "@/lib/supabase/server"
 import jsPDF from "jspdf"
 import "jspdf-autotable"
 import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
+import path from "path"
 
 // #region --- TYPE DEFINITIONS ---
 
@@ -172,12 +174,13 @@ function addPptxContentSlide(pptx: pptxgen, title: string, content: string) {
 async function createPptx(data: ReportData, sections: string[]): Promise<Blob> {
   const pptx = new pptxgen()
   pptx.layout = "LAYOUT_WIDE"
+  const logoPath = path.join(process.cwd(), "public", "logo.png")
 
   // Master slide branding
   pptx.defineSlideMaster({
     title: "MASTER_SLIDE",
     background: { color: "FFFFFF" },
-    objects: [{ image: { path: "public/logo.png", x: "90%", y: "90%", w: "8%", h: "8%" } }],
+    objects: [{ image: { path: logoPath, x: "90%", y: "90%", w: "8%", h: "8%" } }],
   })
 
   addPptxTitleSlide(pptx, data)
