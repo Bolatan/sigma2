@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { RichTextEditor } from "./rich-text-editor";
 import { createClient } from "@/lib/supabase/client";
 import { generateCustomReport } from "../actions";
 import { getReportConfiguration } from "@/app/admin/settings/actions";
@@ -52,6 +53,7 @@ export function ReportForm({ closeDialog }: { closeDialog: () => void }) {
   const [selectedSurvey, setSelectedSurvey] = useState<SurveyWithCompany | null>(null);
   const [isFetchingConfig, setIsFetchingConfig] = useState(false);
   const [isGenerating, startTransition] = useTransition();
+  const [editableContent, setEditableContent] = useState<{[key: string]: string}>({});
   const supabase = createClient();
 
   useEffect(() => {
@@ -108,7 +110,7 @@ export function ReportForm({ closeDialog }: { closeDialog: () => void }) {
   const onSubmit = (values: ReportFormValues) => {
     startTransition(async () => {
         toast.info("Generating report... This may take a moment.");
-        const result = await generateCustomReport(values.surveyId, values.sections, values.reportType);
+        const result = await generateCustomReport(values.surveyId, values.sections, values.reportType, editableContent);
 
         if (result.error) {
             toast.error(`Failed to generate report: ${result.error}`);
@@ -252,6 +254,24 @@ export function ReportForm({ closeDialog }: { closeDialog: () => void }) {
                 </FormItem>
                 )}
             />
+        )}
+
+        {form.watch("sections").length > 0 && (
+          <div className="space-y-4 pt-4">
+            <h3 className="text-lg font-medium">Editable Content</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[40vh] overflow-y-auto p-1">
+                {form.watch("sections").map((sectionKey) => (
+                    <div key={sectionKey} className="space-y-2">
+                        <FormLabel>{sectionTitleMap[sectionKey]}</FormLabel>
+                        <RichTextEditor
+                            placeholder={`Enter content for ${sectionTitleMap[sectionKey]}...`}
+                            value={editableContent[sectionKey] || ''}
+                            onChange={(value) => setEditableContent(prev => ({...prev, [sectionKey]: value}))}
+                        />
+                    </div>
+                ))}
+            </div>
+          </div>
         )}
 
         <div className="flex justify-end gap-2 pt-4">
