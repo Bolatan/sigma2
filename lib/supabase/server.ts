@@ -38,19 +38,24 @@ export const createClient = () => {
 
 // This function is used for fetching global data where no user session is involved.
 export const createServiceRoleClient = () => {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+
+  if (!supabaseUrl || !serviceRoleKey) {
+    console.warn(
+      "Supabase URL or Service Role Key is not set. Service client could not be created."
+    )
+    return null
+  }
   // IMPORTANT: This client bypasses RLS and should be used with caution.
   // It's intended for server-side operations where admin privileges are required.
-  return createClientJS(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    {
-      auth: {
-        // This client should not be used for user-facing operations, so we disable
-        // auto-refreshing the token.
-        autoRefreshToken: false,
-        // We also don't want to persist the session on the server.
-        persistSession: false,
-      },
-    }
-  )
+  return createClientJS(supabaseUrl, serviceRoleKey, {
+    auth: {
+      // This client should not be used for user-facing operations, so we disable
+      // auto-refreshing the token.
+      autoRefreshToken: false,
+      // We also don't want to persist the session on the server.
+      persistSession: false,
+    },
+  })
 }
