@@ -1,7 +1,6 @@
 "use server"
 
 import { createClient } from "@/lib/supabase/server"
-import { createClient } from "@/lib/supabase/server"
 import jsPDF from "jspdf"
 import "jspdf-autotable"
 import pptxgen from "pptxgenjs"
