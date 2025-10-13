@@ -7,10 +7,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import { Download, Loader2 } from "lucide-react"
 import { generateCustomReport } from "@/app/admin/reports/actions"
 import { sectionTitleMap } from "@/lib/utils"
+import { RichTextEditor } from "./rich-text-editor"
 
 interface Survey {
   id: string
@@ -26,9 +26,9 @@ export function ReportGenerator() {
   const [isGenerating, setIsGenerating] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Editable content states
-  const [executiveSummary, setExecutiveSummary] = useState("")
-  const [recommendations, setRecommendations] = useState("")
+  const [editableContent, setEditableContent] = useState<Record<string, string>>(
+    Object.keys(sectionTitleMap).reduce((acc, key) => ({ ...acc, [key]: "" }), {}),
+  )
 
   useEffect(() => {
     const fetchSurveys = async () => {
@@ -45,8 +45,12 @@ export function ReportGenerator() {
 
   const handleSectionToggle = (section: string) => {
     setSelectedSections((prev) =>
-      prev.includes(section) ? prev.filter((s) => s !== section) : [...prev, section]
+      prev.includes(section) ? prev.filter((s) => s !== section) : [...prev, section],
     )
+  }
+
+  const handleContentChange = (section: string, content: string) => {
+    setEditableContent((prev) => ({ ...prev, [section]: content }))
   }
 
   const handleGenerateReport = async (format: "pptx" | "pdf" | "excel") => {
@@ -63,17 +67,7 @@ export function ReportGenerator() {
     setError(null)
 
     try {
-      const editableContent = {
-        executive_summary: executiveSummary,
-        recommendations: recommendations,
-      }
-
-      const result = await generateCustomReport(
-        selectedSurvey,
-        selectedSections,
-        format,
-        editableContent,
-      )
+      const result = await generateCustomReport(selectedSurvey, selectedSections, format, editableContent)
 
       if (result.error) {
         throw new Error(result.error)
@@ -136,7 +130,10 @@ export function ReportGenerator() {
                   checked={selectedSections.includes(sectionKey)}
                   onCheckedChange={() => handleSectionToggle(sectionKey)}
                 />
-                <Label htmlFor={sectionKey} className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+                <Label
+                  htmlFor={sectionKey}
+                  className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                >
                   {sectionTitleMap[sectionKey as keyof typeof sectionTitleMap]}
                 </Label>
               </div>
@@ -146,41 +143,29 @@ export function ReportGenerator() {
 
         {/* Step 3: Add Custom Content */}
         <div className="space-y-4">
-           <div>
+          <div>
             <Label className="font-bold">Step 3: Add Custom Content (Optional)</Label>
             <p className="text-sm text-muted-foreground">
               Provide an executive summary and recommendations to be included in the report.
             </p>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="executive-summary">Executive Summary</Label>
-            <Textarea
-              id="executive-summary"
-              placeholder="Enter the key highlights and topline insights..."
-              value={executiveSummary}
-              onChange={(e) => setExecutiveSummary(e.target.value)}
-              className="min-h-[120px]"
-            />
-          </div>
-           <div className="space-y-2">
-            <Label htmlFor="recommendations">Recommendations</Label>
-            <Textarea
-              id="recommendations"
-              placeholder="Enter strategic actions based on the key insights..."
-              value={recommendations}
-              onChange={(e) => setRecommendations(e.target.value)}
-              className="min-h-[120px]"
-            />
-          </div>
+          {allSections.map((sectionKey) => (
+            <div key={sectionKey} className="space-y-2">
+              <Label htmlFor={sectionKey}>{sectionTitleMap[sectionKey as keyof typeof sectionTitleMap]}</Label>
+              <RichTextEditor
+                value={editableContent[sectionKey]}
+                onChange={(content) => handleContentChange(sectionKey, content)}
+                placeholder={`Enter content for ${sectionTitleMap[sectionKey as keyof typeof sectionTitleMap]}...`}
+              />
+            </div>
+          ))}
         </div>
 
         {/* Step 4: Generate Report */}
         <div className="space-y-4">
-           <div>
+          <div>
             <Label className="font-bold">Step 4: Generate Report</Label>
-             <p className="text-sm text-muted-foreground">
-              Click to download your customized report.
-            </p>
+            <p className="text-sm text-muted-foreground">Click to download your customized report.</p>
           </div>
           {error && <p className="text-sm text-red-500">{error}</p>}
           <div className="flex flex-wrap gap-2">
@@ -189,7 +174,11 @@ export function ReportGenerator() {
               disabled={isGenerating || !selectedSurvey}
               className="min-w-[120px]"
             >
-              {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+              {isGenerating ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="mr-2 h-4 w-4" />
+              )}
               PPTX
             </Button>
             <Button
@@ -197,7 +186,11 @@ export function ReportGenerator() {
               disabled={isGenerating || !selectedSurvey}
               className="min-w-[120px]"
             >
-              {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+              {isGenerating ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="mr-2 h-4 w-4" />
+              )}
               PDF
             </Button>
             <Button
@@ -205,7 +198,11 @@ export function ReportGenerator() {
               disabled={isGenerating || !selectedSurvey}
               className="min-w-[120px]"
             >
-              {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+              {isGenerating ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="mr-2 h-4 w-4" />
+              )}
               Excel
             </Button>
           </div>
