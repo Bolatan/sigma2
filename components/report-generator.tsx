@@ -149,7 +149,7 @@ export function ReportGenerator() {
               Provide an executive summary and recommendations to be included in the report.
             </p>
           </div>
-          {allSections.map((sectionKey) => (
+          {selectedSections.map((sectionKey) => (
             <div key={sectionKey} className="space-y-2">
               <Label htmlFor={sectionKey}>{sectionTitleMap[sectionKey as keyof typeof sectionTitleMap]}</Label>
               <RichTextEditor
