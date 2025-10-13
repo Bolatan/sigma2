@@ -107,7 +107,7 @@ export function ChartsModule() {
     // For simplicity, we are doing the aggregation on the client-side here.
     const { data: responses, error } = await supabase
       .from("survey_responses")
-      .select("created_at, question_responses ( answer_text, answer_data, questions (question_text, question_type) )")
+      .select("started_at, question_responses ( answer_text, answer_data, questions (question_text, question_type) )")
       .eq("survey_id", surveyId)
 
     if (error) {
@@ -119,7 +119,7 @@ export function ChartsModule() {
     // --- Data Aggregation Logic ---
     const responseCount = responses.length
     const responsesByDate = responses
-      .map((r) => new Date(r.created_at).toISOString().split("T")[0])
+      .map((r) => new Date(r.started_at).toISOString().split("T")[0])
       .reduce((acc, date) => {
         acc[date] = (acc[date] || 0) + 1
         return acc
