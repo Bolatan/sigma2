@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -166,6 +165,9 @@ export function SurveyBuilder({ initialData }: SurveyBuilderProps) {
     setQuestions(items)
   }
 
+import { saveSurvey as saveSurveyAction } from "@/app/admin/surveys/actions"
+
+// ... inside the component ...
   const saveSurvey = async (status: "draft" | "active" = "draft") => {
     if (!survey.title.trim()) {
       alert("Please enter a survey title")
@@ -173,85 +175,39 @@ export function SurveyBuilder({ initialData }: SurveyBuilderProps) {
     }
 
     setSaving(true)
-    const supabase = createClient()
+
+    const surveyData = {
+      id: isEditMode ? initialData.id : undefined,
+      title: survey.title,
+      description: survey.description,
+      status,
+      project_id: selectedProjectId,
+      team_id: selectedTeamId,
+    }
+
+    // The questions need to have their ephemeral IDs removed
+    const questionsToSave = questions.map(
+      ({ id, ...rest }) => rest
+    )
 
     try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (!user) throw new Error("User not authenticated")
+      const result = await saveSurveyAction(surveyData, questionsToSave)
 
-      let surveyId: string
-
-      if (isEditMode) {
-        // Update existing survey
-        const { data: updatedSurveyData, error: surveyUpdateError } = await supabase
-          .from("surveys")
-          .update({
-            title: survey.title,
-            description: survey.description,
-            status,
-            project_id: selectedProjectId,
-            team_id: selectedTeamId,
-          })
-          .eq("id", initialData.id)
-          .select()
-          .single()
-
-        if (surveyUpdateError) throw surveyUpdateError
-        surveyId = updatedSurveyData.id
-
-        // Overwrite questions for simplicity. A more complex implementation
-        // could diff the questions to only update/insert/delete what's changed.
-        const { error: deleteError } = await supabase.from("questions").delete().eq("survey_id", surveyId)
-        if (deleteError) throw deleteError
+      if (result.success && result.surveyId) {
+        // Redirect to the edit page. router.refresh() is important to refetch server-side props.
+        if (userRole === "admin" && status === "active") {
+          router.push("/admin")
+          router.refresh()
+        } else {
+          router.push(`/surveys/${result.surveyId}/edit`)
+          router.refresh()
+        }
       } else {
-        // Create new survey
-        const { data: newSurveyData, error: surveyInsertError } = await supabase
-          .from("surveys")
-          .insert({
-            title: survey.title,
-            description: survey.description,
-            status,
-            project_id: selectedProjectId,
-            team_id: selectedTeamId,
-            agent_id: user.id,
-            created_by: user.id,
-          })
-          .select()
-          .single()
-
-        if (surveyInsertError) throw surveyInsertError
-        surveyId = newSurveyData.id
+        throw new Error(result.message || "An unknown error occurred.")
       }
-
-      // Insert questions for both create and update
-      if (questions.length > 0) {
-        const questionsToInsert = questions.map((q, index) => ({
-          survey_id: surveyId,
-          question_text: q.question_text,
-          question_type: q.question_type,
-          options: q.options,
-          required: q.required,
-          settings: q.settings,
-          order_index: index,
-        }))
-
-        const { error: questionsError } = await supabase.from("questions").insert(questionsToInsert)
-        if (questionsError) throw questionsError
-      }
-
-      // Redirect to the edit page. router.refresh() is important to refetch server-side props.
-      if (userRole === "admin" && status === "active") {
-        router.push("/admin")
-        router.refresh()
-      } else {
-        router.push(`/surveys/${surveyId}/edit`)
-        router.refresh()
-      }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error saving survey:", error)
-      alert("Error saving survey. Please try again.")
+      alert(`Error saving survey: ${error.message}`)
     } finally {
       setSaving(false)
     }
