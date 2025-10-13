@@ -21,6 +21,7 @@ export interface Question {
 export interface Submission {
   id?: number; // Auto-incremented primary key
   survey_id: string;
+  user_id: string; // Add user_id to the submission
   responses: Record<string, any>;
   created_at: Date;
   synced: boolean;
