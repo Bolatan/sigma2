@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
-export async function uploadFile(formData: FormData): Promise<{ success: boolean; file_url?: string; error?: any }> {
+export async function uploadFile(formData: FormData): Promise<{ success: boolean; file_url?: string; error?: string }> {
   const supabase = createClient()
   const file = formData.get("file") as File
 
@@ -28,7 +28,7 @@ export async function uploadFile(formData: FormData): Promise<{ success: boolean
 
   if (error) {
     console.error("Error uploading file:", error)
-    return { success: false, error }
+    return { success: false, error: error.message }
   }
 
   const {

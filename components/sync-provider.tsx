@@ -46,8 +46,9 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
             if (uploadResult.success && uploadResult.file_url) {
               responses[questionId] = uploadResult.file_url
             } else {
-              console.error("Failed to upload file for question:", questionId, uploadResult.error)
-              toast.error(`Failed to upload a file for submission #${submission.id}.`)
+              const errorMessage = uploadResult.error || "An unknown error occurred"
+              console.error(`Failed to upload file for question ${questionId}:`, errorMessage)
+              toast.error(`Upload failed for submission #${submission.id}: ${errorMessage}`)
               allUploadsSuccessful = false
               break // Exit the loop for this submission
             }
