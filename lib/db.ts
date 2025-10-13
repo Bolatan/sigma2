@@ -37,10 +37,10 @@ class OfflineDB extends Dexie {
 
   constructor() {
     super('OfflineSurveyDB');
-    this.version(1).stores({
+    this.version(2).stores({
       surveys: 'id, title',
       questions: 'id, survey_id',
-      submissions: '++id, survey_id, synced',
+      submissions: '++id, survey_id, user_id, synced',
     });
   }
 }
