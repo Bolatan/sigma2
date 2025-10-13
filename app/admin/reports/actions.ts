@@ -7,6 +7,7 @@ import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
 import path from "path"
+import { htmlToText } from "html-to-text"
 
 // #region --- TYPE DEFINITIONS ---
 
@@ -166,7 +167,7 @@ function addPptxSectionSlides(pptx: pptxgen, title: string, questions: QuestionD
 function addPptxContentSlide(pptx: pptxgen, title: string, content: string) {
   const slide = pptx.addSlide()
   slide.addText(title, { x: 0.5, y: 0.3, fontSize: 24, bold: true, w: "90%" })
-  const plainText = htmlToText(content);
+  const plainText = htmlToText(content)
   slide.addText(plainText, { x: 0.5, y: 1.0, fontSize: 12, w: "90%", h: "75%", align: "left" })
 }
 
@@ -184,9 +185,9 @@ async function createPptx(data: ReportData, sections: string[]): Promise<Blob> {
 
   addPptxTitleSlide(pptx, data)
 
-  sections.forEach((sectionKey) => {
+  for (const sectionKey of sections) {
     const sectionData = data[sectionKey]
-    if (!sectionData) return
+    if (!sectionData) continue
 
     const title = sectionTitleMap[sectionKey as keyof typeof sectionTitleMap] || "Unnamed Section"
 
@@ -199,7 +200,7 @@ async function createPptx(data: ReportData, sections: string[]): Promise<Blob> {
     } else if (Array.isArray(sectionData)) {
       addPptxSectionSlides(pptx, title, sectionData as QuestionData[])
     }
-  })
+  }
 
   return pptx.write("blob")
 }
@@ -256,7 +257,7 @@ function addPdfContentSection(doc: jsPDF, title: string, content: string) {
   doc.setFontSize(12)
   const plainText = htmlToText(content, {
     wordwrap: 180,
-  });
+  })
   const splitContent = doc.splitTextToSize(plainText, 180)
   doc.text(splitContent, 14, 35)
 }
@@ -266,12 +267,12 @@ async function createPdf(data: ReportData, sections: string[]): Promise<Blob> {
   addPdfTitlePage(doc, data)
 
   for (const sectionKey of sections) {
-    const sectionData = data[sectionKey];
-    if (!sectionData) continue;
+    const sectionData = data[sectionKey]
+    if (!sectionData) continue
 
-    const title = sectionTitleMap[sectionKey as keyof typeof sectionTitleMap] || "Unnamed Section";
+    const title = sectionTitleMap[sectionKey as keyof typeof sectionTitleMap] || "Unnamed Section"
 
-    if (typeof sectionData === 'string') {
+    if (typeof sectionData === "string") {
       if (sectionData.trim() !== "") {
         addPdfContentSection(doc, title, sectionData)
       }
@@ -323,9 +324,9 @@ async function createExcel(data: ReportData, sections: string[]): Promise<string
   }
 
   // Data Sheets
-  sections.forEach((sectionKey) => {
+  for (const sectionKey of sections) {
     const sectionData = data[sectionKey]
-    if (!sectionData) return
+    if (!sectionData) continue
 
     const title = sectionTitleMap[sectionKey as keyof typeof sectionTitleMap] || "Unnamed Section"
 
@@ -336,7 +337,7 @@ async function createExcel(data: ReportData, sections: string[]): Promise<string
     } else if (Array.isArray(sectionData)) {
       addExcelSheet(workbook, title, sectionData as QuestionData[])
     }
-  })
+  }
 
   return XLSX.write(workbook, { bookType: "xlsx", type: "base64" })
 }
