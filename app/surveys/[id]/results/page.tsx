@@ -37,7 +37,18 @@ export default async function SurveyResultsPage({
     .eq("id", params.id)
     .single()
 
-  if (error || !survey) {
+  if (error) {
+    // Differentiate between a survey that doesn't exist and other errors.
+    if (error.code === "PGRST116") {
+      notFound()
+    }
+    // For other errors, you might want to show a generic error page
+    // or log the error, but for now, we'll treat them as not found too.
+    console.error("Error fetching survey:", error)
+    notFound()
+  }
+
+  if (!survey) {
     notFound()
   }
 
