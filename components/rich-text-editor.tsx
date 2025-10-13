@@ -12,7 +12,7 @@ export function RichTextEditor({ value, onChange, placeholder }: RichTextEditorP
   return (
     <div className="bg-background">
       <Editor
-        apiKey="no-api-key"
+        apiKey={process.env.NEXT_PUBLIC_TINYMCE_API_KEY || "no-api-key"}
         value={value}
         onEditorChange={onChange}
         init={{
