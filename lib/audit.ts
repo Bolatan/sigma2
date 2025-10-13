@@ -1,20 +1,24 @@
-import { cookies } from "next/headers"
-import { createServiceRoleClient } from "./supabase/server"
+import { createClient, createServiceRoleClient } from "./supabase/server"
 
 export async function logAdminAction(
   action: string,
   details?: Record<string, any>
 ) {
   try {
-    const supabase = createServiceRoleClient()
+    // Use the standard client to get the user from the session
+    const supabase = createClient()
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
 
-    const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
       console.warn("Cannot log admin action: no user authenticated.")
       return
     }
 
-    const { error } = await supabase.from("audit_log").insert({
+    // Use the service role client to insert into the audit_log table
+    const supabaseAdmin = createServiceRoleClient()
+    const { error } = await supabaseAdmin.from("audit_log").insert({
       user_id: user.id,
       action,
       details,
