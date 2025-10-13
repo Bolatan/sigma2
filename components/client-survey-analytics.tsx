@@ -100,7 +100,7 @@ export function ClientSurveyAnalytics({ surveyId }: ClientSurveyAnalyticsProps) 
         .select(
           `
           id,
-          created_at,
+          started_at,
           completed_at,
           question_responses (
             question_id,
@@ -128,7 +128,7 @@ export function ClientSurveyAnalytics({ surveyId }: ClientSurveyAnalyticsProps) 
 
         // Group responses by day
         const responsesByDay = responses.reduce((acc: Record<string, number>, response) => {
-          const date = new Date(response.created_at).toLocaleDateString()
+          const date = new Date(response.started_at).toLocaleDateString()
           acc[date] = (acc[date] || 0) + 1
           return acc
         }, {})
