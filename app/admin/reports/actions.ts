@@ -295,15 +295,41 @@ function addPdfSection(doc: jsPDF, title: string, questions: QuestionData[]) {
     doc.text(q.question, 14, y, { maxWidth: 180 })
     y += 8
 
-    const tableBody = q.answers.map((ans) => [ans.answer, ans.count, `${ans.percentage}%`])
-    doc.autoTable({
-      startY: y,
-      head: [["Answer", "Count", "Percentage"]],
-      body: tableBody,
-      theme: "striped",
-      headStyles: { fillColor: [41, 128, 185] },
-    })
-    y = (doc as any).lastAutoTable.finalY + 15
+    if (q.answers.length === 0) {
+      doc.setFontSize(10)
+      doc.text("(No responses for this question)", 14, y)
+      y += 15
+      return // continue to next question
+    }
+
+    // The data from the RPC might not match the strict `Answer` type.
+    // We check for the existence of `count` to determine if it's quantitative.
+    // eslint-disable-next-line no-prototype-builtins
+    const isQuantitative = q.answers[0].hasOwnProperty("count")
+
+    if (isQuantitative) {
+      const tableBody = q.answers.map((ans) => [ans.answer, ans.count, `${ans.percentage}%`])
+      doc.autoTable({
+        startY: y,
+        head: [["Answer", "Count", "Percentage"]],
+        body: tableBody,
+        theme: "striped",
+        headStyles: { fillColor: [41, 128, 185] },
+      })
+      y = (doc as any).lastAutoTable.finalY + 15
+    } else {
+      // It's qualitative data. The `answers` array could contain strings or objects like { answer: "..." }.
+      // We handle both cases by checking for `ans.answer` first, falling back to `ans` itself.
+      const tableBody = q.answers.map((ans: any) => [ans.answer || ans])
+      doc.autoTable({
+        startY: y,
+        head: [["Response"]],
+        body: tableBody,
+        theme: "striped",
+        headStyles: { fillColor: [41, 128, 185] },
+      })
+      y = (doc as any).lastAutoTable.finalY + 15
+    }
   })
 }
 
