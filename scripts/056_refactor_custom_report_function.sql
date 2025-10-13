@@ -114,7 +114,8 @@ BEGIN
         WHERE section_key = ANY(p_sections) OR ('other_insights' = ANY(p_sections) AND section_key = 'other_insights')
         GROUP BY section_key
     )
-    SELECT COALESCE(jsonb_object_agg(section_key, section_data), '{}'::jsonb)
+    -- Merge the aggregated question data into the main report object
+    SELECT final_report_data || COALESCE(jsonb_object_agg(section_key, section_data), '{}'::jsonb)
     INTO final_report_data
     FROM sections_json;
 
