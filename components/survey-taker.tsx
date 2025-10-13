@@ -66,19 +66,20 @@ export function SurveyTaker({ survey }: SurveyTakerProps) {
 
       try {
         const result = await uploadFile(formData)
-        if (result.success && result.url) {
+        if (result.success && result.file_url) {
           setResponses((prev) => ({
             ...prev,
-            [questionId]: result.url,
+            [questionId]: result.file_url,
           }))
         } else {
           throw new Error(result.error || "File upload failed")
         }
-      } catch (error) {
-        console.error("Upload error:", error)
+      } catch (error: any) {
+        const errorMessage = error.message || "File upload failed. Please try again."
+        console.error("Upload error:", errorMessage)
         setErrors((prev) => ({
           ...prev,
-          [questionId]: "File upload failed. Please try again.",
+          [questionId]: errorMessage,
         }))
       } finally {
         setUploading((prev) => ({ ...prev, [questionId]: false }))
