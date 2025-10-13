@@ -24,7 +24,7 @@ export default async function SurveyResultsPage({
       ),
       survey_responses (
         id,
-        created_at,
+        started_at,
         completed_at,
         question_responses (
           question_id,
