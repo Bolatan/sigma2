@@ -39,8 +39,9 @@ interface SurveyResultsProps {
       completed_at: string
       question_responses: Array<{
         question_id: string
-        answer_text: string
+        answer_text: string | null
         answer_data: any
+        file_url: string | null
       }>
     }>
   }
@@ -98,15 +99,15 @@ export function SurveyResults({ survey }: SurveyResultsProps) {
 
     if (isQualitative) {
       const individualResponses = responses
-        .map(response => response.answer_text)
-        .filter((text): text is string => !!text);
+        .map(response => response.file_url || response.answer_text)
+        .filter((res): res is string => !!res);
 
       return {
         ...question,
         responses: responses.length,
         isQualitative: true,
         individualResponses,
-        answerData: [], // Ensure answerData exists for type consistency
+        answerData: [],
       };
     } else {
       // Quantitative processing
@@ -293,7 +294,15 @@ uto px-4 py-8 max-w-6xl">
                         <div className="space-y-3 max-h-96 overflow-y-auto">
                           {question.individualResponses.map((response, idx) => (
                             <div key={idx} className="p-3 bg-muted/50 rounded-lg">
-                              <p className="text-sm">{response}</p>
+                              {response.startsWith("http") ? (
+                                <img
+                                  src={response}
+                                  alt={`Response ${idx + 1}`}
+                                  className="max-w-full h-auto rounded-md"
+                                />
+                              ) : (
+                                <p className="text-sm">{response}</p>
+                              )}
                             </div>
                           ))}
                         </div>
