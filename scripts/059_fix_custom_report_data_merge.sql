@@ -41,27 +41,13 @@ BEGIN
         RETURN final_report_data;
     END IF;
 
-    -- Aggregate all question responses data in a single, comprehensive CTE
+    -- This CTE processes both quantitative and qualitative data by separating them.
     WITH all_question_data AS (
+        -- Quantitative Data: Aggregated for countable responses
         SELECT
             q.id as question_id,
             q.question_text,
-            -- Simplified section categorization
-            CASE
-                WHEN lower(q.question_text) LIKE ANY (ARRAY['%location%', '%state%', '%city%', '%region%', '%gender%', '%sex%', '%age%', '%old are you%', '%occupation%', '%job%', '%income%', '%earn%', '%outlet type%', '%shop type%']) THEN 'respondent_profile'
-                WHEN lower(q.question_text) LIKE ANY (ARRAY['%brand awareness%', '%aided awareness%', '%unaided awareness%', '%brand perception%', '%brand image%']) THEN 'brand_awareness_perception'
-                WHEN lower(q.question_text) LIKE ANY (ARRAY['%brand usage%', '%purchase behavior%', '%frequency%']) THEN 'brand_usage_purchase_behavior'
-                WHEN lower(q.question_text) LIKE ANY (ARRAY['%nps%', '%net promoter score%', '%csat%', '%customer satisfaction%', '%ces%', '%customer effort score%', '%loyalty%']) THEN 'customer_satisfaction_loyalty'
-                WHEN lower(q.question_text) LIKE ANY (ARRAY['%challenges%', '%improvement%', '%pain points%']) THEN 'challenges_improvement_opportunities'
-                WHEN lower(q.question_text) LIKE ANY (ARRAY['%outlet dynamics%', '%channel performance%']) THEN 'outlet_dynamics'
-                WHEN lower(q.question_text) LIKE ANY (ARRAY['%stocking%', '%restocking%', '%inventory%']) THEN 'product_stocking_restocking'
-                WHEN lower(q.question_text) LIKE ANY (ARRAY['%supply method%', '%distributor%', '%delivery%']) THEN 'supply_methods_barriers'
-                WHEN lower(q.question_text) LIKE ANY (ARRAY['%trade margin%', '%pricing%', '%markup%']) THEN 'trade_margins_pricing'
-                WHEN lower(q.question_text) LIKE ANY (ARRAY['%customer lifecycle%', '%onboarding%', '%training%', '%support%']) THEN 'trade_customer_lifecycle_support'
-                WHEN lower(q.question_text) LIKE ANY (ARRAY['%drivers of purchase%', '%decision factors%']) THEN 'drivers_of_purchase'
-                WHEN lower(q.question_text) LIKE ANY (ARRAY['%marketing channels%', '%awareness source%']) THEN 'marketing_channels_awareness'
-                ELSE 'other_insights' -- Fallback section for uncategorized questions
-            END as section_key,
+            q.question_type,
             qr.answer_text,
             COUNT(qr.id) as answer_count
         FROM questions q
@@ -70,35 +56,84 @@ BEGIN
         WHERE q.survey_id = p_survey_id
           AND sr.completed_at IS NOT NULL
           AND qr.answer_text IS NOT NULL AND qr.answer_text <> ''
-        GROUP BY q.id, q.question_text, qr.answer_text
+          AND q.question_type NOT IN ('text_short', 'text_long', 'email', 'picture_upload', 'video_upload', 'audio_recording')
+        GROUP BY q.id, q.question_text, q.question_type, qr.answer_text
+
+        UNION ALL
+
+        -- Qualitative Data: Individual responses, not aggregated
+        SELECT
+            q.id as question_id,
+            q.question_text,
+            q.question_type,
+            qr.answer_text,
+            1 as answer_count -- Each response is counted as 1, but not grouped
+        FROM questions q
+        JOIN question_responses qr ON q.id = qr.question_id
+        JOIN survey_responses sr ON qr.survey_response_id = sr.id
+        WHERE q.survey_id = p_survey_id
+          AND sr.completed_at IS NOT NULL
+          AND qr.answer_text IS NOT NULL AND qr.answer_text <> ''
+          AND q.question_type IN ('text_short', 'text_long', 'email', 'picture_upload', 'video_upload', 'audio_recording')
+    ),
+    categorized_data AS (
+        SELECT
+            question_id,
+            question_text,
+            question_type,
+            answer_text,
+            answer_count,
+            CASE
+                WHEN lower(question_text) LIKE ANY (ARRAY['%location%', '%state%', '%city%', '%region%', '%gender%', '%sex%', '%age%', '%old are you%', '%occupation%', '%job%', '%income%', '%earn%', '%outlet type%', '%shop type%']) THEN 'respondent_profile'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%brand awareness%', '%aided awareness%', '%unaided awareness%', '%brand perception%', '%brand image%']) THEN 'brand_awareness_perception'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%brand usage%', '%purchase behavior%', '%frequency%']) THEN 'brand_usage_purchase_behavior'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%nps%', '%net promoter score%', '%csat%', '%customer satisfaction%', '%ces%', '%customer effort score%', '%loyalty%']) THEN 'customer_satisfaction_loyalty'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%challenges%', '%improvement%', '%pain points%']) THEN 'challenges_improvement_opportunities'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%outlet dynamics%', '%channel performance%']) THEN 'outlet_dynamics'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%stocking%', '%restocking%', '%inventory%']) THEN 'product_stocking_restocking'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%supply method%', '%distributor%', '%delivery%']) THEN 'supply_methods_barriers'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%trade margin%', '%pricing%', '%markup%']) THEN 'trade_margins_pricing'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%customer lifecycle%', '%onboarding%', '%training%', '%support%']) THEN 'trade_customer_lifecycle_support'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%drivers of purchase%', '%decision factors%']) THEN 'drivers_of_purchase'
+                WHEN lower(question_text) LIKE ANY (ARRAY['%marketing channels%', '%awareness source%']) THEN 'marketing_channels_awareness'
+                ELSE 'other_insights'
+            END as section_key
+        FROM all_question_data
     ),
     question_totals AS (
         SELECT
             question_id,
             SUM(answer_count) as total_question_responses
-        FROM all_question_data
+        FROM categorized_data
         GROUP BY question_id
     ),
-    aggregated_answers AS (
+    -- Build JSON for answers, differentiating between quantitative and qualitative
+    answers_json AS (
         SELECT
-            aqd.section_key,
-            aqd.question_id,
-            aqd.question_text,
-            jsonb_build_object(
-                'answer', aqd.answer_text,
-                'count', aqd.answer_count,
-                'percentage', round((aqd.answer_count::decimal / NULLIF(qt.total_question_responses, 0)) * 100, 2)
-            ) as answer_data
-        FROM all_question_data aqd
-        JOIN question_totals qt ON aqd.question_id = aqd.question_id
+            cd.section_key,
+            cd.question_id,
+            cd.question_text,
+            -- For quantitative, build full object with count and percentage
+            CASE
+                WHEN cd.question_type NOT IN ('text_short', 'text_long', 'email', 'picture_upload', 'video_upload', 'audio_recording')
+                THEN jsonb_build_object(
+                    'answer', cd.answer_text,
+                    'count', cd.answer_count,
+                    'percentage', round((cd.answer_count::decimal / NULLIF(qt.total_question_responses, 0)) * 100, 2)
+                )
+                -- For qualitative, just build object with the answer text
+                ELSE jsonb_build_object('answer', cd.answer_text)
+            END as answer_data
+        FROM categorized_data cd
+        JOIN question_totals qt ON cd.question_id = qt.question_id
     ),
     questions_json AS (
         SELECT
             section_key,
             question_id,
             question_text,
-            jsonb_agg(answer_data ORDER BY (answer_data->>'count')::int DESC) as answers
-        FROM aggregated_answers
+            jsonb_agg(answer_data ORDER BY (answer_data->>'count')::int DESC NULLS LAST) as answers
+        FROM answers_json
         GROUP BY section_key, question_id, question_text
     ),
     sections_json AS (
