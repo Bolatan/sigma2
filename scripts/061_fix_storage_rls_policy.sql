@@ -10,3 +10,10 @@ CREATE POLICY "Allow authenticated uploads"
   ON storage.objects FOR INSERT
   TO authenticated
   WITH CHECK (bucket_id = 'file-uploads');
+
+-- Allow service_role to upload files as well, which is needed for offline sync.
+-- The `uploadFile` server action still ensures the path is namespaced by user_id.
+CREATE POLICY "Allow service_role uploads"
+    ON storage.objects FOR INSERT
+    TO service_role
+    WITH CHECK (bucket_id = 'file-uploads');
