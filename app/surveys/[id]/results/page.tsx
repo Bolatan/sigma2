@@ -29,7 +29,8 @@ export default async function SurveyResultsPage({
         question_responses (
           question_id,
           answer_text,
-          answer_data
+          answer_data,
+          file_url
         )
       )
     `
