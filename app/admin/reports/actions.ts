@@ -88,25 +88,49 @@ async function getCustomReportData(supabase: any, surveyId: string, sections: st
 }
 
 async function getRawResponses(supabase: any, surveyId: string): Promise<RawResponseData[]> {
+    // Step 1: Fetch the IDs of all survey responses for the given survey.
+    const { data: surveyResponses, error: responsesError } = await supabase
+        .from('survey_responses')
+        .select('id')
+        .eq('survey_id', surveyId);
+
+    if (responsesError) {
+        throw new Error(`Failed to fetch survey response IDs: ${responsesError.message}`);
+    }
+
+    const responseIds = surveyResponses.map(r => r.id);
+
+    if (responseIds.length === 0) {
+        return [];
+    }
+
+    // Step 2: Fetch the question responses using the collected IDs.
     const { data, error } = await supabase
         .from('question_responses')
         .select(`
-            answer,
+            answer_text,
             question:questions(question_text),
             survey_response:survey_responses(id)
         `)
-        .eq('survey_id', surveyId);
+        .in('survey_response_id', responseIds);
 
     if (error) {
         throw new Error(`Failed to fetch raw responses: ${error.message}`);
     }
 
+    // The data mapping needs to handle the possibility of null relations
     // @ts-ignore
-    return data.map(r => ({
+    return data.map(r => {
+      // Basic validation to prevent crashes on malformed data
+      if (!r.question || !r.survey_response) {
+        return null;
+      }
+      return {
         question: r.question.question_text,
-        answer: r.answer,
+        answer: r.answer_text, // Corrected from r.answer
         respondent_id: r.survey_response.id.toString().substring(0, 8)
-    }));
+      }
+    }).filter(Boolean); // Filter out any null entries
 }
 
 
