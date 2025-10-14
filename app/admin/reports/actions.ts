@@ -91,7 +91,9 @@ async function getRawResponses(supabase: any, surveyId: string): Promise<RawResp
     const { data, error } = await supabase
         .from('question_responses')
         .select(`
-            answer,
+            answer_text,
+            answer_data,
+            file_url,
             question:questions(question_text),
             survey_response:survey_responses(id)
         `)
@@ -102,11 +104,29 @@ async function getRawResponses(supabase: any, surveyId: string): Promise<RawResp
     }
 
     // @ts-ignore
-    return data.map(r => ({
-        question: r.question.question_text,
-        answer: r.answer,
-        respondent_id: r.survey_response.id.toString().substring(0, 8)
-    }));
+    return data.map(r => {
+        let answer: string | string[] = "No Answer";
+        if (r.file_url) {
+            answer = r.file_url;
+        } else if (r.answer_text) {
+            answer = r.answer_text;
+        } else if (r.answer_data) {
+            // Handle array or object data
+            if (Array.isArray(r.answer_data)) {
+                answer = r.answer_data.join(', ');
+            } else if (typeof r.answer_data === 'object' && r.answer_data !== null) {
+                answer = Object.values(r.answer_data).join(', ');
+            } else {
+                answer = String(r.answer_data);
+            }
+        }
+
+        return {
+            question: r.question.question_text,
+            answer: answer,
+            respondent_id: r.survey_response.id.toString().substring(0, 8)
+        };
+    });
 }
 
 
