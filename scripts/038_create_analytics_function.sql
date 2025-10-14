@@ -35,14 +35,14 @@ BEGIN
 
     -- Generate time series data
     SELECT
-        jsonb_agg(
+        COALESCE(jsonb_agg(
             jsonb_build_object(
                 'date', d.day::date,
                 'responses', COALESCE(rs.response_count, 0),
                 'completionRate', COALESCE(rs.completion_rate, 0),
                 'avgTime', COALESCE(rs.avg_time, 0)
-            )
-        )
+            ) ORDER BY d.day
+        ), '[]'::jsonb)
     INTO
         v_time_series
     FROM
@@ -94,14 +94,14 @@ BEGIN
       GROUP BY sr.survey_id
     )
     SELECT
-        jsonb_agg(
+        COALESCE(jsonb_agg(
             jsonb_build_object(
                 'surveyTitle', s.title,
                 'responses', COALESCE(rm.response_count, 0),
                 'completionRate', COALESCE(rm.completion_rate, 0),
                 'satisfaction', COALESCE(ss.satisfaction, 0)
             )
-        )
+        ), '[]'::jsonb)
     INTO
         v_survey_comparison
     FROM
