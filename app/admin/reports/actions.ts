@@ -93,7 +93,7 @@ async function getRawResponses(supabase: any, surveyId: string): Promise<RawResp
         .from('question_responses')
         .select(`
             answer,
-            question:questions(text),
+            question:questions(question_text),
             survey_response:survey_responses(id)
         `)
         .eq('survey_id', surveyId);
@@ -104,7 +104,7 @@ async function getRawResponses(supabase: any, surveyId: string): Promise<RawResp
 
     // @ts-ignore
     return data.map(r => ({
-        question: r.question.text,
+        question: r.question.question_text,
         answer: r.answer,
         respondent_id: r.survey_response.id.toString().substring(0, 8)
     }));
