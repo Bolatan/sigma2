@@ -14,8 +14,8 @@ export default async function ReportsPage() {
   const supabase = createClient();
 
   const { data: reports, error } = await supabase
-    .from("reports")
-    .select("*, company:companies(name), survey:surveys(title)")
+    .from("scheduled_reports")
+    .select("*, survey:surveys(title, company:companies(name))")
     .order("created_at", { ascending: false });
 
   if (error) {
@@ -32,9 +32,10 @@ export default async function ReportsPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Survey</TableHead>
-              <TableHead>Company</TableHead>
-              <TableHead>Report Type</TableHead>
+              <TableHead>Title</TableHead>
+              <TableHead>Survey(s)</TableHead>
+              <TableHead>Format</TableHead>
+              <TableHead>Schedule</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Created At</TableHead>
             </TableRow>
@@ -42,11 +43,12 @@ export default async function ReportsPage() {
           <TableBody>
             {reports?.map((report) => (
               <TableRow key={report.id}>
-                <TableCell>{report.survey?.title}</TableCell>
-                <TableCell>{report.company?.name}</TableCell>
-                <TableCell>{report.report_type}</TableCell>
+                <TableCell>{report.title}</TableCell>
+                <TableCell>{report.survey_ids?.join(", ")}</TableCell>
+                <TableCell>{report.format}</TableCell>
+                <TableCell>{report.schedule}</TableCell>
                 <TableCell>
-                  <Badge>{report.status}</Badge>
+                  <Badge>{report.is_active ? "Active" : "Inactive"}</Badge>
                 </TableCell>
                 <TableCell>
                   {new Date(report.created_at).toLocaleString()}

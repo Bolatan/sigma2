@@ -143,13 +143,20 @@ async function createReportRecord(
   const { data: profile } = await supabase.from("profiles").select("company_id").eq("id", user.id).single()
   if (!profile) throw new Error("Failed to retrieve user profile.")
 
-  const { error } = await supabase.from("reports").insert({
-    report_type: reportType,
-    company_id: profile.company_id,
-    survey_id: surveyId,
-    generated_by: user.id,
-    status: "completed",
-  })
+  const format = reportType.toLowerCase().replace("excel", "xlsx") as "pdf" | "xlsx" | "pptx";
+
+  const reportRecord = {
+    title: `On-Demand ${reportType} Report`,
+    report_type: 'detailed',
+    format: format,
+    schedule: 'once',
+    recipients: [user.email],
+    is_active: true,
+    survey_ids: [surveyId],
+    created_by: user.id,
+  };
+
+  const { error } = await supabase.from("scheduled_reports").insert(reportRecord);
 
   if (error) {
     console.error("Failed to create report record:", error)
