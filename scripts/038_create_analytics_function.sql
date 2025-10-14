@@ -86,11 +86,10 @@ BEGIN
       JOIN public.questions q ON qr.question_id = q.id
       JOIN public.survey_responses sr ON qr.survey_response_id = sr.id
       WHERE
-        q.question_type = 'rating_scale' AND
+        q.question_type IN ('rating_scale', 'nps') AND
         sr.started_at >= v_from_date AND
         sr.started_at <= v_to_date AND
-        (selected_survey_ids IS NULL OR sr.survey_id = ANY(selected_survey_ids)) AND
-        qr.answer_text ~ '^[0-9]+(\\.[0-9]+)?$' -- Ensure answer_text is a valid number
+        (selected_survey_ids IS NULL OR sr.survey_id = ANY(selected_survey_ids))
       GROUP BY sr.survey_id
     )
     SELECT
