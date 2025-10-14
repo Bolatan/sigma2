@@ -60,13 +60,11 @@ export async function sendScheduledReportNow(
 
     // 4. Trigger email sending via a Supabase Edge Function
     const { error: functionError } = await supabase.functions.invoke("send-report", {
-      body: {
-        recipients: report.recipients,
-        fileName: reportResult.fileName,
-        fileContent: reportResult.fileContent, // Already base64
-        mimeType: reportResult.mimeType,
-        reportTitle: report.title,
-      },
+      recipients: report.recipients,
+      fileName: reportResult.fileName,
+      fileContent: reportResult.fileContent, // Already base64
+      mimeType: reportResult.mimeType,
+      reportTitle: report.title,
     })
 
     if (functionError) {

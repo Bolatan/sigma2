@@ -570,13 +570,11 @@ export async function shareReport(
 
     const supabase = createClient();
     const { data, error } = await supabase.functions.invoke("send-report", {
-      body: {
-        recipients,
-        fileName: report.fileName,
-        fileContent: report.fileContent,
-        mimeType: report.mimeType,
-        reportTitle,
-      },
+      recipients,
+      fileName: report.fileName,
+      fileContent: report.fileContent,
+      mimeType: report.mimeType,
+      reportTitle,
     });
 
     if (error) {
