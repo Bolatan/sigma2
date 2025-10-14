@@ -43,35 +43,27 @@ export function useOfflineSurvey(surveyId: string) {
     }
   };
 
-  const submitSurvey = async () => {
+  const submitSurvey = async (userId: string) => {
     if (!survey) {
       setError("Survey data is not available.");
+      return;
+    }
+    if (!userId) {
+      setError("You must be logged in to submit a survey.");
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-
-      if (!user) {
-        setError("You must be logged in to submit a survey.");
-        setIsSubmitting(false);
-        return;
-      }
-
       const submission: Submission = {
         survey_id: survey.id,
-        user_id: user.id,
+        user_id: userId,
         responses,
         created_at: new Date(),
         synced: false,
       };
 
       await db.submissions.add(submission);
-
-      // Optionally, clear the cached survey data after submission
-      // await db.surveys.delete(survey.id);
 
       router.push(`/surveys/${survey.id}/thank-you`);
 

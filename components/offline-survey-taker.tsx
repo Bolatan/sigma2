@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight, Loader2, AlertTriangle } from "lucide-react"
 import { QuestionRenderer } from "@/components/question-renderer"
 import { useParams } from "next/navigation"
 import { useEffect, useState } from "react"
+import { createClient } from "@/lib/supabase/client"
 
 export function OfflineSurveyTaker() {
   const params = useParams()
@@ -34,6 +35,21 @@ export function OfflineSurveyTaker() {
     progress,
     questions
   } = useOfflineSurvey(surveyId)
+
+  const [userId, setUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchUser = async () => {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        setUserId(user.id);
+      }
+    };
+    if (isClient) {
+      fetchUser();
+    }
+  }, [isClient]);
 
   if (!isClient) {
     return null; // Don't render on the server
@@ -66,6 +82,18 @@ export function OfflineSurveyTaker() {
         </div>
     )
   }
+
+  const handleSubmit = () => {
+    if (isLastQuestion) {
+      if (userId) {
+        submitSurvey(userId);
+      } else {
+        alert("Could not identify user. Please ensure you are logged in.");
+      }
+    } else {
+      goToNext();
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background to-muted">
@@ -110,7 +138,7 @@ export function OfflineSurveyTaker() {
               Previous
             </Button>
 
-            <Button onClick={isLastQuestion ? submitSurvey : goToNext} disabled={isSubmitting} className="flex items-center gap-2">
+            <Button onClick={handleSubmit} disabled={isSubmitting || (isLastQuestion && !userId)} className="flex items-center gap-2">
               {isSubmitting ? (
                 "Submitting..."
               ) : isLastQuestion ? (
