@@ -84,25 +84,57 @@ export function SurveyResults({ survey }: SurveyResultsProps) {
   // Process question results
   const questionResults = survey.questions.map((question) => {
     const responses = survey.survey_responses.flatMap((response) =>
-      response.question_responses.filter((qr) => qr.question_id === question.id),
-    )
+      response.question_responses.filter((qr) => qr.question_id === question.id)
+    );
 
-    const answerCounts = responses.reduce((acc: Record<string, number>, response) => {
-      const answer = response.answer_text || JSON.stringify(response.answer_data)
-      acc[answer] = (acc[answer] || 0) + 1
-      return acc
-    }, {})
+    const isQualitative = [
+      'text_short',
+      'text_long',
+      'email',
+      'picture_upload',
+      'video_upload',
+      'audio_recording'
+    ].includes(question.question_type);
 
-    return {
-      ...question,
-      responses: responses.length,
-      answerData: Object.entries(answerCounts).map(([answer, count]) => ({
-        answer: answer.length > 30 ? answer.substring(0, 30) + "..." : answer,
-        count,
-        percentage: ((count / responses.length) * 100).toFixed(1),
-      })),
+    if (isQualitative) {
+      const individualResponses = responses
+        .map(response => response.answer_text)
+        .filter((text): text is string => !!text);
+
+      return {
+        ...question,
+        responses: responses.length,
+        isQualitative: true,
+        individualResponses,
+        answerData: [], // Ensure answerData exists for type consistency
+      };
+    } else {
+      // Quantitative processing
+      const answerCounts = responses.reduce((acc: Record<string, number>, response) => {
+        const answer = response.answer_text || JSON.stringify(response.answer_data);
+        if (answer) {
+            acc[answer] = (acc[answer] || 0) + 1;
+        }
+        return acc;
+      }, {});
+
+      const totalQuestionResponses = responses.length;
+
+      return {
+        ...question,
+        responses: totalQuestionResponses,
+        isQualitative: false,
+        answerData: Object.entries(answerCounts)
+            .map(([answer, count]) => ({
+              answer, // No more truncation
+              count,
+              percentage: totalQuestionResponses > 0 ? ((count / totalQuestionResponses) * 100).toFixed(1) : "0.0",
+            }))
+            .sort((a, b) => b.count - a.count),
+        individualResponses: [], // Ensure individualResponses exists for type consistency
+      };
     }
-  })
+  });
 
   return (
     <div className="min-h-screen bg-background">
@@ -254,36 +286,49 @@ uto px-4 py-8 max-w-6xl">
                   </div>
                 </CardHeader>
                 <CardContent>
-                  {question.answerData.length > 0 ? (
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  {question.responses > 0 ? (
+                    question.isQualitative ? (
                       <div>
-                        <h4 className="font-medium mb-4">Response Distribution</h4>
-                        <ResponsiveContainer width="100%" height={250}>
-                          <BarChart data={question.answerData}>
-                            <CartesianGrid strokeDasharray="3 3" />
-                            <XAxis dataKey="answer" />
-                            <YAxis />
-                            <Tooltip />
-                            <Bar dataKey="count" fill={COLORS[index % COLORS.length]} />
-                          </BarChart>
-                        </ResponsiveContainer>
-                      </div>
-
-                      <div>
-                        <h4 className="font-medium mb-4">Response Breakdown</h4>
-                        <div className="space-y-3">
-                          {question.answerData.map((item, idx) => (
-                            <div key={idx} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                              <span className="text-sm">{item.answer}</span>
-                              <div className="flex items-center gap-2">
-                                <span className="text-sm font-medium">{item.count}</span>
-                                <Badge variant="outline">{item.percentage}%</Badge>
-                              </div>
+                        <h4 className="font-medium mb-4">Individual Responses</h4>
+                        <div className="space-y-3 max-h-96 overflow-y-auto">
+                          {question.individualResponses.map((response, idx) => (
+                            <div key={idx} className="p-3 bg-muted/50 rounded-lg">
+                              <p className="text-sm">{response}</p>
                             </div>
                           ))}
                         </div>
                       </div>
-                    </div>
+                    ) : (
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div>
+                          <h4 className="font-medium mb-4">Response Distribution</h4>
+                          <ResponsiveContainer width="100%" height={250}>
+                            <BarChart data={question.answerData}>
+                              <CartesianGrid strokeDasharray="3 3" />
+                              <XAxis dataKey="answer" tick={{ fontSize: 12 }} />
+                              <YAxis />
+                              <Tooltip />
+                              <Bar dataKey="count" fill={COLORS[index % COLORS.length]} />
+                            </BarChart>
+                          </ResponsiveContainer>
+                        </div>
+
+                        <div>
+                          <h4 className="font-medium mb-4">Response Breakdown</h4>
+                          <div className="space-y-3 max-h-60 overflow-y-auto">
+                            {question.answerData.map((item, idx) => (
+                              <div key={idx} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                                <span className="text-sm truncate" title={item.answer}>{item.answer}</span>
+                                <div className="flex items-center gap-2 flex-shrink-0">
+                                  <span className="text-sm font-medium">{item.count}</span>
+                                  <Badge variant="outline">{item.percentage}%</Badge>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )
                   ) : (
                     <div className="text-center py-8 text-muted-foreground">No responses for this question yet</div>
                   )}
