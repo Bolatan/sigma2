@@ -234,7 +234,7 @@ async function createPptx(data: ReportData, sections: string[]): Promise<Blob> {
   pptx.defineSlideMaster({
     title: "MASTER_SLIDE",
     background: { color: "FFFFFF" },
-    objects: [{ image: { path: logoBase64, x: "90%", y: "90%", w: "8%", h: "8%" } }],
+    objects: [{ image: { data: logoBase64, x: "90%", y: "90%", w: "8%", h: "8%" } }],
   })
 
   addPptxTitleSlide(pptx, data)
