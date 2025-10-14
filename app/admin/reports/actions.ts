@@ -173,26 +173,37 @@ function addPptxTitleSlide(pptx: pptxgen, data: ReportData) {
 }
 
 function addPptxSectionSlides(pptx: pptxgen, title: string, questions: QuestionData[]) {
-  // Section Title Slide
-  const titleSlide = pptx.addSlide()
-  titleSlide.addText(title, { x: 0.5, y: 2.5, fontSize: 36, bold: true, w: "90%", align: "center" })
+  const titleSlide = pptx.addSlide();
+  titleSlide.addText(title, { x: 0.5, y: 2.5, fontSize: 36, bold: true, w: "90%", align: "center" });
 
-  // One slide per question
   questions.forEach((q) => {
-    const questionSlide = pptx.addSlide()
-    questionSlide.addText(q.question, { x: 0.5, y: 0.3, fontSize: 18, bold: true, w: "90%" })
-    const tableBody = q.answers.map((ans) => [ans.answer, ans.count, `${ans.percentage}%`])
-    questionSlide.addTable([["Answer", "Count", "Percentage"], ...tableBody], {
-      x: 0.5,
-      y: 1.0,
-      w: 9.0,
-      fontSize: 12,
-      border: { type: "solid", pt: 1 },
-      autoPage: true,
-      rowH: 0.4,
-      colW: [6, 1.5, 1.5],
-    })
-  })
+    const questionSlide = pptx.addSlide();
+    questionSlide.addText(q.question, { x: 0.5, y: 0.3, fontSize: 18, bold: true, w: "90%" });
+
+    if (q.answers.length === 0) {
+      questionSlide.addText("No responses for this question.", { x: 0.5, y: 1.0, fontSize: 12 });
+      return;
+    }
+
+    const isQuantitative = q.answers[0] && typeof q.answers[0].count !== 'undefined';
+
+    if (isQuantitative) {
+      const tableBody = q.answers.map((ans) => [ans.answer, ans.count, `${ans.percentage}%`]);
+      questionSlide.addTable([["Answer", "Count", "Percentage"], ...tableBody], {
+        x: 0.5, y: 1.0, w: 9.0, fontSize: 12,
+        border: { type: "solid", pt: 1 },
+        autoPage: true, rowH: 0.4, colW: [6, 1.5, 1.5],
+      });
+    } else {
+      // Qualitative data
+      const tableBody = q.answers.map((ans: any) => [ans.answer || ans]);
+      questionSlide.addTable([["Response"], ...tableBody], {
+        x: 0.5, y: 1.0, w: 9.0, fontSize: 12,
+        border: { type: "solid", pt: 1 },
+        autoPage: true, rowH: 0.4, colW: [9],
+      });
+    }
+  });
 }
 
 function addPptxRawResponsesSlide(pptx: pptxgen, title: string, responses: RawResponseData[]) {
@@ -301,10 +312,7 @@ function addPdfSection(doc: jsPDF, title: string, questions: QuestionData[]) {
       return // continue to next question
     }
 
-    // The data from the RPC might not match the strict `Answer` type.
-    // We check for the existence of `count` to determine if it's quantitative.
-    // eslint-disable-next-line no-prototype-builtins
-    const isQuantitative = q.answers[0].hasOwnProperty("count")
+    const isQuantitative = q.answers[0] && typeof q.answers[0].count !== 'undefined';
 
     if (isQuantitative) {
       const tableBody = q.answers.map((ans) => [ans.answer, ans.count, `${ans.percentage}%`])
