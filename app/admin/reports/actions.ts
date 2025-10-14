@@ -6,7 +6,6 @@ import "jspdf-autotable"
 import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
-import path from "path"
 const { htmlToText } = require("html-to-text")
 
 // #region --- TYPE DEFINITIONS ---
@@ -229,13 +228,13 @@ function addPptxContentSlide(pptx: pptxgen, title: string, content: string) {
 async function createPptx(data: ReportData, sections: string[]): Promise<Blob> {
   const pptx = new pptxgen()
   pptx.layout = "LAYOUT_WIDE"
-  const logoPath = path.join(process.cwd(), "public", "logo.png")
+  const logoBase64 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAACQBAMAAAAVTaiiAAAAMFBMVEUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABaPxwLAAAAD3RSTlMA3yCAQMAQ759gUDBwkK/koHcMAAABqElEQVR42u3YvUozURAG4Dcnuvoln3w/hSAWuxaCnQFFywRsBYM34IIXoChY2ETtBMGAjY2od2DuwMLCW/AqdP3HwvFEg6ybbUSYAX0fmOY0Oww77J4XREREREREREREREREXxOcX8Sw1BIZhiHXEHmIYKdfvDrs9Im3DDt/xLvCJ3y3CQyItwE7LhRJIhgaEZmHqZkzGCo14fWcwErhMQLcwiCsVKUCFOUGRgJJ4IUJrIw9wZsz3IMavDJ+qmIFHYunsDCeHOFVOVyBhV3pNNAjdzDgwkd0XCYxDBTfBz8yBRMxLAXWzfRvIWW0Dm2H0sS7UuMW2sL0hcQ11Pcg2L1BSvU5grJSHSm9NfwwLkZGEEFTYQgZx4PQVJUjfPBL98/QSZK3loqmn5AxtwpNromM3xH0zE4ix8wklIyK/EeXVvtUhQvbyVReXqXzQegkU7mnFWgoiLeWGxf9hYK3R11jbyJK17heXtUn3j0WpJauJb0JDIhXzzbQq5dXtd93qWHz34cqi15e1RJZR5djxdz6YCdGF7e/HYOIiIiIiIiIiIiIiOjzXgA1X7Msl1OuJQAAAABJRU5ErkJggg=="
 
   // Master slide branding
   pptx.defineSlideMaster({
     title: "MASTER_SLIDE",
     background: { color: "FFFFFF" },
-    objects: [{ image: { path: logoPath, x: "90%", y: "90%", w: "8%", h: "8%" } }],
+    objects: [{ image: { path: logoBase64, x: "90%", y: "90%", w: "8%", h: "8%" } }],
   })
 
   addPptxTitleSlide(pptx, data)
