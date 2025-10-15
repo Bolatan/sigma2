@@ -473,6 +473,21 @@ function addExcelContentSheet(workbook: XLSX.WorkBook, sheetName: string, conten
   XLSX.utils.book_append_sheet(workbook, worksheet, sheetName.substring(0, 31))
 }
 
+function addExcelRawResponsesSheet(workbook: XLSX.WorkBook, sheetName: string, responses: RawResponseData[]) {
+  const worksheet_data = [
+    ["Respondent ID", "Question", "Answer"]
+  ];
+  responses.forEach(r => {
+    worksheet_data.push([
+      r.respondent_id,
+      r.question,
+      Array.isArray(r.answer) ? r.answer.join(", ") : r.answer
+    ]);
+  });
+  const worksheet = XLSX.utils.aoa_to_sheet(worksheet_data);
+  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName.substring(0, 31));
+}
+
 async function createExcel(data: ReportData, sections: string[]): Promise<string> {
   const workbook = XLSX.utils.book_new()
 
@@ -500,6 +515,8 @@ async function createExcel(data: ReportData, sections: string[]): Promise<string
       if (typeof sectionData === "string" && sectionData.trim() !== "") {
         addExcelContentSheet(workbook, title, sectionData)
       }
+    } else if (sectionKey === "raw_responses" && Array.isArray(sectionData)) {
+        addExcelRawResponsesSheet(workbook, title, sectionData as RawResponseData[]);
     } else if (Array.isArray(sectionData)) {
       addExcelSheet(workbook, title, sectionData as QuestionData[])
     }
