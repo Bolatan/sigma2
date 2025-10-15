@@ -57,7 +57,7 @@ BEGIN
     INTO
         v_time_series
     FROM
-        generate_series(v_from_date, v_to_date, '1 day'::interval) d(day)
+        generate_series(DATE_TRUNC('day', v_from_date), DATE_TRUNC('day', v_to_date), '1 day'::interval) d(day)
     LEFT JOIN (
         WITH response_metrics AS (
             SELECT
