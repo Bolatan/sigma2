@@ -88,6 +88,23 @@ async function getCustomReportData(supabase: any, surveyId: string, sections: st
 }
 
 async function getRawResponses(supabase: any, surveyId: string): Promise<RawResponseData[]> {
+    // First, get the IDs of all survey responses for the given survey.
+    const { data: responseIdsData, error: responseIdsError } = await supabase
+        .from("survey_responses")
+        .select("id")
+        .eq("survey_id", surveyId)
+
+    if (responseIdsError) {
+        throw new Error(`Failed to fetch response IDs: ${responseIdsError.message}`)
+    }
+
+    const responseIds = responseIdsData.map((r) => r.id)
+
+    if (responseIds.length === 0) {
+        return []
+    }
+
+    // Now, fetch the question responses for those survey responses.
     const { data, error } = await supabase
         .from('question_responses')
         .select(`
@@ -97,7 +114,7 @@ async function getRawResponses(supabase: any, surveyId: string): Promise<RawResp
             question:questions(question_text),
             survey_response:survey_responses(id)
         `)
-        .eq('survey_id', surveyId);
+        .in('survey_response_id', responseIds);
 
     if (error) {
         throw new Error(`Failed to fetch raw responses: ${error.message}`);
