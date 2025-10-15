@@ -2,19 +2,13 @@
 
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import jsPDF from "jspdf"
-require("jspdf-autotable")
+import autoTable from "jspdf-autotable"
 import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
 const { htmlToText } = require("html-to-text")
 
 // #region --- TYPE DEFINITIONS ---
-
-declare module "jspdf" {
-  interface jsPDF {
-    autoTable: (options: any) => jsPDF
-  }
-}
 
 interface Answer {
   answer: string
@@ -173,7 +167,7 @@ function addPptxSectionSlides(pptx: pptxgen, title: string, questions: QuestionD
 
   questions.forEach((q) => {
     const questionSlide = pptx.addSlide();
-    questionSlide.addText(q.question, { x: 0.5, y: 0.3, fontSize: 18, bold: true, w: "90%" });
+    questionSlide.addText(q.question || " ", { x: 0.5, y: 0.3, fontSize: 18, bold: true, w: "90%" });
 
     if (q.answers.length === 0) {
       questionSlide.addText("No responses for this question.", { x: 0.5, y: 1.0, fontSize: 12 });
@@ -183,7 +177,7 @@ function addPptxSectionSlides(pptx: pptxgen, title: string, questions: QuestionD
     const isQuantitative = q.answers[0] && typeof q.answers[0].count !== 'undefined';
 
     if (isQuantitative) {
-      const tableBody = q.answers.map((ans) => [ans.answer, ans.count, `${ans.percentage}%`]);
+      const tableBody = q.answers.map((ans) => [ans.answer || "", ans.count, `${ans.percentage}%`]);
       questionSlide.addTable([["Answer", "Count", "Percentage"], ...tableBody], {
         x: 0.5, y: 1.0, w: 9.0, fontSize: 12,
         border: { type: "solid", pt: 1 },
@@ -289,7 +283,7 @@ function addPdfSection(doc: jsPDF, title: string, questions: QuestionData[]) {
 
     if (isQuantitative) {
       const tableBody = q.answers.map((ans) => [ans.answer, ans.count, `${ans.percentage}%`])
-      doc.autoTable({
+      autoTable(doc, {
         startY: y,
         head: [["Answer", "Count", "Percentage"]],
         body: tableBody,
@@ -303,7 +297,7 @@ function addPdfSection(doc: jsPDF, title: string, questions: QuestionData[]) {
         (ans.respondent_id || 'N/A').substring(0, 8),
         ans.answer || 'No Answer'
        ]);
-       doc.autoTable({
+       autoTable(doc, {
         startY: y,
         head: [["Respondent ID", "Response"]],
         body: tableBody,
