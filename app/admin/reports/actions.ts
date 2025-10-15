@@ -202,7 +202,7 @@ function addPptxSectionSlides(pptx: pptxgen, title: string, questions: QuestionD
 function addPptxContentSlide(pptx: pptxgen, title: string, content: string) {
   const slide = pptx.addSlide()
   slide.addText(title, { x: 0.5, y: 0.3, fontSize: 24, bold: true, w: "90%" })
-  const plainText = htmlToText(content)
+  const plainText = content ? htmlToText(content) : ""
   slide.addText(plainText, { x: 0.5, y: 1.0, fontSize: 12, w: "90%", h: "75%", align: "left" })
 }
 
@@ -316,9 +316,9 @@ function addPdfContentSection(doc: jsPDF, title: string, content: string) {
   doc.setFontSize(18)
   doc.text(title, 14, 22)
   doc.setFontSize(12)
-  const plainText = htmlToText(content, {
+  const plainText = content ? htmlToText(content, {
     wordwrap: 180,
-  })
+  }) : ""
   const splitContent = doc.splitTextToSize(plainText, 180)
   doc.text(splitContent, 14, 35)
 }
