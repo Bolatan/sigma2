@@ -146,19 +146,28 @@ export function ReportGenerator() {
           <div>
             <Label className="font-bold">Step 3: Add Custom Content (Optional)</Label>
             <p className="text-sm text-muted-foreground">
-              Provide an executive summary and recommendations to be included in the report.
+              Provide an executive summary and recommendations to be included in the report. Only editable sections are shown here.
             </p>
           </div>
-          {selectedSections.map((sectionKey) => (
-            <div key={sectionKey} className="space-y-2">
-              <Label htmlFor={sectionKey}>{sectionTitleMap[sectionKey as keyof typeof sectionTitleMap]}</Label>
-              <RichTextEditor
-                value={editableContent[sectionKey]}
-                onChange={(content) => handleContentChange(sectionKey, content)}
-                placeholder={`Enter content for ${sectionTitleMap[sectionKey as keyof typeof sectionTitleMap]}...`}
-              />
-            </div>
-          ))}
+          {selectedSections
+            .filter(
+              (sectionKey) =>
+                sectionKey === "executive_summary" || sectionKey === "recommendations"
+            )
+            .map((sectionKey) => (
+              <div key={sectionKey} className="space-y-2">
+                <Label htmlFor={sectionKey}>
+                  {sectionTitleMap[sectionKey as keyof typeof sectionTitleMap]}
+                </Label>
+                <RichTextEditor
+                  value={editableContent[sectionKey]}
+                  onChange={(content) => handleContentChange(sectionKey, content)}
+                  placeholder={`Enter content for ${
+                    sectionTitleMap[sectionKey as keyof typeof sectionTitleMap]
+                  }...`}
+                />
+              </div>
+            ))}
         </div>
 
         {/* Step 4: Generate Report */}
