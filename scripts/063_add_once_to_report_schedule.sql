@@ -1,0 +1,1 @@
+ALTER TYPE report_schedule ADD VALUE 'once';
