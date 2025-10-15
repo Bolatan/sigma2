@@ -4,8 +4,8 @@ import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { UserProfile } from "@/components/user-profile"
-import { BarChart3, FileText, LogOut } from "lucide-react"
+import { UserProfile } from "@/components/user-profile";
+import { BarChart3, FileText, LogOut, Plus } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
@@ -105,7 +105,7 @@ export function AgentDashboard() {
                   <Plus className="w-4 h-4 mr-2" />
                   Create Survey
                 </Link>
-              </button>
+              </Button>
               <UserProfile />
               <form action={logout}>
                 <Button type="submit" variant="destructive">

@@ -2,7 +2,7 @@
 
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
-import { logUserAction } from "@/lib/audit-log";
+import { logUserAction } from "@/lib/server/audit-log";
 
 export async function getSettings() {
   // During the build process, env variables might be placeholders.

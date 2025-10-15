@@ -1,7 +1,7 @@
 "use server"
 
 import { createClient } from "@/lib/supabase/server"
-import { logUserAction } from "@/lib/audit-log"
+import { logUserAction } from "@/lib/server/audit-log"
 import { revalidatePath } from "next/cache"
 
 export async function loginWithPassword(identifier, password) {

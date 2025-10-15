@@ -3,7 +3,7 @@
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { generateCustomReport } from "@/app/admin/reports/actions"
 import { reportTypeToSectionsMap } from "@/lib/utils"
-import { logUserAction } from "@/lib/audit-log"
+import { logUserAction } from "@/lib/server/audit-log"
 
 // Helper to decode Base64
 const fromBase64 = (str: string) => {

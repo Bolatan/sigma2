@@ -5,7 +5,7 @@ import {
   createServiceRoleClient,
 } from "@/lib/supabase/server"
 import { z } from "zod"
-import { logUserAction } from "@/lib/audit-log"
+import { logUserAction } from "@/lib/server/audit-log"
 
 export async function getCompanies() {
   const supabase = createClient()
