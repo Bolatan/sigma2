@@ -17,10 +17,31 @@ interface Answer {
   percentage: number
 }
 
+interface Answer {
+  answer: string
+  count: number
+  percentage: number
+}
+
 interface QuestionData {
   question: string
   answers: Answer[]
 }
+
+// Specific type for the new detailed question analysis section
+interface QuestionAnalysisData {
+  id: string
+  question_text: string
+  question_type: string
+  order_index: number
+  responses_count: number
+  answer_data: {
+    answer: string
+    count?: number
+    percentage?: number
+  }[] | null
+}
+
 
 interface RespondentProfileData {
   question: string
@@ -50,13 +71,14 @@ interface ReportData {
   trade_customer_lifecycle_support?: QuestionData[]
   drivers_of_purchase?: QuestionData[]
   marketing_channels_awareness?: QuestionData[]
+  question_analysis?: QuestionAnalysisData[]
   executive_summary?: string
   recommendations?: string
   [key: string]: any // For dynamic access
 }
 
 interface EditableContent {
-  [key: string]: string | undefined;
+  [key: string]: string | undefined
 }
 
 // #endregion --- TYPE DEFINITIONS ---
@@ -206,6 +228,39 @@ function addPptxContentSlide(pptx: pptxgen, title: string, content: string) {
   slide.addText(plainText, { x: 0.5, y: 1.0, fontSize: 12, w: "90%", h: "75%", align: "left" })
 }
 
+function addPptxQuestionAnalysis(pptx: pptxgen, title: string, questions: QuestionAnalysisData[]) {
+  const titleSlide = pptx.addSlide()
+  titleSlide.addText(title, { x: 0.5, y: 2.5, fontSize: 36, bold: true, w: "90%", align: "center" })
+
+  questions.forEach((q) => {
+    const questionSlide = pptx.addSlide()
+    questionSlide.addText(`Q${q.order_index + 1}: ${q.question_text}`, { x: 0.5, y: 0.3, fontSize: 18, bold: true, w: "90%" })
+    questionSlide.addText(`${q.question_type.replace(/_/g, " ")} | ${q.responses_count} responses`, { x: 0.5, y: 0.7, fontSize: 10, color: "666666" })
+
+    if (!q.answer_data || q.answer_data.length === 0) {
+      questionSlide.addText("No responses for this question.", { x: 0.5, y: 1.5, fontSize: 12 })
+      return
+    }
+
+    const isQualitative = q.question_type.includes("text") || q.question_type.includes("upload")
+    if (isQualitative) {
+      const tableBody = q.answer_data.map((ans) => [ans.answer || "No response"])
+      questionSlide.addTable([["Response"], ...tableBody], {
+         x: 0.5, y: 1.2, w: 9.0, fontSize: 10,
+         border: { type: "solid", pt: 1 },
+         autoPage: true, rowH: 0.4, colW: [9],
+      })
+    } else {
+       const tableBody = q.answer_data.map((ans) => [ans.answer || "", ans.count, `${ans.percentage}%`])
+       questionSlide.addTable([["Answer", "Count", "Percentage"], ...tableBody], {
+        x: 0.5, y: 1.2, w: 9.0, fontSize: 12,
+        border: { type: "solid", pt: 1 },
+        autoPage: true, rowH: 0.4, colW: [6, 1.5, 1.5],
+       })
+    }
+  })
+}
+
 async function createPptx(data: ReportData, sections: string[]): Promise<Blob> {
   const pptx = new pptxgen()
   pptx.layout = "LAYOUT_WIDE"
@@ -230,6 +285,8 @@ async function createPptx(data: ReportData, sections: string[]): Promise<Blob> {
       if (typeof sectionData === "string" && sectionData.trim() !== "") {
         addPptxContentSlide(pptx, title, sectionData)
       }
+    } else if (sectionKey === "question_analysis" && Array.isArray(sectionData)) {
+      addPptxQuestionAnalysis(pptx, title, sectionData as QuestionAnalysisData[])
     } else if (sectionKey === "respondent_profile" && Array.isArray(sectionData)) {
       addPptxSectionSlides(pptx, title, sectionData as RespondentProfileData[])
     } else if (Array.isArray(sectionData)) {
@@ -323,6 +380,58 @@ function addPdfContentSection(doc: jsPDF, title: string, content: string) {
   doc.text(splitContent, 14, 35)
 }
 
+function addPdfQuestionAnalysis(doc: jsPDF, title: string, questions: QuestionAnalysisData[]) {
+  doc.addPage()
+  doc.setFontSize(18)
+  doc.text(title, 14, 22)
+  let y = 35
+
+  questions.forEach((q) => {
+    if (y > 250) {
+      doc.addPage()
+      y = 22
+    }
+    doc.setFontSize(14)
+    doc.text(`Q${q.order_index + 1}: ${q.question_text}`, 14, y, { maxWidth: 180 })
+    y += 6
+    doc.setFontSize(9)
+    doc.setTextColor(100)
+    doc.text(`${q.question_type.replace(/_/g, " ")} | ${q.responses_count} responses`, 14, y)
+    y += 8
+    doc.setTextColor(0)
+
+    if (!q.answer_data || q.answer_data.length === 0) {
+      doc.setFontSize(10)
+      doc.text("(No responses for this question)", 14, y)
+      y += 15
+      return
+    }
+
+    const isQualitative = q.question_type.includes("text") || q.question_type.includes("upload")
+    if (isQualitative) {
+      const tableBody = q.answer_data.map((ans) => [ans.answer || "No response"])
+      autoTable(doc, {
+        startY: y,
+        head: [["Response"]],
+        body: tableBody,
+        theme: "striped",
+        headStyles: { fillColor: [41, 128, 185] },
+        columnStyles: { 0: { cellWidth: 'auto' } },
+      })
+    } else {
+      const tableBody = q.answer_data.map((ans) => [ans.answer || "", ans.count, `${ans.percentage}%`])
+      autoTable(doc, {
+        startY: y,
+        head: [["Answer", "Count", "Percentage"]],
+        body: tableBody,
+        theme: "striped",
+        headStyles: { fillColor: [41, 128, 185] },
+      })
+    }
+    y = (doc as any).lastAutoTable.finalY + 15
+  })
+}
+
 async function createPdf(data: ReportData, sections: string[]): Promise<Blob> {
   const doc = new jsPDF()
   addPdfTitlePage(doc, data)
@@ -337,6 +446,8 @@ async function createPdf(data: ReportData, sections: string[]): Promise<Blob> {
       if (sectionData.trim() !== "") {
         addPdfContentSection(doc, title, sectionData)
       }
+    } else if (sectionKey === "question_analysis" && Array.isArray(sectionData)) {
+      addPdfQuestionAnalysis(doc, title, sectionData as QuestionAnalysisData[])
     } else if (sectionKey === "respondent_profile" && Array.isArray(sectionData)) {
       addPdfSection(doc, title, sectionData as RespondentProfileData[])
     } else if (Array.isArray(sectionData)) {
@@ -382,6 +493,31 @@ function addExcelContentSheet(workbook: XLSX.WorkBook, sheetName: string, conten
   XLSX.utils.book_append_sheet(workbook, worksheet, sheetName.substring(0, 31))
 }
 
+function addExcelQuestionAnalysisSheet(workbook: XLSX.WorkBook, sheetName: string, questions: QuestionAnalysisData[]) {
+  let worksheet_data: any[] = []
+  questions.forEach((q, i) => {
+    if (i > 0) worksheet_data.push([]) // Spacer
+    worksheet_data.push([`Q${q.order_index + 1}: ${q.question_text}`])
+    worksheet_data.push([`Type: ${q.question_type.replace(/_/g, " ")}`, `Responses: ${q.responses_count}`])
+
+    if (!q.answer_data || q.answer_data.length === 0) {
+      worksheet_data.push(["No responses for this question."])
+      return
+    }
+
+    const isQualitative = q.question_type.includes("text") || q.question_type.includes("upload")
+    if (isQualitative) {
+      worksheet_data.push(["Response"])
+      q.answer_data.forEach((a) => worksheet_data.push([a.answer || "No response"]))
+    } else {
+      worksheet_data.push(["Answer", "Count", "Percentage"])
+      q.answer_data.forEach((a) => worksheet_data.push([a.answer, a.count, a.percentage]))
+    }
+  })
+  const worksheet = XLSX.utils.aoa_to_sheet(worksheet_data)
+  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName.substring(0, 31))
+}
+
 
 async function createExcel(data: ReportData, sections: string[]): Promise<string> {
   const workbook = XLSX.utils.book_new()
@@ -410,6 +546,8 @@ async function createExcel(data: ReportData, sections: string[]): Promise<string
       if (typeof sectionData === "string" && sectionData.trim() !== "") {
         addExcelContentSheet(workbook, title, sectionData)
       }
+    } else if (sectionKey === "question_analysis" && Array.isArray(sectionData)) {
+      addExcelQuestionAnalysisSheet(workbook, title, sectionData as QuestionAnalysisData[])
     } else if (Array.isArray(sectionData)) {
       addExcelSheet(workbook, title, sectionData as QuestionData[])
     }

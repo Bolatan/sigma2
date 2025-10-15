@@ -22,6 +22,7 @@ export const sectionTitleMap: { [key: string]: string } = {
   trade_customer_lifecycle_support: "Trade Customer Lifecycle & Support",
   drivers_of_purchase: "Drivers of Purchase",
   marketing_channels_awareness: "Marketing Channels & Awareness Sources",
+  question_analysis: "Question Analysis",
   raw_responses: "Raw Responses",
 };
 
@@ -34,7 +35,7 @@ export const reportTypeToSectionsMap: { [key: string]: string[] } = {
     "brand_awareness_perception",
     "customer_satisfaction_loyalty",
   ],
-  detailed: Object.keys(sectionTitleMap),
+  detailed: Object.keys(sectionTitleMap).filter(key => key !== 'raw_responses'), // By default, don't include raw responses
   comparison: [
     "study_overview",
     "respondent_profile",
