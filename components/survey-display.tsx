@@ -22,8 +22,12 @@ export function SurveyDisplay() {
   useEffect(() => {
     if (isOnline) {
       const fetchSurvey = async () => {
+        setLoading(true);
         const supabase = createClient()
-        const { data, error } = await supabase
+        const { data: { session } } = await supabase.auth.getSession();
+        const user = session?.user;
+
+        let query = supabase
           .from("surveys")
           .select(`
             id,
@@ -42,21 +46,24 @@ export function SurveyDisplay() {
             )
           `)
           .eq("id", id)
-          .eq("status", "active")
-          .single()
+
+        // For unauthenticated users, only show active surveys.
+        // For authenticated users, RLS will handle access control.
+        if (!user) {
+          query = query.eq("status", "active");
+        }
+
+        const { data, error } = await query.single()
 
         if (error) {
           if (error.code === 'PGRST116') {
-            // PGRST116: "The result contains 0 rows" - this means the survey was not found
             setNotFound(true);
           } else {
-            // For other errors (network, etc.), let it fallback to offline
             console.warn("An error occurred fetching the survey, attempting offline fallback.", error);
           }
         } else if (!data) {
-            setNotFound(true); // Also not found if no data and no error
-        }
-        else {
+            setNotFound(true);
+        } else {
           const sortedQuestions = data.questions?.sort((a, b) => a.order_index - b.order_index) || []
           setSurvey({ ...data, questions: sortedQuestions })
         }
