@@ -1,11 +1,11 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, Fragment } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { MoreHorizontal } from "lucide-react"
+import { MoreHorizontal, ChevronDown, ChevronRight } from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,6 +19,7 @@ type Company = {
   id: string
   name: string
   created_at: string
+  surveys: { id: string; title: string }[]
 }
 
 export function CompanyManagement() {
@@ -27,6 +28,7 @@ export function CompanyManagement() {
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingCompany, setEditingCompany] = useState<Company | null>(null)
   const [deletingCompany, setDeletingCompany] = useState<Company | null>(null)
+  const [expandedCompanyId, setExpandedCompanyId] = useState<string | null>(null)
   const supabase = createClient()
 
   useEffect(() => {
@@ -36,10 +38,12 @@ export function CompanyManagement() {
   const fetchCompanies = async () => {
     try {
       setLoading(true)
-      const { data, error } = await supabase.from("companies").select("id, name, created_at")
+      const { data, error } = await supabase
+        .from("companies")
+        .select("id, name, created_at, surveys (id, title)")
 
       if (error) throw error
-      if (data) setCompanies(data)
+      if (data) setCompanies(data as any)
     } catch (error) {
       console.error("Error fetching companies:", error)
     } finally {
@@ -61,6 +65,10 @@ export function CompanyManagement() {
     setDeletingCompany(company)
   }
 
+  const handleExpandClick = (companyId: string) => {
+    setExpandedCompanyId(expandedCompanyId === companyId ? null : companyId)
+  }
+
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
@@ -77,6 +85,7 @@ export function CompanyManagement() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead style={{ width: "50px" }} />
                 <TableHead>Name</TableHead>
                 <TableHead>Created At</TableHead>
                 <TableHead>Actions</TableHead>
@@ -84,29 +93,67 @@ export function CompanyManagement() {
             </TableHeader>
             <TableBody>
               {companies.map((company) => (
-                <TableRow key={company.id}>
-                  <TableCell>{company.name}</TableCell>
-                  <TableCell>{new Date(company.created_at).toLocaleDateString()}</TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" className="h-8 w-8 p-0">
-                          <span className="sr-only">Open menu</span>
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => handleEditClick(company)}>Edit</DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="text-destructive"
-                          onClick={() => handleDeleteClick(company)}
-                        >
-                          Delete
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
+                <Fragment key={company.id}>
+                  <TableRow>
+                    <TableCell>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleExpandClick(company.id)}
+                        disabled={!company.surveys || company.surveys.length === 0}
+                      >
+                        {company.surveys && company.surveys.length > 0 ? (
+                          expandedCompanyId === company.id ? (
+                            <ChevronDown className="h-4 w-4" />
+                          ) : (
+                            <ChevronRight className="h-4 w-4" />
+                          )
+                        ) : null}
+                      </Button>
+                    </TableCell>
+                    <TableCell>{company.name}</TableCell>
+                    <TableCell>{new Date(company.created_at).toLocaleDateString()}</TableCell>
+                    <TableCell>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" className="h-8 w-8 p-0">
+                            <span className="sr-only">Open menu</span>
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => handleEditClick(company)}>
+                            Edit
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="text-destructive"
+                            onClick={() => handleDeleteClick(company)}
+                          >
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                  {expandedCompanyId === company.id && (
+                    <TableRow>
+                      <TableCell colSpan={4}>
+                        <div className="p-4 bg-muted/50">
+                          <h4 className="font-semibold mb-2">Assigned Surveys</h4>
+                          {company.surveys && company.surveys.length > 0 ? (
+                            <ul className="list-disc pl-5">
+                              {company.surveys.map((survey) => (
+                                <li key={survey.id}>{survey.title}</li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p>No surveys assigned to this company.</p>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </Fragment>
               ))}
             </TableBody>
           </Table>
