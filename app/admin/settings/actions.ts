@@ -2,6 +2,7 @@
 
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
+import { logUserAction } from "@/lib/audit-log";
 
 export async function getSettings() {
   // During the build process, env variables might be placeholders.
@@ -47,6 +48,9 @@ export async function updateSettings(
     }
 
     revalidatePath("/", "layout");
+    await logUserAction("update_settings", {
+      updated_keys: updates.map((u) => u.key),
+    });
     return { success: true, message: "Settings updated successfully." };
   } catch (error) {
     console.error("Error updating settings:", error);
@@ -111,6 +115,9 @@ export async function saveReportConfiguration(
     }
 
     revalidatePath("/admin/settings/reports");
+    await logUserAction("save_report_configuration", {
+      company_id: companyId,
+    });
     return { success: true };
   } catch (error) {
     console.error("Error in saveReportConfiguration:", error);

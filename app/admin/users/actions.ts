@@ -2,7 +2,7 @@
 
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { z } from "zod"
-import { logAdminAction } from "@/lib/audit"
+import { logUserAction } from "@/lib/audit-log"
 import { revalidatePath } from "next/cache"
 
 const UserSchema = z.object({
@@ -76,7 +76,7 @@ export async function createUser(formData: FormData) {
     }
   }
 
-  await logAdminAction("create_user", {
+  await logUserAction("create_user", {
     created_user_id: data.user.id,
     email: data.user.email,
     role,
@@ -178,7 +178,7 @@ export async function deleteUser(formData: FormData) {
     }
   }
 
-  await logAdminAction("delete_user", { deleted_user_id: userId })
+  await logUserAction("delete_user", { deleted_user_id: userId })
   revalidatePath("/admin")
 
   return {
@@ -285,7 +285,7 @@ export async function updateUser(formData: FormData) {
     }
   }
 
-  await logAdminAction("update_user", {
+  await logUserAction("update_user", {
     updated_user_id: userId,
     email,
     full_name: fullName,

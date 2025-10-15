@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
+import { logUserAction } from "@/lib/audit-log";
 
 export async function createTeam(name: string) {
   const supabase = createClient();
@@ -47,6 +48,10 @@ export async function createTeam(name: string) {
   }
 
   revalidatePath("/teams");
+  await logUserAction("create_team", {
+    team_id: newTeam.id,
+    team_name: newTeam.name,
+  });
   return { success: true, team: newTeam };
 }
 
@@ -83,6 +88,11 @@ export async function inviteTeamMember(teamId: string, email: string, role: "edi
     }
 
     revalidatePath("/teams");
+    await logUserAction("invite_team_member", {
+      team_id: teamId,
+      invited_user_id: newMember.user_id,
+      role,
+    });
     return { success: true, member: newMember };
   }
 
@@ -107,6 +117,11 @@ export async function updateMemberRole(teamId: string, userId: string, role: "ed
   }
 
   revalidatePath("/teams");
+  await logUserAction("update_member_role", {
+    team_id: teamId,
+    user_id: userId,
+    new_role: role,
+  });
   return { success: true, message: "Member role updated successfully." };
 }
 
@@ -131,6 +146,10 @@ export async function removeTeamMember(teamId: string, userId: string) {
   }
 
   revalidatePath("/teams");
+  await logUserAction("remove_team_member", {
+    team_id: teamId,
+    removed_user_id: userId,
+  });
   return { success: true, message: "Team member removed successfully." };
 }
 
@@ -151,5 +170,6 @@ export async function deleteTeam(teamId: string) {
   }
 
   revalidatePath("/teams");
+  await logUserAction("delete_team", { team_id: teamId });
   return { success: true, message: "Team deleted successfully." };
 }

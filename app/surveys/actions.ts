@@ -3,6 +3,7 @@
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
+import { logUserAction } from "@/lib/audit-log"
 
 export async function uploadFile(formData: FormData): Promise<{ success: boolean; file_url?: string; error?: string }> {
   const file = formData.get("file") as File;
@@ -47,6 +48,12 @@ export async function uploadFile(formData: FormData): Promise<{ success: boolean
   const {
     data: { publicUrl },
   } = supabase.storage.from(bucketName).getPublicUrl(data.path)
+
+  await logUserAction("upload_file", {
+    file_name: fileName,
+    bucket: bucketName,
+    source,
+  })
 
   return { success: true, file_url: publicUrl }
 }
@@ -153,6 +160,12 @@ export async function submitSurveyResponse(
   revalidatePath(`/surveys/${surveyId}`)
   revalidatePath(`/surveys/${surveyId}/results`)
   revalidatePath("/admin/analytics") // Revalidate analytics page to reflect new data
+
+  await logUserAction("submit_survey_response", {
+    survey_id: surveyId,
+    survey_response_id: surveyResponse.id,
+    source: respondentData?.source,
+  })
 
   return { success: true, data: surveyResponse }
 }

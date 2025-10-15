@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
-import { logAdminAction } from "@/lib/audit"
+import { logUserAction } from "@/lib/audit-log"
 
 export async function deleteSurvey(surveyId: string) {
   const supabase = createClient()
@@ -31,7 +31,7 @@ export async function deleteSurvey(surveyId: string) {
     }
   }
 
-  await logAdminAction("delete_survey", { surveyId })
+  await logUserAction("delete_survey", { surveyId })
   revalidatePath("/admin")
   return { success: true, message: "Survey deleted successfully." }
 }
@@ -84,7 +84,7 @@ export async function saveSurvey(
         .eq("survey_id", surveyId)
       if (deleteError) throw deleteError
 
-      await logAdminAction("update_survey", {
+      await logUserAction("update_survey", {
         survey_id: surveyId,
         title: surveyData.title,
         status: surveyData.status,
@@ -108,7 +108,7 @@ export async function saveSurvey(
       if (surveyInsertError) throw surveyInsertError
       surveyId = newSurvey.id
 
-      await logAdminAction("create_survey", {
+      await logUserAction("create_survey", {
         survey_id: surveyId,
         title: surveyData.title,
         status: surveyData.status,
@@ -154,7 +154,7 @@ export async function updateQuestion(questionId: string, updates: any) {
     return { success: false, message: error.message }
   }
 
-  await logAdminAction("update_question", {
+  await logUserAction("update_question", {
     question_id: questionId,
     updates,
   })
@@ -184,7 +184,7 @@ export async function saveReportConfiguration(
     return { success: false, message: error.message }
   }
 
-  await logAdminAction("save_report_configuration", {
+  await logUserAction("save_report_configuration", {
     company_id: companyId,
     report_type: reportType,
   })

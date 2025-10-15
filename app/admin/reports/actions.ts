@@ -1,6 +1,7 @@
 "use server"
 
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
+import { logUserAction } from "@/lib/audit-log"
 import jsPDF from "jspdf"
 require("jspdf-autotable")
 import pptxgen from "pptxgenjs"
@@ -495,6 +496,12 @@ export async function generateCustomReport(
       format.toUpperCase() as "PPTX" | "PDF" | "EXCEL"
     ).catch(console.error)
 
+    await logUserAction("generate_custom_report", {
+      survey_id: surveyId,
+      format,
+      sections,
+    })
+
     if (fileContent instanceof Blob) {
       const buffer = Buffer.from(await fileContent.arrayBuffer())
       return {
@@ -550,6 +557,12 @@ export async function shareReport(
     if (error) {
       throw new Error(`Failed to send report: ${error.message}`);
     }
+
+    await logUserAction("share_report", {
+      survey_id: surveyId,
+      format,
+      recipients,
+    });
 
     return { success: true };
   } catch (error) {

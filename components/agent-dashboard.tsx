@@ -9,6 +9,7 @@ import { BarChart3, FileText, LogOut } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
+import { logout } from "@/app/auth/actions"
 import { useUserRole } from "@/hooks/use-user-role"
 
 import { SurveyList } from "@/components/survey-list"
@@ -82,11 +83,6 @@ export function AgentDashboard() {
     }
   }
 
-  const handleSignOut = async () => {
-    await supabase.auth.signOut()
-    router.push("/auth/login")
-  }
-
   return (
     <div className="min-h-screen bg-background">
       <div className="border-b bg-card">
@@ -98,11 +94,25 @@ export function AgentDashboard() {
               <p className="text-muted-foreground">Welcome. Here are the surveys you are assigned to.</p>
             </div>
             <div className="flex gap-2">
-              <UserProfile />
-              <Button onClick={handleSignOut} variant="outline">
-                <LogOut className="w-4 h-4 mr-2" />
-                Sign Out
+              <Button asChild variant="outline">
+                <Link href="/analytics">
+                  <BarChart3 className="w-4 h-4 mr-2" />
+                  Analytics
+                </Link>
               </Button>
+              <Button asChild>
+                <Link href="/surveys/create">
+                  <Plus className="w-4 h-4 mr-2" />
+                  Create Survey
+                </Link>
+              </button>
+              <UserProfile />
+              <form action={logout}>
+                <Button type="submit" variant="destructive">
+                  <LogOut className="w-4 h-4 mr-2" />
+                  Sign Out
+                </Button>
+              </form>
             </div>
           </div>
         </div>
