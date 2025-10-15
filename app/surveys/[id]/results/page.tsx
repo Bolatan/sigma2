@@ -20,18 +20,18 @@ export default async function SurveyResultsPage({
         question_text,
         question_type,
         options,
-        order_index
-      ),
-      survey_responses (
-        id,
-        started_at,
-        completed_at,
+        order_index,
         question_responses (
           question_id,
           answer_text,
           answer_data,
           file_url
         )
+      ),
+      survey_responses (
+        id,
+        started_at,
+        completed_at
       )
     `
     )

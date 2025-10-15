@@ -32,17 +32,17 @@ interface SurveyResultsProps {
       question_type: string
       options: string[]
       order_index: number
-    }>
-    survey_responses: Array<{
-      id: string
-      started_at: string
-      completed_at: string
       question_responses: Array<{
         question_id: string
         answer_text: string | null
         answer_data: any
         file_url: string | null
       }>
+    }>
+    survey_responses: Array<{
+      id: string
+      started_at: string
+      completed_at: string
     }>
   }
 }
@@ -84,9 +84,7 @@ export function SurveyResults({ survey }: SurveyResultsProps) {
 
   // Process question results
   const questionResults = survey.questions.map((question) => {
-    const responses = survey.survey_responses.flatMap((response) =>
-      response.question_responses.filter((qr) => qr.question_id === question.id)
-    );
+    const responses = question.question_responses || []
 
     const isQualitative = [
       'text_short',
