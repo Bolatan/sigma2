@@ -26,9 +26,10 @@ interface Survey {
 interface SurveyListProps {
   isAdmin?: boolean
   agentId?: string
+  role?: string | null
 }
 
-export function SurveyList({ isAdmin = false, agentId }: SurveyListProps) {
+export function SurveyList({ isAdmin = false, agentId, role }: SurveyListProps) {
   const router = useRouter()
   const [surveys, setSurveys] = useState<Survey[]>([])
   const [loading, setLoading] = useState(true)
@@ -182,56 +183,65 @@ export function SurveyList({ isAdmin = false, agentId }: SurveyListProps) {
                   <Badge className={getStatusColor(survey.status)}>
                     {survey.status}
                   </Badge>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="sm">
-                        <MoreHorizontal className="w-4 h-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem asChild>
-                        <Link href={`/surveys/${survey.id}/edit`}>
-                          <Edit className="w-4 h-4 mr-2" />
-                          Edit
-                        </Link>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem asChild>
-                        <Link href={`/surveys/${survey.id}/results`}>
-                          <BarChart3 className="w-4 h-4 mr-2" />
-                          Results
-                        </Link>
-                      </DropdownMenuItem>
-                      {isAdmin && (
-                        <>
-                          <DropdownMenuItem asChild>
-                            <Link href={`/survey/${survey.id}`} target="_blank">
-                              <Play className="w-4 h-4 mr-2" />
-                              Take Survey
-                            </Link>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleAssignAgentClick(survey.id)}>
-                            <UserPlus className="w-4 h-4 mr-2" />
-                            Assign to Agent
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleAssignCompanyClick(survey.id)}>
-                            <Building className="w-4 h-4 mr-2" />
-                            Assign to Company
-                          </DropdownMenuItem>
-                        </>
-                      )}
-                      <DropdownMenuItem>
-                        <Copy className="w-4 h-4 mr-2" />
-                        Duplicate
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="text-destructive"
-                        onClick={() => setDeletingSurvey(survey)}
-                      >
-                        <Trash2 className="w-4 h-4 mr-2" />
-                        Delete
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  {role === 'agent' ? (
+                    <Button asChild variant="outline" size="sm">
+                      <Link href={`/survey/${survey.id}`}>
+                        <Play className="w-4 h-4 mr-2" />
+                        Take Survey
+                      </Link>
+                    </Button>
+                  ) : (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="sm">
+                          <MoreHorizontal className="w-4 h-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem asChild>
+                          <Link href={`/surveys/${survey.id}/edit`}>
+                            <Edit className="w-4 h-4 mr-2" />
+                            Edit
+                          </Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem asChild>
+                          <Link href={`/surveys/${survey.id}/results`}>
+                            <BarChart3 className="w-4 h-4 mr-2" />
+                            Results
+                          </Link>
+                        </DropdownMenuItem>
+                        {isAdmin && (
+                          <>
+                            <DropdownMenuItem asChild>
+                              <Link href={`/survey/${survey.id}`} target="_blank">
+                                <Play className="w-4 h-4 mr-2" />
+                                Take Survey
+                              </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleAssignAgentClick(survey.id)}>
+                              <UserPlus className="w-4 h-4 mr-2" />
+                              Assign to Agent
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleAssignCompanyClick(survey.id)}>
+                              <Building className="w-4 h-4 mr-2" />
+                              Assign to Company
+                            </DropdownMenuItem>
+                          </>
+                        )}
+                        <DropdownMenuItem>
+                          <Copy className="w-4 h-4 mr-2" />
+                          Duplicate
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="text-destructive"
+                          onClick={() => setDeletingSurvey(survey)}
+                        >
+                          <Trash2 className="w-4 h-4 mr-2" />
+                          Delete
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
                 </div>
               </div>
             </CardHeader>
