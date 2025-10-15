@@ -75,15 +75,15 @@ BEGIN
                 AND (selected_survey_ids IS NULL OR sr.survey_id = ANY(selected_survey_ids))
         )
         SELECT
-            DATE_TRUNC('day', started_at) as day,
-            COUNT(id) as response_count,
-            (SUM(answered_questions)::FLOAT / NULLIF(SUM(total_questions), 0)) * 100 as completion_rate,
+            started_at::date as day,
+            COUNT(*) as response_count,
+            (COUNT(CASE WHEN completed_at IS NOT NULL THEN 1 END)::FLOAT / NULLIF(COUNT(*), 0)) * 100 as completion_rate,
             AVG(EXTRACT(EPOCH FROM (completed_at - started_at))/60) as avg_time
         FROM
             response_metrics
         GROUP BY
             day
-    ) rs ON rs.day = d.day;
+    ) rs ON rs.day = d.day::date;
 
     -- Generate survey comparison data
     WITH response_metrics AS (
