@@ -112,14 +112,29 @@ export function SurveyResults({ survey }: SurveyResultsProps) {
     } else {
       // Quantitative processing
       const answerCounts = responses.reduce((acc: Record<string, number>, response) => {
-        const answer = response.answer_text || JSON.stringify(response.answer_data);
-        if (answer) {
-            acc[answer] = (acc[answer] || 0) + 1;
+        if (question.question_type === 'multiple_choice') {
+          // For multiple choice, answer_data is an array of selected options
+          if (Array.isArray(response.answer_data)) {
+            response.answer_data.forEach(answer => {
+              if (answer) {
+                acc[answer] = (acc[answer] || 0) + 1;
+              }
+            });
+          }
+        } else {
+          // For other quantitative types, use answer_text or stringify answer_data
+          const answer = response.answer_text || JSON.stringify(response.answer_data);
+          if (answer) {
+              acc[answer] = (acc[answer] || 0) + 1;
+          }
         }
         return acc;
       }, {});
 
       const totalQuestionResponses = responses.length;
+      // For multiple choice, the percentage is based on the number of people who answered the question.
+      // The sum of percentages can exceed 100%.
+      const denominator = totalQuestionResponses;
 
       return {
         ...question,
@@ -127,9 +142,9 @@ export function SurveyResults({ survey }: SurveyResultsProps) {
         isQualitative: false,
         answerData: Object.entries(answerCounts)
             .map(([answer, count]) => ({
-              answer, // No more truncation
+              answer,
               count,
-              percentage: totalQuestionResponses > 0 ? ((count / totalQuestionResponses) * 100).toFixed(1) : "0.0",
+              percentage: denominator > 0 ? ((count / denominator) * 100).toFixed(1) : "0.0",
             }))
             .sort((a, b) => b.count - a.count),
         individualResponses: [], // Ensure individualResponses exists for type consistency
