@@ -24,6 +24,10 @@ type Company = {
     full_name: string | null;
     email: string | undefined;
   }[];
+  surveys: {
+    id: string;
+    title: string;
+  }[];
 };
 
 export function CompanyManagement() {
@@ -59,16 +63,48 @@ export function CompanyManagement() {
 
       if (profilesError) throw profilesError;
 
-      const companiesWithClients = companiesData.map((company) => ({
-        ...company,
-        clients: profilesData.filter(
-          (profile) => profile.company_id === company.id
-        ),
-      }));
+      // --- Fetch company_surveys linking table ---
+      const { data: companySurveysData, error: companySurveysError } = await supabase
+        .from("company_surveys")
+        .select("company_id, survey_id")
+        .in("company_id", companyIds);
 
-      setCompanies(companiesWithClients as any);
+      if (companySurveysError) throw companySurveysError;
+
+      const surveyIds = [...new Set(companySurveysData.map((cs) => cs.survey_id))];
+
+      // --- Fetch surveys ---
+      let surveysData: { id: string; title: string }[] = [];
+      if (surveyIds.length > 0) {
+        const { data, error: surveysError } = await supabase
+          .from("surveys")
+          .select("id, title")
+          .in("id", surveyIds);
+        if (surveysError) throw surveysError;
+        surveysData = data;
+      }
+
+      const companiesWithDetails = companiesData.map((company) => {
+        const clients = profilesData.filter(
+          (profile) => profile.company_id === company.id
+        );
+        const companySurveyIds = companySurveysData
+          .filter((cs) => cs.company_id === company.id)
+          .map((cs) => cs.survey_id);
+        const surveys = surveysData.filter((survey) =>
+          companySurveyIds.includes(survey.id)
+        );
+
+        return {
+          ...company,
+          clients,
+          surveys,
+        };
+      });
+
+      setCompanies(companiesWithDetails as any);
     } catch (error) {
-      console.error("Error fetching companies and clients:", error);
+      console.error("Error fetching company details:", error);
     } finally {
       setLoading(false);
     }
@@ -123,9 +159,12 @@ export function CompanyManagement() {
                         variant="ghost"
                         size="icon"
                         onClick={() => handleExpandClick(company.id)}
-                        disabled={!company.clients || company.clients.length === 0}
+                        disabled={
+                          (!company.clients || company.clients.length === 0) &&
+                          (!company.surveys || company.surveys.length === 0)
+                        }
                       >
-                        {company.clients && company.clients.length > 0 ? (
+                        {(company.clients?.length > 0 || company.surveys?.length > 0) ? (
                           expandedCompanyId === company.id ? (
                             <ChevronDown className="h-4 w-4" />
                           ) : (
@@ -161,19 +200,33 @@ export function CompanyManagement() {
                   {expandedCompanyId === company.id && (
                     <TableRow>
                       <TableCell colSpan={4}>
-                        <div className="p-4 bg-muted/50">
-                          <h4 className="font-semibold mb-2">Clients</h4>
-                          {company.clients && company.clients.length > 0 ? (
-                            <ul className="list-disc pl-5">
-                              {company.clients.map((client) => (
-                                <li key={client.id}>
-                                  {client.full_name} ({client.email})
-                                </li>
-                              ))}
-                            </ul>
-                          ) : (
-                            <p>No clients assigned to this company.</p>
-                          )}
+                        <div className="p-4 bg-muted/50 grid grid-cols-2 gap-4">
+                          <div>
+                            <h4 className="font-semibold mb-2">Clients</h4>
+                            {company.clients && company.clients.length > 0 ? (
+                              <ul className="list-disc pl-5">
+                                {company.clients.map((client) => (
+                                  <li key={client.id}>
+                                    {client.full_name} ({client.email})
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p>No clients assigned.</p>
+                            )}
+                          </div>
+                          <div>
+                            <h4 className="font-semibold mb-2">Surveys</h4>
+                            {company.surveys && company.surveys.length > 0 ? (
+                              <ul className="list-disc pl-5">
+                                {company.surveys.map((survey) => (
+                                  <li key={survey.id}>{survey.title}</li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p>No surveys assigned.</p>
+                            )}
+                          </div>
                         </div>
                       </TableCell>
                     </TableRow>
