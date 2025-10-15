@@ -88,23 +88,23 @@ async function getCustomReportData(supabase: any, surveyId: string, sections: st
 }
 
 async function getRawResponses(supabase: any, surveyId: string): Promise<RawResponseData[]> {
-    // First, get the IDs of all survey responses for the given survey.
-    const { data: responseIdsData, error: responseIdsError } = await supabase
-        .from("survey_responses")
-        .select("id")
-        .eq("survey_id", surveyId)
+    // Step 1: Get all survey_response IDs for the given surveyId
+    const { data: responses, error: responsesError } = await supabase
+        .from('survey_responses')
+        .select('id')
+        .eq('survey_id', surveyId);
 
-    if (responseIdsError) {
-        throw new Error(`Failed to fetch response IDs: ${responseIdsError.message}`)
+    if (responsesError) {
+        throw new Error(`Failed to fetch survey responses: ${responsesError.message}`);
     }
 
-    const responseIds = responseIdsData.map((r) => r.id)
-
-    if (responseIds.length === 0) {
-        return []
+    if (!responses || responses.length === 0) {
+        return [];
     }
 
-    // Now, fetch the question responses for those survey responses.
+    const responseIds = responses.map(r => r.id);
+
+    // Step 2: Get all question_responses for the fetched responseIds
     const { data, error } = await supabase
         .from('question_responses')
         .select(`
@@ -115,6 +115,7 @@ async function getRawResponses(supabase: any, surveyId: string): Promise<RawResp
             survey_response:survey_responses(id)
         `)
         .in('survey_response_id', responseIds);
+
 
     if (error) {
         throw new Error(`Failed to fetch raw responses: ${error.message}`);
@@ -151,29 +152,29 @@ async function createReportRecord(
   supabase: any,
   surveyId: string,
   reportType: "PDF" | "PPTX" | "Excel",
-  status: "completed" | "failed" = "completed"
 ) {
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) {
-    // Cannot create a record without a user, so just log and exit.
-    console.error("CreateReportRecord failed: User not authenticated.")
-    return
-  }
+  if (!user) throw new Error("User not authenticated.")
+
+  const { data: profile } = await supabase.from("profiles").select("company_id").eq("id", user.id).single()
+  if (!profile) throw new Error("Failed to retrieve user profile.")
 
   const format = reportType.toLowerCase().replace("excel", "xlsx") as "pdf" | "xlsx" | "pptx";
 
   const reportRecord = {
     title: `On-Demand ${reportType} Report`,
-    report_type: reportType,
+    report_type: 'detailed',
     format: format,
-    status: status,
-    survey_id: surveyId,
+    schedule: 'once',
+    recipients: [user.email],
+    is_active: true,
+    survey_ids: [surveyId],
     created_by: user.id,
   };
 
-  const { error } = await supabase.from("reports").insert(reportRecord);
+  const { error } = await supabase.from("scheduled_reports").insert(reportRecord);
 
   if (error) {
     console.error("Failed to create report record:", error)
@@ -596,12 +597,9 @@ export async function generateCustomReport(
     }
 
     // Asynchronously log the report generation without blocking the response
-    createReportRecord(
-      supabase,
-      surveyId,
-      format.toUpperCase() as "PPTX" | "PDF" | "EXCEL",
-      "completed"
-    ).catch(console.error);
+    createReportRecord(supabase, surveyId, format.toUpperCase() as "PPTX" | "PDF" | "EXCEL").catch(
+      console.error,
+    )
 
     if (fileContent instanceof Blob) {
       const buffer = Buffer.from(await fileContent.arrayBuffer())
@@ -619,15 +617,6 @@ export async function generateCustomReport(
     }
   } catch (error) {
     console.error("Error generating custom report:", error)
-    // Attempt to log the failure, but don't let it block the error response
-    createClient()
-    const supabase = createClient()
-    createReportRecord(
-      supabase,
-      surveyId,
-      format.toUpperCase() as "PPTX" | "PDF" | "EXCEL",
-      "failed"
-    ).catch(console.error)
     return { error: error instanceof Error ? error.message : "An unexpected error occurred." }
   }
 }
