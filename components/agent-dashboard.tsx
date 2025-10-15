@@ -5,14 +5,25 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { UserProfile } from "@/components/user-profile"
-import { Plus, BarChart3, Users, FileText, LogOut } from "lucide-react"
+import { BarChart3, FileText, LogOut } from "lucide-react"
 import Link from "next/link"
-
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
+import { useUserRole } from "@/hooks/use-user-role"
 
 import { SurveyList } from "@/components/survey-list"
 
+interface DashboardStats {
+  assignedSurveys: number
+  totalResponses: number
+}
+
+// Define the User type based on what's available from Supabase auth
+interface User {
+  id: string
+  email?: string
+  // Add other relevant user properties if needed
+}
 
 
 export function AgentDashboard() {
@@ -24,6 +35,8 @@ export function AgentDashboard() {
   const [loading, setLoading] = useState(true)
   const router = useRouter()
   const supabase = createClient()
+  const { role, loading: roleLoading } = useUserRole()
+
 
   useEffect(() => {
     const init = async () => {
@@ -82,23 +95,11 @@ export function AgentDashboard() {
             <div>
               <h1 className="text-2xl font-bold text-foreground">Agent Dashboard</h1>
 
-              <p className="text-muted-foreground">Create and manage surveys for your clients</p>
+              <p className="text-muted-foreground">Welcome. Here are the surveys you are assigned to.</p>
             </div>
             <div className="flex gap-2">
-              <Button asChild variant="outline">
-                <Link href="/analytics">
-                  <BarChart3 className="w-4 h-4 mr-2" />
-                  Analytics
-                </Link>
-              </Button>
-              <Button asChild>
-                <Link href="/surveys/create">
-                  <Plus className="w-4 h-4 mr-2" />
-                  Create Survey
-                </Link>
-              </Button>
               <UserProfile />
-              <Button onClick={handleSignOut} variant="destructive">
+              <Button onClick={handleSignOut} variant="outline">
                 <LogOut className="w-4 h-4 mr-2" />
                 Sign Out
               </Button>
@@ -136,8 +137,7 @@ export function AgentDashboard() {
           </TabsList>
 
           <TabsContent value="surveys">
-            <SurveyList agentId={user?.id} />
-
+            <SurveyList agentId={user?.id} role={role} />
           </TabsContent>
         </Tabs>
       </div>
