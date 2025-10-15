@@ -17,13 +17,8 @@ interface Survey {
   created_at: string
 }
 
-interface UserProfile {
-  company_id: string | null
-}
-
 export function ClientSurveyList() {
   const [surveys, setSurveys] = useState<Survey[]>([])
-  const [userProfile, setUserProfile] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -33,73 +28,16 @@ export function ClientSurveyList() {
       setError(null)
       const supabase = createClient()
 
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
+      const { data, error } = await supabase.rpc("get_surveys_for_user")
 
-      if (!user) {
-        setError("You must be logged in to view surveys.")
+      if (error) {
+        setError("Failed to fetch surveys. Please try again later.")
+        console.error("Survey fetch error:", error)
         setLoading(false)
         return
       }
 
-      // 1. Fetch the user's profile to get their company_id
-      const { data: profile, error: profileError } = await supabase
-        .from("profiles")
-        .select("company_id")
-        .eq("id", user.id)
-        .single()
-
-      if (profileError || !profile) {
-        setError("Could not retrieve user profile.")
-        console.error("Profile fetch error:", profileError)
-        setLoading(false)
-        return
-      }
-
-      setUserProfile(profile)
-
-      if (!profile.company_id) {
-        setError("You are not associated with any company.")
-        setLoading(false)
-        return
-      }
-
-      // 2. Fetch survey IDs assigned to the user's company
-      const { data: companySurveys, error: companySurveyError } = await supabase
-        .from("company_surveys")
-        .select("survey_id")
-        .eq("company_id", profile.company_id)
-
-      if (companySurveyError) {
-        setError("Failed to fetch assigned survey IDs.")
-        console.error("Company survey fetch error:", companySurveyError)
-        setLoading(false)
-        return
-      }
-
-      const surveyIds = companySurveys?.map((cs) => cs.survey_id).filter(Boolean)
-
-      if (!surveyIds || surveyIds.length === 0) {
-        setSurveys([])
-        setLoading(false)
-        return
-      }
-
-      // 3. Fetch the actual surveys using the IDs
-      const { data: surveysData, error: surveysError } = await supabase
-        .from("surveys")
-        .select("*")
-        .in("id", surveyIds)
-
-      if (surveysError) {
-        setError("Failed to fetch surveys.")
-        console.error("Survey fetch error:", surveysError)
-        setLoading(false)
-        return
-      }
-
-      setSurveys(surveysData || [])
+      setSurveys(data || [])
       setLoading(false)
     }
 
