@@ -77,7 +77,7 @@ export function LoginForm() {
       const roleRedirects: { [key: string]: string } = {
         admin: "/admin",
         agent: "/agent",
-        client: "/client",
+        client: "/client/dashboard",
       }
       const redirectUrl = userRole && roleRedirects[userRole] ? roleRedirects[userRole] : "/"
       router.push(redirectUrl)
