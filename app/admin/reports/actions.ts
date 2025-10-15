@@ -41,12 +41,6 @@ interface StudyOverviewData {
   company_name: string
 }
 
-interface RawResponseData {
-  question: string;
-  answer: string | string[];
-  respondent_id: string;
-}
-
 interface ReportData {
   study_overview?: StudyOverviewData
   respondent_profile?: RespondentProfileData[]
@@ -63,7 +57,6 @@ interface ReportData {
   marketing_channels_awareness?: QuestionData[]
   executive_summary?: string
   recommendations?: string
-  raw_responses?: RawResponseData[]
   [key: string]: any // For dynamic access
 }
 
@@ -76,7 +69,7 @@ interface EditableContent {
 // #region --- DATA FETCHING & RECORDING ---
 
 async function getCustomReportData(supabase: any, surveyId: string, sections: string[]): Promise<ReportData> {
-  const dataSections = sections.filter((s) => s !== "executive_summary" && s !== "recommendations" && s !== "raw_responses")
+  const dataSections = sections.filter((s) => s !== "executive_summary" && s !== "recommendations")
   if (dataSections.length === 0) return {}
 
   const { data, error } = await supabase.rpc("get_custom_report_data", {
@@ -85,66 +78,6 @@ async function getCustomReportData(supabase: any, surveyId: string, sections: st
   })
   if (error) throw new Error(`Failed to fetch custom report data: ${error.message}`)
   return data
-}
-
-async function getRawResponses(supabase: any, surveyId: string): Promise<RawResponseData[]> {
-    // Step 1: Get all survey_response IDs for the given surveyId
-    const { data: responses, error: responsesError } = await supabase
-        .from('survey_responses')
-        .select('id')
-        .eq('survey_id', surveyId);
-
-    if (responsesError) {
-        throw new Error(`Failed to fetch survey responses: ${responsesError.message}`);
-    }
-
-    if (!responses || responses.length === 0) {
-        return [];
-    }
-
-    const responseIds = responses.map(r => r.id);
-
-    // Step 2: Get all question_responses for the fetched responseIds
-    const { data, error } = await supabase
-        .from('question_responses')
-        .select(`
-            answer_text,
-            answer_data,
-            file_url,
-            question:questions(question_text),
-            survey_response:survey_responses(id)
-        `)
-        .in('survey_response_id', responseIds);
-
-
-    if (error) {
-        throw new Error(`Failed to fetch raw responses: ${error.message}`);
-    }
-
-    // @ts-ignore
-    return data.map(r => {
-        let answer: string | string[] = "No Answer";
-        if (r.file_url) {
-            answer = r.file_url;
-        } else if (r.answer_text) {
-            answer = r.answer_text;
-        } else if (r.answer_data) {
-            // Handle array or object data
-            if (Array.isArray(r.answer_data)) {
-                answer = r.answer_data.join(', ');
-            } else if (typeof r.answer_data === 'object' && r.answer_data !== null) {
-                answer = Object.values(r.answer_data).join(', ');
-            } else {
-                answer = String(r.answer_data);
-            }
-        }
-
-        return {
-            question: r.question.question_text,
-            answer: answer,
-            respondent_id: r.survey_response.id.toString().substring(0, 8)
-        };
-    });
 }
 
 
@@ -241,38 +174,18 @@ function addPptxSectionSlides(pptx: pptxgen, title: string, questions: QuestionD
       });
     } else {
       // Qualitative data
-      const tableBody = q.answers.map((ans: any) => [ans.answer || ans]);
-      questionSlide.addTable([["Response"], ...tableBody], {
-        x: 0.5, y: 1.0, w: 9.0, fontSize: 12,
+      const tableBody = q.answers.map((ans: any) => [
+          (ans.respondent_id || 'N/A').substring(0, 8),
+          ans.answer || 'No Answer'
+      ]);
+      questionSlide.addTable([["Respondent ID", "Response"], ...tableBody], {
+        x: 0.5, y: 1.0, w: 9.0, fontSize: 10,
         border: { type: "solid", pt: 1 },
-        autoPage: true, rowH: 0.4, colW: [9],
+        autoPage: true, rowH: 0.4, colW: [2, 7],
       });
     }
   });
 }
-
-function addPptxRawResponsesSlide(pptx: pptxgen, title: string, responses: RawResponseData[]) {
-    const slide = pptx.addSlide();
-    slide.addText(title, { x: 0.5, y: 0.3, fontSize: 24, bold: true, w: "90%" });
-
-    const tableBody = responses.map(r => [
-        r.respondent_id,
-        r.question,
-        Array.isArray(r.answer) ? r.answer.join(", ") : r.answer
-    ]);
-
-    slide.addTable([["Respondent ID", "Question", "Answer"], ...tableBody], {
-        x: 0.5,
-        y: 1.0,
-        w: 9.0,
-        fontSize: 10,
-        border: { type: "solid", pt: 1 },
-        autoPage: true,
-        rowH: 0.4,
-        colW: [1.5, 3.5, 4],
-    });
-}
-
 
 function addPptxContentSlide(pptx: pptxgen, title: string, content: string) {
   const slide = pptx.addSlide()
@@ -305,8 +218,6 @@ async function createPptx(data: ReportData, sections: string[]): Promise<Blob> {
       if (typeof sectionData === "string" && sectionData.trim() !== "") {
         addPptxContentSlide(pptx, title, sectionData)
       }
-    } else if (sectionKey === "raw_responses" && Array.isArray(sectionData)) {
-        addPptxRawResponsesSlide(pptx, title, sectionData as RawResponseData[]);
     } else if (sectionKey === "respondent_profile" && Array.isArray(sectionData)) {
       addPptxSectionSlides(pptx, title, sectionData as RespondentProfileData[])
     } else if (Array.isArray(sectionData)) {
@@ -370,49 +281,22 @@ function addPdfSection(doc: jsPDF, title: string, questions: QuestionData[]) {
       })
       y = (doc as any).lastAutoTable.finalY + 15
     } else {
-      // It's qualitative data. The `answers` array could contain strings or objects like { answer: "..." }.
-      // We handle both cases by checking for `ans.answer` first, falling back to `ans` itself.
-      const tableBody = q.answers.map((ans: any) => [ans.answer || ans])
-      doc.autoTable({
+       // Qualitative data
+       const tableBody = q.answers.map((ans: any) => [
+        (ans.respondent_id || 'N/A').substring(0, 8),
+        ans.answer || 'No Answer'
+       ]);
+       doc.autoTable({
         startY: y,
-        head: [["Response"]],
+        head: [["Respondent ID", "Response"]],
         body: tableBody,
         theme: "striped",
         headStyles: { fillColor: [41, 128, 185] },
+        columnStyles: { 0: { cellWidth: 25 }, 1: { cellWidth: 'auto' } },
       })
       y = (doc as any).lastAutoTable.finalY + 15
     }
   })
-}
-
-function addPdfRawResponsesPage(doc: jsPDF, title: string, responses: RawResponseData[]) {
-    doc.addPage();
-    doc.setFontSize(18);
-    doc.text(title, 14, 22);
-
-    const tableBody = responses.map(r => [
-        r.respondent_id,
-        r.question,
-        Array.isArray(r.answer) ? r.answer.join(", ") : r.answer
-    ]);
-
-    doc.autoTable({
-        startY: 30,
-        head: [["Respondent ID", "Question", "Answer"]],
-        body: tableBody,
-        theme: "striped",
-        headStyles: { fillColor: [41, 128, 185] },
-        columnStyles: {
-            0: { cellWidth: 25 },
-            1: { cellWidth: 70 },
-            2: { cellWidth: 'auto' },
-        },
-        didDrawPage: (data) => {
-            // Header
-            doc.setFontSize(18);
-            doc.text(title, 14, 22);
-        }
-    });
 }
 
 function addPdfContentSection(doc: jsPDF, title: string, content: string) {
@@ -441,8 +325,6 @@ async function createPdf(data: ReportData, sections: string[]): Promise<Blob> {
       if (sectionData.trim() !== "") {
         addPdfContentSection(doc, title, sectionData)
       }
-    } else if (sectionKey === "raw_responses" && Array.isArray(sectionData)) {
-        addPdfRawResponsesPage(doc, title, sectionData as RawResponseData[]);
     } else if (sectionKey === "respondent_profile" && Array.isArray(sectionData)) {
       addPdfSection(doc, title, sectionData as RespondentProfileData[])
     } else if (Array.isArray(sectionData)) {
@@ -458,15 +340,29 @@ async function createPdf(data: ReportData, sections: string[]): Promise<Blob> {
 // #region --- EXCEL GENERATION ---
 
 function addExcelSheet(workbook: XLSX.WorkBook, sheetName: string, questions: QuestionData[]) {
-  let worksheet_data: any[] = []
+  let worksheet_data: any[] = [];
   questions.forEach((q, i) => {
-    if (i > 0) worksheet_data.push([]) // Add space between questions
-    worksheet_data.push([q.question])
-    worksheet_data.push(["Answer", "Count", "Percentage"])
-    q.answers.forEach((a) => worksheet_data.push([a.answer, a.count, a.percentage]))
-  })
-  const worksheet = XLSX.utils.aoa_to_sheet(worksheet_data)
-  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName.substring(0, 31))
+    if (i > 0) worksheet_data.push([]); // Add space between questions
+    worksheet_data.push([q.question]);
+
+    if (q.answers.length === 0) {
+      worksheet_data.push(["No responses"]);
+      return;
+    }
+
+    const isQuantitative = q.answers[0] && typeof q.answers[0].count !== 'undefined';
+
+    if (isQuantitative) {
+      worksheet_data.push(["Answer", "Count", "Percentage"]);
+      q.answers.forEach((a) => worksheet_data.push([a.answer, a.count, a.percentage]));
+    } else {
+      worksheet_data.push(["Respondent ID", "Response"]);
+      q.answers.forEach((a: any) => worksheet_data.push([(a.respondent_id || 'N/A').substring(0, 8), a.answer || 'No Answer']));
+    }
+  });
+
+  const worksheet = XLSX.utils.aoa_to_sheet(worksheet_data);
+  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName.substring(0, 31));
 }
 
 function addExcelContentSheet(workbook: XLSX.WorkBook, sheetName: string, content: string) {
@@ -474,20 +370,6 @@ function addExcelContentSheet(workbook: XLSX.WorkBook, sheetName: string, conten
   XLSX.utils.book_append_sheet(workbook, worksheet, sheetName.substring(0, 31))
 }
 
-function addExcelRawResponsesSheet(workbook: XLSX.WorkBook, sheetName: string, responses: RawResponseData[]) {
-  const worksheet_data = [
-    ["Respondent ID", "Question", "Answer"]
-  ];
-  responses.forEach(r => {
-    worksheet_data.push([
-      r.respondent_id,
-      r.question,
-      Array.isArray(r.answer) ? r.answer.join(", ") : r.answer
-    ]);
-  });
-  const worksheet = XLSX.utils.aoa_to_sheet(worksheet_data);
-  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName.substring(0, 31));
-}
 
 async function createExcel(data: ReportData, sections: string[]): Promise<string> {
   const workbook = XLSX.utils.book_new()
@@ -516,8 +398,6 @@ async function createExcel(data: ReportData, sections: string[]): Promise<string
       if (typeof sectionData === "string" && sectionData.trim() !== "") {
         addExcelContentSheet(workbook, title, sectionData)
       }
-    } else if (sectionKey === "raw_responses" && Array.isArray(sectionData)) {
-        addExcelRawResponsesSheet(workbook, title, sectionData as RawResponseData[]);
     } else if (Array.isArray(sectionData)) {
       addExcelSheet(workbook, title, sectionData as QuestionData[])
     }
@@ -547,10 +427,6 @@ export async function generateCustomReport(
       throw new Error("Failed to create Supabase service client. Check environment variables.");
     }
     const reportData: ReportData = await getCustomReportData(supabase, surveyId, sections)
-
-    if (sections.includes("raw_responses")) {
-        reportData.raw_responses = await getRawResponses(supabase, surveyId);
-    }
 
     // Overwrite fetched data with editable content where provided
     sections.forEach(sectionKey => {
