@@ -6,6 +6,7 @@ import { Plus, BarChart3, Users, Settings, TrendingUp, LogOut, Building } from "
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
+import { logout } from "@/app/auth/actions"
 import { SurveyList } from "@/components/survey-list"
 import { SystemMonitoring } from "@/components/system-monitoring"
 import { PlatformSettings } from "@/components/platform-settings"
@@ -31,12 +32,6 @@ interface AdminDashboardProps {
 
 export function AdminDashboard({ initialStats, teams }: AdminDashboardProps) {
   const router = useRouter()
-  const supabase = createClient()
-
-  const handleSignOut = async () => {
-    await supabase.auth.signOut()
-    router.push("/auth/login")
-  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -59,10 +54,12 @@ export function AdminDashboard({ initialStats, teams }: AdminDashboardProps) {
                   Create Survey
                 </Button>
                 <UserProfile />
-                <Button onClick={handleSignOut} variant="destructive">
-                  <LogOut className="w-4 h-4 mr-2" />
-                  Sign Out
-                </Button>
+                <form action={logout}>
+                  <Button type="submit" variant="destructive">
+                    <LogOut className="w-4 h-4 mr-2" />
+                    Sign Out
+                  </Button>
+                </form>
               </div>
             </div>
           </div>

@@ -1,15 +1,13 @@
 "use client"
 
 import type React from "react"
-
-import { createClient } from "@/lib/supabase/client"
+import { useEffect, useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import Link from "next/link"
-import { useRouter, useSearchParams } from "next/navigation"
-import { useEffect, useState } from "react"
+import { loginWithPassword } from "@/app/auth/actions"
 
 export function LoginForm() {
   const [identifier, setIdentifier] = useState("")
@@ -29,61 +27,15 @@ export function LoginForm() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
-    const supabase = createClient()
     setIsLoading(true)
     setError(null)
 
-    try {
-      const trimmedIdentifier = identifier.trim()
-      let email: string
-      // Basic check to see if the identifier is a username or email
-      if (!trimmedIdentifier.includes("@")) {
-        // It's a username, so we need to get the email from the profiles table using the secure RPC function
-        const { data: foundEmail, error: rpcError } = await supabase.rpc(
-          "get_email_for_username",
-          { p_username: trimmedIdentifier }
-        )
+    const result = await loginWithPassword(identifier, password)
 
-        if (rpcError || !foundEmail) {
-          throw new Error("User not found")
-        }
-        email = foundEmail
-      } else {
-        email = trimmedIdentifier
-      }
-
-      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
-        email: email,
-        password,
-      })
-      if (signInError) throw signInError
-      if (!signInData.user) throw new Error("User not found after sign in.")
-
-      // Fetch user profile to get the role
-      const { data: profile, error: profileError } = await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", signInData.user.id)
-        .single()
-
-      if (profileError) {
-        setError("Your account is not fully set up. Please contact support.")
-        setIsLoading(false)
-        return
-      }
-
-
-      const userRole = profile?.role
-      const roleRedirects: { [key: string]: string } = {
-        admin: "/admin",
-        agent: "/agent",
-        client: "/client/dashboard",
-      }
-      const redirectUrl = userRole && roleRedirects[userRole] ? roleRedirects[userRole] : "/"
-      router.push(redirectUrl)
-    } catch (error: unknown) {
-      setError(error instanceof Error ? error.message : "An error occurred")
-    } finally {
+    if (result.success) {
+      router.push(result.redirectUrl || "/")
+    } else {
+      setError(result.error || "An unexpected error occurred.")
       setIsLoading(false)
     }
   }

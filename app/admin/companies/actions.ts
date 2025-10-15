@@ -5,6 +5,7 @@ import {
   createServiceRoleClient,
 } from "@/lib/supabase/server"
 import { z } from "zod"
+import { logUserAction } from "@/lib/audit-log"
 
 export async function getCompanies() {
   const supabase = createClient()
@@ -48,6 +49,10 @@ export async function createCompany(formData: FormData) {
     return { success: false, message: error.message }
   }
 
+  await logUserAction("create_company", {
+    company_name: validatedFields.data.name,
+  });
+
   return { success: true, message: "Company created successfully." }
 }
 
@@ -76,6 +81,11 @@ export async function updateCompany(formData: FormData) {
     return { success: false, message: error.message }
   }
 
+  await logUserAction("update_company", {
+    company_id: validatedFields.data.companyId,
+    new_name: validatedFields.data.name,
+  });
+
   return { success: true, message: "Company updated successfully." }
 }
 
@@ -93,6 +103,8 @@ export async function deleteCompany(companyId: string) {
   if (error) {
     return { success: false, message: error.message }
   }
+
+  await logUserAction("delete_company", { company_id: companyId });
 
   return { success: true, message: "Company deleted successfully." }
 }

@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
+import { logUserAction } from "@/lib/audit-log"
 
 const ProjectSchema = z.object({
   name: z.string().min(1, "Project name is required."),
@@ -42,6 +43,9 @@ export async function createProject(prevState: any, formData: FormData) {
         }
 
         revalidatePath("/admin/projects");
+        await logUserAction("create_project", {
+          project_name: name,
+        });
         return { success: true, message: "Project created successfully." }
     } catch (error: any) {
         return { success: false, message: error.message }
@@ -67,6 +71,10 @@ export async function updateProject(prevState: any, formData: FormData) {
         }
 
         revalidatePath("/admin/projects");
+        await logUserAction("update_project", {
+          project_id: id,
+          new_name: name,
+        });
         return { success: true, message: "Project updated successfully." }
     } catch (error: any) {
         return { success: false, message: error.message }
@@ -89,6 +97,7 @@ export async function deleteProject(projectId: string) {
         }
 
         revalidatePath("/admin/projects");
+        await logUserAction("delete_project", { project_id: projectId });
         return { success: true, message: "Project deleted successfully." }
     } catch (error: any) {
         return { success: false, message: error.message }

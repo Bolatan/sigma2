@@ -10,6 +10,7 @@ import Link from "next/link"
 
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
+import { logout } from "@/app/auth/actions"
 
 import { SurveyList } from "@/components/survey-list"
 
@@ -69,11 +70,6 @@ export function AgentDashboard() {
     }
   }
 
-  const handleSignOut = async () => {
-    await supabase.auth.signOut()
-    router.push("/auth/login")
-  }
-
   return (
     <div className="min-h-screen bg-background">
       <div className="border-b bg-card">
@@ -96,12 +92,14 @@ export function AgentDashboard() {
                   <Plus className="w-4 h-4 mr-2" />
                   Create Survey
                 </Link>
-              </Button>
+              </button>
               <UserProfile />
-              <Button onClick={handleSignOut} variant="destructive">
-                <LogOut className="w-4 h-4 mr-2" />
-                Sign Out
-              </Button>
+              <form action={logout}>
+                <Button type="submit" variant="destructive">
+                  <LogOut className="w-4 h-4 mr-2" />
+                  Sign Out
+                </Button>
+              </form>
             </div>
           </div>
         </div>

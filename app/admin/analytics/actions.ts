@@ -3,6 +3,7 @@
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { generateCustomReport } from "@/app/admin/reports/actions"
 import { reportTypeToSectionsMap } from "@/lib/utils"
+import { logUserAction } from "@/lib/audit-log"
 
 // Helper to decode Base64
 const fromBase64 = (str: string) => {
@@ -111,6 +112,10 @@ export async function sendScheduledReportNow(
     if (updateError) {
       console.error(`Failed to update last_sent for report ${reportId}:`, updateError)
     }
+
+    await logUserAction("send_scheduled_report_now", {
+      report_id: reportId,
+    })
 
     return { success: true }
   } catch (error) {
