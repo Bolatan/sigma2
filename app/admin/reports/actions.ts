@@ -1,6 +1,6 @@
 "use server"
 
-import { createServiceRoleClient } from "@/lib/supabase/server"
+import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import jsPDF from "jspdf"
 require("jspdf-autotable")
 import pptxgen from "pptxgenjs"
@@ -82,32 +82,49 @@ async function getCustomReportData(supabase: any, surveyId: string, sections: st
 
 
 async function createReportRecord(
-  supabase: any,
   surveyId: string,
-  reportType: "PDF" | "PPTX" | "Excel",
+  reportType: "PDF" | "PPTX" | "Excel"
 ) {
+  // Use the standard client to get the user from the session
+  const supabase = createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) throw new Error("User not authenticated.")
 
-  const { data: profile } = await supabase.from("profiles").select("company_id").eq("id", user.id).single()
-  if (!profile) throw new Error("Failed to retrieve user profile.")
+  if (!user) {
+    console.warn(
+      "Could not create report record: User not authenticated. This might happen during automated processes."
+    )
+    return // Exit gracefully
+  }
 
-  const format = reportType.toLowerCase().replace("excel", "xlsx") as "pdf" | "xlsx" | "pptx";
+  // Use the service role client for inserting the record
+  const supabaseAdmin = createServiceRoleClient()
+  if (!supabaseAdmin) {
+    console.error(
+      "Failed to create report record: Service role client is not available."
+    )
+    return
+  }
+
+  const format = reportType
+    .toLowerCase()
+    .replace("excel", "xlsx") as "pdf" | "xlsx" | "pptx"
 
   const reportRecord = {
     title: `On-Demand ${reportType} Report`,
-    report_type: 'detailed',
+    report_type: "detailed",
     format: format,
-    schedule: 'once',
+    schedule: "once",
     recipients: [user.email],
     is_active: true,
     survey_ids: [surveyId],
     created_by: user.id,
-  };
+  }
 
-  const { error } = await supabase.from("scheduled_reports").insert(reportRecord);
+  const { error } = await supabaseAdmin
+    .from("scheduled_reports")
+    .insert(reportRecord)
 
   if (error) {
     console.error("Failed to create report record:", error)
@@ -473,9 +490,10 @@ export async function generateCustomReport(
     }
 
     // Asynchronously log the report generation without blocking the response
-    createReportRecord(supabase, surveyId, format.toUpperCase() as "PPTX" | "PDF" | "EXCEL").catch(
-      console.error,
-    )
+    createReportRecord(
+      surveyId,
+      format.toUpperCase() as "PPTX" | "PDF" | "EXCEL"
+    ).catch(console.error)
 
     if (fileContent instanceof Blob) {
       const buffer = Buffer.from(await fileContent.arrayBuffer())
