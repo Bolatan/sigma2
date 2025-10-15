@@ -1,15 +1,40 @@
 "use server"
 
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { generateCustomReport } from "@/app/admin/reports/actions"
 import { reportTypeToSectionsMap } from "@/lib/utils"
+
+// Helper to decode Base64
+const fromBase64 = (str: string) => {
+  if (typeof Buffer !== "undefined") {
+    return Buffer.from(str, "base64")
+  } else {
+    const binaryStr = atob(str)
+    const len = binaryStr.length
+    const bytes = new Uint8Array(len)
+    for (let i = 0; i < len; i++) {
+      bytes[i] = binaryStr.charCodeAt(i)
+    }
+    return bytes
+  }
+}
 
 export async function sendScheduledReportNow(
   reportId: string,
 ): Promise<{ success: boolean; error?: string }> {
-  try {
-    const supabase = createClient()
+  const supabase = createClient()
+  const supabaseAdmin = createServiceRoleClient()
 
+  // Ensure the admin client is available
+  if (!supabaseAdmin) {
+    const errorMessage = "Server configuration error: Service role client is unavailable."
+    console.error(errorMessage)
+    return { success: false, error: errorMessage }
+  }
+
+  let reportFilePath: string | null = null
+
+  try {
     // 1. Fetch the scheduled report configuration
     const { data: report, error: fetchError } = await supabase
       .from("scheduled_reports")
@@ -20,50 +45,56 @@ export async function sendScheduledReportNow(
     if (fetchError) {
       throw new Error(`Failed to fetch scheduled report: ${fetchError.message}`)
     }
-
     if (!report) {
       throw new Error(`Scheduled report with ID ${reportId} not found.`)
     }
-
     if (!report.survey_ids || report.survey_ids.length === 0) {
       throw new Error("Scheduled report has no associated surveys.")
     }
 
-    // For now, we'll only use the first survey.
     const surveyId = report.survey_ids[0]
 
-    // 2. Map report_type to sections
+    // 2. Generate report
     const sections = reportTypeToSectionsMap[report.report_type]
     if (!sections) {
       throw new Error(`Invalid report type: ${report.report_type}`)
     }
-
-    // 3. Map format and generate report
     const format = report.format
-    if (format !== "pdf" && format !== "excel") {
-      throw new Error(`Format "${format}" is not supported for 'Send Now'. Only PDF and Excel are supported.`)
+    if (format !== "pdf" && format !== "excel" && format !== "pptx") {
+       throw new Error(`Format "${format}" is not supported for 'Send Now'.`)
     }
-
-    // The 'generateCustomReport' action expects editable content, which we don't have for scheduled reports.
-    // We pass empty values, and the generator will correctly produce sections without this content.
     const editableContent = { executive_summary: "", recommendations: "" }
-
     const reportResult = await generateCustomReport(surveyId, sections, format, editableContent)
 
-    if (reportResult.error) {
-      throw new Error(`Failed to generate report: ${reportResult.error}`)
-    }
-
+    if (reportResult.error) throw new Error(`Failed to generate report: ${reportResult.error}`)
     if (!reportResult.fileContent || !reportResult.fileName || !reportResult.mimeType) {
       throw new Error("Report generation succeeded but returned no file content.")
     }
 
-    // 4. Trigger email sending via a Supabase Edge Function
+    // 3. Upload report to a private storage bucket
+    const fileContentBuffer = fromBase64(reportResult.fileContent)
+    reportFilePath = `scheduled-reports/${reportId}-${Date.now()}-${reportResult.fileName}`
+    const { error: uploadError } = await supabaseAdmin.storage
+      .from("report-attachments")
+      .upload(reportFilePath, fileContentBuffer, {
+        contentType: reportResult.mimeType,
+        upsert: true,
+      })
+
+    if (uploadError) throw new Error(`Failed to upload report to storage: ${uploadError.message}`)
+
+    // 4. Create a short-lived signed URL for the attachment
+    const { data: signedUrlData, error: signedUrlError } = await supabaseAdmin.storage
+      .from("report-attachments")
+      .createSignedUrl(reportFilePath, 300) // 5 minutes validity
+
+    if (signedUrlError) throw new Error(`Failed to create signed URL: ${signedUrlError.message}`)
+
+    // 5. Trigger email sending via Edge Function with the URL
     const { error: functionError } = await supabase.functions.invoke("send-report", {
       recipients: report.recipients,
       fileName: reportResult.fileName,
-      fileContent: reportResult.fileContent, // Already base64
-      mimeType: reportResult.mimeType,
+      fileUrl: signedUrlData.signedUrl, // Pass URL instead of content
       reportTitle: report.title,
     })
 
@@ -71,14 +102,13 @@ export async function sendScheduledReportNow(
       throw new Error(`Failed to trigger email function: ${functionError.message}`)
     }
 
-    // 5. Update the 'last_sent' timestamp
+    // 6. Update the 'last_sent' timestamp
     const { error: updateError } = await supabase
       .from("scheduled_reports")
       .update({ last_sent: new Date().toISOString() })
       .eq("id", reportId)
 
     if (updateError) {
-      // Log the error but don't fail the whole operation, as the report was already sent.
       console.error(`Failed to update last_sent for report ${reportId}:`, updateError)
     }
 
@@ -86,5 +116,15 @@ export async function sendScheduledReportNow(
   } catch (error) {
     console.error("Error sending scheduled report:", error)
     return { success: false, error: error instanceof Error ? error.message : "An unexpected error occurred." }
+  } finally {
+    // 7. Clean up the uploaded file from storage regardless of success or failure
+    if (reportFilePath) {
+      const { error: removeError } = await supabaseAdmin.storage
+        .from("report-attachments")
+        .remove([reportFilePath])
+      if (removeError) {
+        console.error(`Failed to clean up report file ${reportFilePath}:`, removeError.message)
+      }
+    }
   }
 }

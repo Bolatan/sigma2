@@ -25,8 +25,7 @@ serve(async (req) => {
     const {
       recipients,
       fileName,
-      fileContent, // base64 encoded
-      mimeType,
+      fileUrl, // Now a URL instead of base64 content
       reportTitle,
     } = await req.json()
 
@@ -37,13 +36,13 @@ serve(async (req) => {
         status: 400,
       })
     }
-    if (!fileName || !fileContent || !mimeType || !reportTitle) {
-      return new Response(JSON.stringify({ error: "Missing required fields." }), {
+    if (!fileName || !fileUrl || !reportTitle) {
+      return new Response(JSON.stringify({ error: "Missing required fields: fileName, fileUrl, and reportTitle are required." }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 400,
       })
     }
-     if (!RESEND_API_KEY || !RESEND_FROM_EMAIL) {
+    if (!RESEND_API_KEY || !RESEND_FROM_EMAIL) {
       console.error("RESEND_API_KEY or RESEND_FROM_EMAIL is not set.")
       throw new Error("Server configuration error: Email environment variables are missing.")
     }
@@ -60,6 +59,7 @@ serve(async (req) => {
     `
 
     // Send email using Resend
+    // Resend will fetch the content from the URL. This avoids payload size limits.
     const resendResponse = await fetch(RESEND_API_URL, {
       method: "POST",
       headers: {
@@ -74,7 +74,7 @@ serve(async (req) => {
         attachments: [
           {
             filename: fileName,
-            content: fileContent,
+            path: fileUrl, // Use 'path' for URL-based attachments
           },
         ],
       }),
