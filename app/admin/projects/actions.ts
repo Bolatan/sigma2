@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
-import { logUserAction } from "@/lib/audit-log"
+import { logUserAction } from "@/lib/server/audit-log"
 
 const ProjectSchema = z.object({
   name: z.string().min(1, "Project name is required."),

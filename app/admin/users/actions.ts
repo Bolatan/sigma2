@@ -2,7 +2,7 @@
 
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { z } from "zod"
-import { logUserAction } from "@/lib/audit-log"
+import { logUserAction } from "@/lib/server/audit-log"
 import { revalidatePath } from "next/cache"
 
 const UserSchema = z.object({

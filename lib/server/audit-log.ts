@@ -1,6 +1,4 @@
-import { createClient, createServiceRoleClient } from "./supabase/server"
-
-import { createClient, createServiceRoleClient } from "./supabase/server";
+import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 
 export async function logUserAction(
   action: string,

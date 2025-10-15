@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
-import { logUserAction } from "@/lib/audit-log";
+import { logUserAction } from "@/lib/server/audit-log";
 
 export async function createTeam(name: string) {
   const supabase = createClient();

@@ -1,7 +1,7 @@
 "use server"
 
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
-import { logUserAction } from "@/lib/audit-log"
+import { logUserAction } from "@/lib/server/audit-log"
 import jsPDF from "jspdf"
 import autoTable from "jspdf-autotable"
 import pptxgen from "pptxgenjs"

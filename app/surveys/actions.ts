@@ -3,7 +3,7 @@
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
-import { logUserAction } from "@/lib/audit-log"
+import { logUserAction } from "@/lib/server/audit-log"
 
 export async function uploadFile(formData: FormData): Promise<{ success: boolean; file_url?: string; error?: string }> {
   const file = formData.get("file") as File;
