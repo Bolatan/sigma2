@@ -1,8 +1,9 @@
 "use server"
 
 import { createClient } from "@/lib/supabase/server"
-import jsPDF from "jspdf"
-import "jspdf-autotable"
+// @ts-ignore
+const { default: jsPDF } = require("jspdf")
+require("jspdf-autotable")
 import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
