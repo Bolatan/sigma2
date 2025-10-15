@@ -21,6 +21,7 @@ interface Survey {
   created_at: string
   question_count: number
   response_count: number
+  companies: { id: string; name: string }[]
 }
 
 interface SurveyListProps {
@@ -253,6 +254,16 @@ export function SurveyList({ isAdmin = false, agentId, role }: SurveyListProps) 
                 </div>
                 <span>Created {new Date(survey.created_at).toLocaleDateString()}</span>
               </div>
+              {survey.companies && survey.companies.length > 0 && (
+                <div className="mt-2">
+                  <span className="font-semibold">Assigned to: </span>
+                  {survey.companies.map((company) => (
+                    <Badge key={company.id} variant="secondary" className="mr-1">
+                      {company.name}
+                    </Badge>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
         ))}
