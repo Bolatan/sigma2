@@ -16,40 +16,63 @@ import { CompanyFormDialog } from "./company-form-dialog"
 import { DeleteCompanyDialog } from "./delete-company-dialog"
 
 type Company = {
-  id: string
-  name: string
-  created_at: string
-  surveys: { id: string; title: string }[]
-}
+  id: string;
+  name: string;
+  created_at: string;
+  clients: {
+    id: string;
+    full_name: string | null;
+    email: string | undefined;
+  }[];
+};
 
 export function CompanyManagement() {
-  const [companies, setCompanies] = useState<Company[]>([])
-  const [loading, setLoading] = useState(true)
-  const [isFormOpen, setIsFormOpen] = useState(false)
-  const [editingCompany, setEditingCompany] = useState<Company | null>(null)
-  const [deletingCompany, setDeletingCompany] = useState<Company | null>(null)
-  const [expandedCompanyId, setExpandedCompanyId] = useState<string | null>(null)
-  const supabase = createClient()
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingCompany, setEditingCompany] = useState<Company | null>(null);
+  const [deletingCompany, setDeletingCompany] = useState<Company | null>(null);
+  const [expandedCompanyId, setExpandedCompanyId] = useState<string | null>(
+    null
+  );
+  const supabase = createClient();
 
   useEffect(() => {
-    fetchCompanies()
-  }, [])
+    fetchCompanies();
+  }, []);
 
   const fetchCompanies = async () => {
     try {
-      setLoading(true)
-      const { data, error } = await supabase
+      setLoading(true);
+      const { data: companiesData, error: companiesError } = await supabase
         .from("companies")
-        .select("id, name, created_at, surveys (id, title)")
+        .select("id, name, created_at");
 
-      if (error) throw error
-      if (data) setCompanies(data as any)
+      if (companiesError) throw companiesError;
+
+      const companyIds = companiesData.map((c) => c.id);
+
+      const { data: profilesData, error: profilesError } = await supabase
+        .from("profiles")
+        .select("id, company_id, full_name, email")
+        .in("company_id", companyIds);
+
+      if (profilesError) throw profilesError;
+
+      const companiesWithClients = companiesData.map((company) => ({
+        ...company,
+        clients: profilesData.filter(
+          (profile) => profile.company_id === company.id
+        ),
+      }));
+
+      setCompanies(companiesWithClients as any);
     } catch (error) {
-      console.error("Error fetching companies:", error)
+      console.error("Error fetching companies and clients:", error);
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const handleAddClick = () => {
     setEditingCompany(null)
@@ -100,9 +123,9 @@ export function CompanyManagement() {
                         variant="ghost"
                         size="icon"
                         onClick={() => handleExpandClick(company.id)}
-                        disabled={!company.surveys || company.surveys.length === 0}
+                        disabled={!company.clients || company.clients.length === 0}
                       >
-                        {company.surveys && company.surveys.length > 0 ? (
+                        {company.clients && company.clients.length > 0 ? (
                           expandedCompanyId === company.id ? (
                             <ChevronDown className="h-4 w-4" />
                           ) : (
@@ -139,15 +162,17 @@ export function CompanyManagement() {
                     <TableRow>
                       <TableCell colSpan={4}>
                         <div className="p-4 bg-muted/50">
-                          <h4 className="font-semibold mb-2">Assigned Surveys</h4>
-                          {company.surveys && company.surveys.length > 0 ? (
+                          <h4 className="font-semibold mb-2">Clients</h4>
+                          {company.clients && company.clients.length > 0 ? (
                             <ul className="list-disc pl-5">
-                              {company.surveys.map((survey) => (
-                                <li key={survey.id}>{survey.title}</li>
+                              {company.clients.map((client) => (
+                                <li key={client.id}>
+                                  {client.full_name} ({client.email})
+                                </li>
                               ))}
                             </ul>
                           ) : (
-                            <p>No surveys assigned to this company.</p>
+                            <p>No clients assigned to this company.</p>
                           )}
                         </div>
                       </TableCell>
