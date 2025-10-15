@@ -64,9 +64,9 @@ export async function loginWithPassword(identifier, password) {
     const roleRedirects: { [key: string]: string } = {
       admin: "/admin",
       agent: "/agent",
-      client: "/client/dashboard",
     }
-    const redirectUrl = userRole && roleRedirects[userRole] ? roleRedirects[userRole] : "/"
+    // Default to client dashboard for any non-admin/agent role
+    const redirectUrl = userRole && roleRedirects[userRole] ? roleRedirects[userRole] : "/client/dashboard"
     return { success: true, redirectUrl }
   } catch (error: unknown) {
     return { success: false, error: error instanceof Error ? error.message : "An error occurred" }
