@@ -134,29 +134,29 @@ async function createReportRecord(
   supabase: any,
   surveyId: string,
   reportType: "PDF" | "PPTX" | "Excel",
+  status: "completed" | "failed" = "completed"
 ) {
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) throw new Error("User not authenticated.")
-
-  const { data: profile } = await supabase.from("profiles").select("company_id").eq("id", user.id).single()
-  if (!profile) throw new Error("Failed to retrieve user profile.")
+  if (!user) {
+    // Cannot create a record without a user, so just log and exit.
+    console.error("CreateReportRecord failed: User not authenticated.")
+    return
+  }
 
   const format = reportType.toLowerCase().replace("excel", "xlsx") as "pdf" | "xlsx" | "pptx";
 
   const reportRecord = {
     title: `On-Demand ${reportType} Report`,
-    report_type: 'detailed',
+    report_type: reportType,
     format: format,
-    schedule: 'once',
-    recipients: [user.email],
-    is_active: true,
-    survey_ids: [surveyId],
+    status: status,
+    survey_id: surveyId,
     created_by: user.id,
   };
 
-  const { error } = await supabase.from("scheduled_reports").insert(reportRecord);
+  const { error } = await supabase.from("reports").insert(reportRecord);
 
   if (error) {
     console.error("Failed to create report record:", error)
@@ -559,9 +559,12 @@ export async function generateCustomReport(
     }
 
     // Asynchronously log the report generation without blocking the response
-    createReportRecord(supabase, surveyId, format.toUpperCase() as "PPTX" | "PDF" | "EXCEL").catch(
-      console.error,
-    )
+    createReportRecord(
+      supabase,
+      surveyId,
+      format.toUpperCase() as "PPTX" | "PDF" | "EXCEL",
+      "completed"
+    ).catch(console.error);
 
     if (fileContent instanceof Blob) {
       const buffer = Buffer.from(await fileContent.arrayBuffer())
@@ -579,6 +582,15 @@ export async function generateCustomReport(
     }
   } catch (error) {
     console.error("Error generating custom report:", error)
+    // Attempt to log the failure, but don't let it block the error response
+    createClient()
+    const supabase = createClient()
+    createReportRecord(
+      supabase,
+      surveyId,
+      format.toUpperCase() as "PPTX" | "PDF" | "EXCEL",
+      "failed"
+    ).catch(console.error)
     return { error: error instanceof Error ? error.message : "An unexpected error occurred." }
   }
 }
