@@ -1,9 +1,8 @@
 "use server"
 
-import { createClient } from "@/lib/supabase/server"
-// @ts-ignore
-const { default: jsPDF } = require("jspdf")
-require("jspdf-autotable")
+import { createServiceRoleClient } from "@/lib/supabase/server"
+import jsPDF from "jspdf"
+import "jspdf-autotable"
 import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
@@ -475,6 +474,21 @@ function addExcelContentSheet(workbook: XLSX.WorkBook, sheetName: string, conten
   XLSX.utils.book_append_sheet(workbook, worksheet, sheetName.substring(0, 31))
 }
 
+function addExcelRawResponsesSheet(workbook: XLSX.WorkBook, sheetName: string, responses: RawResponseData[]) {
+  const worksheet_data = [
+    ["Respondent ID", "Question", "Answer"]
+  ];
+  responses.forEach(r => {
+    worksheet_data.push([
+      r.respondent_id,
+      r.question,
+      Array.isArray(r.answer) ? r.answer.join(", ") : r.answer
+    ]);
+  });
+  const worksheet = XLSX.utils.aoa_to_sheet(worksheet_data);
+  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName.substring(0, 31));
+}
+
 async function createExcel(data: ReportData, sections: string[]): Promise<string> {
   const workbook = XLSX.utils.book_new()
 
@@ -502,6 +516,8 @@ async function createExcel(data: ReportData, sections: string[]): Promise<string
       if (typeof sectionData === "string" && sectionData.trim() !== "") {
         addExcelContentSheet(workbook, title, sectionData)
       }
+    } else if (sectionKey === "raw_responses" && Array.isArray(sectionData)) {
+        addExcelRawResponsesSheet(workbook, title, sectionData as RawResponseData[]);
     } else if (Array.isArray(sectionData)) {
       addExcelSheet(workbook, title, sectionData as QuestionData[])
     }
@@ -526,7 +542,10 @@ export async function generateCustomReport(
   mimeType?: string
 }> {
   try {
-    const supabase = createClient()
+    const supabase = createServiceRoleClient()
+    if (!supabase) {
+      throw new Error("Failed to create Supabase service client. Check environment variables.");
+    }
     const reportData: ReportData = await getCustomReportData(supabase, surveyId, sections)
 
     if (sections.includes("raw_responses")) {
@@ -622,7 +641,10 @@ export async function shareReport(
       throw new Error(report.error);
     }
 
-    const supabase = createClient();
+    const supabase = createServiceRoleClient();
+    if (!supabase) {
+      throw new Error("Failed to create Supabase service client for sharing. Check environment variables.");
+    }
     const { data, error } = await supabase.functions.invoke("send-report", {
       recipients,
       fileName: report.fileName,
