@@ -21,6 +21,8 @@ export async function logUserAction(
         .single();
       if (profile) {
         userIdToLog = profile.id;
+      } else {
+        userIdToLog = user.email ?? user.id;
       }
     }
 
