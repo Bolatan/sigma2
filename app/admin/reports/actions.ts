@@ -1,6 +1,6 @@
 "use server"
 
-import { createClient } from "@/lib/supabase/server"
+import { createServiceRoleClient } from "@/lib/supabase/server"
 import jsPDF from "jspdf"
 import "jspdf-autotable"
 import pptxgen from "pptxgenjs"
@@ -541,7 +541,10 @@ export async function generateCustomReport(
   mimeType?: string
 }> {
   try {
-    const supabase = createClient()
+    const supabase = createServiceRoleClient()
+    if (!supabase) {
+      throw new Error("Failed to create Supabase service client. Check environment variables.");
+    }
     const reportData: ReportData = await getCustomReportData(supabase, surveyId, sections)
 
     if (sections.includes("raw_responses")) {
@@ -649,7 +652,10 @@ export async function shareReport(
       throw new Error(report.error);
     }
 
-    const supabase = createClient();
+    const supabase = createServiceRoleClient();
+    if (!supabase) {
+      throw new Error("Failed to create Supabase service client for sharing. Check environment variables.");
+    }
     const { data, error } = await supabase.functions.invoke("send-report", {
       recipients,
       fileName: report.fileName,
