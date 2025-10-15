@@ -2,7 +2,7 @@
 
 import { createServiceRoleClient } from "@/lib/supabase/server"
 import jsPDF from "jspdf"
-import "jspdf-autotable"
+require("jspdf-autotable")
 import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
