@@ -131,13 +131,28 @@ export async function submitSurveyResponse(
 
     if (questionResponsesError) {
       console.error("Error inserting question responses:", questionResponsesError)
+      // To prevent orphaned survey_response records, we could delete the record here.
+      // For now, we'll just return the error.
       return { success: false, error: questionResponsesError }
     }
   }
 
+  // 5. Now that we've successfully inserted responses, mark the survey as completed
+  const { error: updateError } = await supabase
+    .from("survey_responses")
+    .update({ completed_at: new Date().toISOString() })
+    .eq("id", surveyResponse.id)
+
+  if (updateError) {
+    console.error("Error marking survey as complete:", updateError)
+    // This is a non-critical error in the sense that the data was submitted,
+    // but it will affect analytics. We'll return an error to be safe.
+    return { success: false, error: updateError }
+  }
+
   revalidatePath(`/surveys/${surveyId}`)
-  // Assuming a results page exists
   revalidatePath(`/surveys/${surveyId}/results`)
+  revalidatePath("/admin/analytics") // Revalidate analytics page to reflect new data
 
   return { success: true, data: surveyResponse }
 }
