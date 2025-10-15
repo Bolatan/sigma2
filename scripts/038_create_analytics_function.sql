@@ -18,20 +18,31 @@ BEGIN
     v_from_date := v_to_date - (time_range_days || ' days')::interval;
 
     -- Calculate key metrics
+    WITH response_metrics AS (
+        SELECT
+            sr.id,
+            sr.survey_id,
+            (SELECT COUNT(*) FROM public.questions q WHERE q.survey_id = sr.survey_id) as total_questions,
+            (SELECT COUNT(*) FROM public.question_responses qr WHERE qr.survey_response_id = sr.id) as answered_questions,
+            sr.started_at,
+            sr.completed_at
+        FROM
+            public.survey_responses sr
+        WHERE
+            sr.started_at >= v_from_date
+            AND sr.started_at <= v_to_date
+            AND (selected_survey_ids IS NULL OR sr.survey_id = ANY(selected_survey_ids))
+    )
     SELECT
         jsonb_build_object(
-            'totalResponses', COUNT(*),
-            'avgCompletionRate', (COUNT(CASE WHEN completed_at IS NOT NULL THEN 1 END)::FLOAT / NULLIF(COUNT(*), 0)) * 100,
+            'totalResponses', COUNT(id),
+            'avgCompletionRate', (SUM(answered_questions)::FLOAT / NULLIF(SUM(total_questions), 0)) * 100,
             'avgResponseTime', AVG(EXTRACT(EPOCH FROM (completed_at - started_at))/60)
         )
     INTO
         v_metrics
     FROM
-        public.survey_responses
-    WHERE
-        started_at >= v_from_date
-        AND started_at <= v_to_date
-        AND (selected_survey_ids IS NULL OR survey_id = ANY(selected_survey_ids));
+        response_metrics;
 
     -- Generate time series data
     SELECT
@@ -48,17 +59,28 @@ BEGIN
     FROM
         generate_series(v_from_date, v_to_date, '1 day'::interval) d(day)
     LEFT JOIN (
+        WITH response_metrics AS (
+            SELECT
+                sr.id,
+                sr.survey_id,
+                (SELECT COUNT(*) FROM public.questions q WHERE q.survey_id = sr.survey_id) as total_questions,
+                (SELECT COUNT(*) FROM public.question_responses qr WHERE qr.survey_response_id = sr.id) as answered_questions,
+                sr.started_at,
+                sr.completed_at
+            FROM
+                public.survey_responses sr
+            WHERE
+                sr.started_at >= v_from_date
+                AND sr.started_at <= v_to_date
+                AND (selected_survey_ids IS NULL OR sr.survey_id = ANY(selected_survey_ids))
+        )
         SELECT
             started_at::date as day,
             COUNT(*) as response_count,
             (COUNT(CASE WHEN completed_at IS NOT NULL THEN 1 END)::FLOAT / NULLIF(COUNT(*), 0)) * 100 as completion_rate,
             AVG(EXTRACT(EPOCH FROM (completed_at - started_at))/60) as avg_time
         FROM
-            public.survey_responses
-        WHERE
-            started_at >= v_from_date
-            AND started_at <= v_to_date
-            AND (selected_survey_ids IS NULL OR survey_id = ANY(selected_survey_ids))
+            response_metrics
         GROUP BY
             day
     ) rs ON rs.day = d.day::date;
@@ -66,17 +88,17 @@ BEGIN
     -- Generate survey comparison data
     WITH response_metrics AS (
         SELECT
-            survey_id,
-            COUNT(id) AS response_count,
-            (COUNT(CASE WHEN completed_at IS NOT NULL THEN 1 END)::FLOAT / NULLIF(COUNT(id), 0)) * 100 AS completion_rate
+            sr.survey_id,
+            COUNT(sr.id) AS response_count,
+            (SUM((SELECT COUNT(*) FROM public.question_responses qr WHERE qr.survey_response_id = sr.id))::FLOAT / NULLIF(SUM((SELECT COUNT(*) FROM public.questions q WHERE q.survey_id = sr.survey_id)), 0)) * 100 AS completion_rate
         FROM
-            public.survey_responses
+            public.survey_responses sr
         WHERE
-            started_at >= v_from_date
-            AND started_at <= v_to_date
-            AND (selected_survey_ids IS NULL OR survey_id = ANY(selected_survey_ids))
+            sr.started_at >= v_from_date
+            AND sr.started_at <= v_to_date
+            AND (selected_survey_ids IS NULL OR sr.survey_id = ANY(selected_survey_ids))
         GROUP BY
-            survey_id
+            sr.survey_id
     ),
     satisfaction_scores AS (
       SELECT
