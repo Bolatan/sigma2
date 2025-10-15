@@ -1,5 +1,6 @@
 "use client"
 
+import { useState, useEffect } from "react"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
@@ -28,6 +29,22 @@ interface QuestionRendererProps {
 }
 
 export function QuestionRenderer({ question, value, onChange, error }: QuestionRendererProps) {
+  const [imagePreview, setImagePreview] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (question.question_type === "picture_upload") {
+      if (typeof value === "string") {
+        setImagePreview(value)
+      } else if (value instanceof File) {
+        const objectUrl = URL.createObjectURL(value)
+        setImagePreview(objectUrl)
+        return () => URL.revokeObjectURL(objectUrl)
+      } else {
+        setImagePreview(null)
+      }
+    }
+  }, [value, question.question_type])
+
   const renderQuestion = () => {
     switch (question.question_type) {
       case "single_choice":
@@ -172,12 +189,19 @@ export function QuestionRenderer({ question, value, onChange, error }: QuestionR
 
       case "picture_upload":
         return (
-          <Input
-            type="file"
-            accept="image/*"
-            onChange={(e) => onChange(e.target.files ? e.target.files[0] : null)}
-            className="w-full"
-          />
+          <div className="space-y-4">
+            <Input
+              type="file"
+              accept="image/*"
+              onChange={(e) => onChange(e.target.files ? e.target.files[0] : null)}
+              className="w-full"
+            />
+            {imagePreview && (
+              <div className="mt-4">
+                <img src={imagePreview} alt="Image preview" className="rounded-md object-cover w-48 h-48" />
+              </div>
+            )}
+          </div>
         )
 
       case "video_upload":
