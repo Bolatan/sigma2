@@ -24,6 +24,7 @@ export const sectionTitleMap: { [key: string]: string } = {
   marketing_channels_awareness: "Marketing Channels & Awareness Sources",
   question_analysis: "Question Analysis",
   raw_responses: "Raw Responses",
+  full_results: "Full Survey Results",
 };
 
 export const reportTypeToSectionsMap: { [key: string]: string[] } = {
