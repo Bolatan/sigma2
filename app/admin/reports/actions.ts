@@ -687,7 +687,22 @@ async function createExcel(data: ReportData, sections: string[]): Promise<string
 // #endregion --- EXCEL GENERATION ---
 
 // #region --- MAIN EXPORTED ACTION ---
-
+export async function getReportDataForEditing(
+  surveyId: string,
+  sections: string[],
+): Promise<{ data?: ReportData; error?: string }> {
+  try {
+    const supabase = createServiceRoleClient()
+    if (!supabase) {
+      throw new Error("Failed to create Supabase service client. Check environment variables.");
+    }
+    const reportData = await getCustomReportData(supabase, surveyId, sections);
+    return { data: reportData };
+  } catch (error) {
+    console.error("Error fetching report data for editing:", error);
+    return { error: error instanceof Error ? error.message : "An unexpected error occurred." };
+  }
+}
 export async function generateCustomReport(
   surveyId: string,
   sections: string[],
@@ -716,7 +731,14 @@ export async function generateCustomReport(
     // Overwrite fetched data with editable content where provided
     sections.forEach(sectionKey => {
       if (editableContent[sectionKey]) {
-        reportData[sectionKey] = editableContent[sectionKey];
+        try {
+          // Try to parse the content as JSON. If it works, it's structured data.
+          const parsedContent = JSON.parse(editableContent[sectionKey] as string);
+          reportData[sectionKey] = parsedContent;
+        } catch (e) {
+          // If parsing fails, treat it as plain text (for executive_summary, etc.)
+          reportData[sectionKey] = editableContent[sectionKey];
+        }
       }
     });
 
