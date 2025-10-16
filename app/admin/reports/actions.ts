@@ -858,12 +858,14 @@ export async function shareReport(
     }
 
     // 4. Invoke the Edge Function with the file URL
-    const { data, error: functionError } = await supabase.functions.invoke("send-report", {
-      recipients,
-      fileName: report.fileName,
-      fileUrl: urlData.signedUrl, // Pass the URL instead of the content
-      reportTitle,
-    });
+    const { error: functionError } = await supabase.functions.invoke("send-report", {
+      body: {
+        recipients,
+        fileName: report.fileName,
+        fileUrl: urlData.signedUrl,
+        reportTitle,
+      },
+    })
 
     if (functionError) {
       throw new Error(`Failed to send report: ${functionError.message}`);

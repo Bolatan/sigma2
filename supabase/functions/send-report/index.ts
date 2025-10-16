@@ -93,12 +93,24 @@ serve(async (req) => {
       }
     }
 
-    const data = JSON.parse(responseBodyText)
-
-    return new Response(JSON.stringify({ message: "Report sent successfully.", data }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 200,
-    })
+    try {
+      const data = JSON.parse(responseBodyText)
+      return new Response(JSON.stringify({ message: "Report sent successfully.", data }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 200,
+      })
+    } catch (e) {
+      // If Resend returns a 2xx status but the body is not JSON,
+      // we still consider it a success but log the parsing error.
+      console.warn("Could not parse Resend's success response, but email was likely sent.", e)
+      return new Response(JSON.stringify({
+        message: "Report sent, but server response was not valid JSON.",
+        response: responseBodyText,
+      }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 200,
+      })
+    }
   } catch (error) {
     console.error("Error in send-report function:", error)
     return new Response(JSON.stringify({ error: error.message }), {
