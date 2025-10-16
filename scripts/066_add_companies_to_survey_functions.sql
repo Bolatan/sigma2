@@ -70,10 +70,10 @@ BEGIN
         s.team_id,
         (SELECT count(*) FROM questions WHERE survey_id = s.id) as question_count,
         (SELECT count(*) FROM survey_responses WHERE survey_id = s.id) as response_count,
-        (SELECT jsonb_agg(jsonb_build_object('id', co.id, 'name', co.name))
+        COALESCE((SELECT jsonb_agg(jsonb_build_object('id', co.id, 'name', co.name))
          FROM company_surveys cs
          JOIN companies co ON cs.company_id = co.id
-         WHERE cs.survey_id = s.id) as companies
+         WHERE cs.survey_id = s.id), '[]'::jsonb) as companies
     FROM
         surveys s
     WHERE
