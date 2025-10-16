@@ -22,7 +22,7 @@ const allSections = Object.keys(sectionTitleMap)
 export function ReportGenerator() {
   const [surveys, setSurveys] = useState<Survey[]>([])
   const [selectedSurvey, setSelectedSurvey] = useState<string | null>(null)
-  const [selectedSections, setSelectedSections] = useState<string[]>(allSections)
+  const [selectedSections, setSelectedSections] = useState<string[]>([])
   const [isGenerating, setIsGenerating] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -48,6 +48,14 @@ export function ReportGenerator() {
       prev.includes(section) ? prev.filter((s) => s !== section) : [...prev, section],
     )
   }
+
+  const handleFullResultsToggle = (checked: boolean) => {
+    if (checked) {
+      setSelectedSections((prev) => [...new Set([...prev, "question_analysis", "raw_responses"])]);
+    } else {
+      setSelectedSections((prev) => prev.filter((s) => s !== "question_analysis" && s !== "raw_responses"));
+    }
+  };
 
   const handleContentChange = (section: string, content: string) => {
     setEditableContent((prev) => ({ ...prev, [section]: content }))
@@ -122,22 +130,36 @@ export function ReportGenerator() {
               Select the sections you want to include in the final report.
             </p>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-            {allSections.map((sectionKey) => (
-              <div key={sectionKey} className="flex items-center space-x-2">
-                <Checkbox
-                  id={sectionKey}
-                  checked={selectedSections.includes(sectionKey)}
-                  onCheckedChange={() => handleSectionToggle(sectionKey)}
-                />
-                <Label
-                  htmlFor={sectionKey}
-                  className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                >
-                  {sectionTitleMap[sectionKey as keyof typeof sectionTitleMap]}
-                </Label>
-              </div>
-            ))}
+          <div className="space-y-4">
+            <div className="flex items-center space-x-2 p-4 bg-muted/50 rounded-lg">
+              <Checkbox
+                id="full_results"
+                checked={selectedSections.includes("question_analysis") && selectedSections.includes("raw_responses")}
+                onCheckedChange={(checked) => handleFullResultsToggle(checked as boolean)}
+              />
+              <Label htmlFor="full_results" className="text-base font-bold">
+                {sectionTitleMap["full_results"]}
+              </Label>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 pt-4">
+              {allSections
+                .filter((sectionKey) => sectionKey !== "full_results")
+                .map((sectionKey) => (
+                <div key={sectionKey} className="flex items-center space-x-2">
+                  <Checkbox
+                    id={sectionKey}
+                    checked={selectedSections.includes(sectionKey)}
+                    onCheckedChange={() => handleSectionToggle(sectionKey)}
+                  />
+                  <Label
+                    htmlFor={sectionKey}
+                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                  >
+                    {sectionTitleMap[sectionKey as keyof typeof sectionTitleMap]}
+                  </Label>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -152,7 +174,7 @@ export function ReportGenerator() {
           {selectedSections
             .filter(
               (sectionKey) =>
-                sectionKey === "executive_summary" || sectionKey === "recommendations"
+                ["executive_summary", "recommendations", "regional_outlet_findings", "challenges_improvement_opportunities"].includes(sectionKey)
             )
             .map((sectionKey) => (
               <div key={sectionKey} className="space-y-2">

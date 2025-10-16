@@ -625,7 +625,14 @@ export async function generateCustomReport(
     if (!supabase) {
       throw new Error("Failed to create Supabase service client. Check environment variables.");
     }
-    const reportData: ReportData = await getCustomReportData(supabase, surveyId, sections)
+
+    let processedSections = [...sections];
+    if (processedSections.includes("full_results")) {
+      processedSections.push("question_analysis", "raw_responses");
+      processedSections = [...new Set(processedSections)].filter(s => s !== "full_results");
+    }
+
+    const reportData: ReportData = await getCustomReportData(supabase, surveyId, processedSections)
 
     // Overwrite fetched data with editable content where provided
     sections.forEach(sectionKey => {
@@ -653,17 +660,17 @@ export async function generateCustomReport(
 
     switch (format) {
       case "pptx":
-        fileContent = await createPptx(reportData, sections)
+        fileContent = await createPptx(reportData, processedSections)
         fileName = `${baseFileName}.pptx`
         mimeType = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
         break
       case "pdf":
-        fileContent = await createPdf(reportData, sections)
+        fileContent = await createPdf(reportData, processedSections)
         fileName = `${baseFileName}.pdf`
         mimeType = "application/pdf"
         break
       case "excel":
-        fileContent = await createExcel(reportData, sections)
+        fileContent = await createExcel(reportData, processedSections)
         fileName = `${baseFileName}.xlsx`
         mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         break

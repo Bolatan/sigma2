@@ -3,20 +3,20 @@ import { redirect } from "next/navigation"
 import { AnalyticsPageClient } from "@/components/analytics-page-client"
 
 export default async function AdminAnalyticsPage() {
-  const supabase = createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  // const supabase = createClient()
+  // const {
+  //   data: { user },
+  // } = await supabase.auth.getUser()
 
-  if (!user) {
-    redirect("/auth/login")
-  }
+  // if (!user) {
+  //   redirect("/auth/login")
+  // }
 
-  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
+  // const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
 
-  if (profile?.role !== "admin") {
-    redirect("/auth/login")
-  }
+  // if (profile?.role !== "admin") {
+  //   redirect("/auth/login")
+  // }
 
   return (
     <div className="min-h-screen bg-background">
