@@ -170,6 +170,28 @@ export async function deleteUser(formData: FormData) {
   }
 
   const supabaseAdmin = createServiceRoleClient()
+  if (!supabaseAdmin) {
+    return { error: "Failed to create Supabase admin client." }
+  }
+
+  // Fetch the user's email before deleting them, for audit logging purposes.
+  const { data: userToDelete, error: getUserError } =
+    await supabaseAdmin.auth.admin.getUserById(userId)
+
+  if (getUserError) {
+    // Log the action with the user ID if the user can't be fetched.
+    await logUserAction(
+      "delete_user_attempt",
+      {
+        deleted_user_id: userId,
+        error: "Failed to fetch user details before deletion.",
+      },
+      { userId: adminUser.id, userEmail: adminUser.email }
+    )
+    return { error: "Failed to fetch user details before deletion." }
+  }
+
+  const userEmail = userToDelete.user.email
   const { data, error } = await supabaseAdmin.auth.admin.deleteUser(userId)
 
   if (error) {
@@ -178,7 +200,11 @@ export async function deleteUser(formData: FormData) {
     }
   }
 
-  await logUserAction("delete_user", { deleted_user_id: userId })
+  await logUserAction(
+    "delete_user",
+    { deleted_user_id: userId, deleted_user_email: userEmail },
+    { userId: adminUser.id, userEmail: adminUser.email }
+  )
   revalidatePath("/admin")
 
   return {
