@@ -29,22 +29,7 @@ export function AuditLogs() {
   const fetchLogs = async () => {
     setLoading(true)
     try {
-      const { data, error } = await supabase
-        .from("audit_log")
-        .select(
-          `
-          id,
-          created_at,
-          action,
-          details,
-          profiles:user_id (
-            full_name,
-            email
-          )
-        `
-        )
-        .order("created_at", { ascending: false })
-        .limit(100)
+      const { data, error } = await supabase.rpc("get_audit_logs_with_user_data")
 
       if (error) throw error
       if (data) setLogs(data as any)
