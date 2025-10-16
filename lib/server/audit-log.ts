@@ -2,19 +2,34 @@ import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 
 export async function logUserAction(
   action: string,
-  details?: Record<string, any>
+  details?: Record<string, any>,
+  identifiers?: { userId?: string; userEmail?: string }
 ) {
   try {
-    const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    let userIdToLog: string | null = null;
 
-    const userIdToLog = user ? user.email ?? user.id : null;
+    if (identifiers?.userEmail) {
+      userIdToLog = identifiers.userEmail;
+    } else if (identifiers?.userId) {
+      userIdToLog = identifiers.userId;
+    } else {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      userIdToLog = user ? user.email ?? user.id : null;
+    }
 
     const supabaseAdmin = createServiceRoleClient();
+    if (!supabaseAdmin) {
+      console.warn(
+        "Skipping user action log because Supabase service role client is not available."
+      );
+      return;
+    }
+
     const { error } = await supabaseAdmin.from("audit_log").insert({
-      user_id: userIdToLog,
+      user_id: userIdToLog ?? "unknown user",
       action,
       details,
     });

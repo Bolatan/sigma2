@@ -170,6 +170,16 @@ export async function deleteUser(formData: FormData) {
   }
 
   const supabaseAdmin = createServiceRoleClient()
+
+  // Fetch the user's email before deleting them
+  const { data: userData, error: userError } =
+    await supabaseAdmin.auth.admin.getUserById(userId)
+  if (userError) {
+    // If the user doesn't exist, we can't get their email, but we can still try to delete.
+    console.warn(`Could not fetch user ${userId} before deletion: ${userError.message}`)
+  }
+  const userEmail = userData?.user?.email
+
   const { data, error } = await supabaseAdmin.auth.admin.deleteUser(userId)
 
   if (error) {
@@ -178,7 +188,11 @@ export async function deleteUser(formData: FormData) {
     }
   }
 
-  await logUserAction("delete_user", { deleted_user_id: userId })
+  await logUserAction(
+    "delete_user",
+    { deleted_user_id: userId },
+    { userEmail }
+  )
   revalidatePath("/admin")
 
   return {
