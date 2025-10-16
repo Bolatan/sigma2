@@ -10,21 +10,7 @@ export async function logUserAction(
       data: { user },
     } = await supabase.auth.getUser();
 
-    let userIdToLog: string | null = null;
-
-    if (user) {
-      const supabaseAdmin = createServiceRoleClient();
-      const { data: profile } = await supabaseAdmin
-        .from("profiles")
-        .select("id")
-        .eq("user_id", user.id)
-        .single();
-      if (profile) {
-        userIdToLog = profile.id;
-      } else {
-        userIdToLog = user.email ?? user.id;
-      }
-    }
+    const userIdToLog = user ? user.email ?? user.id : null;
 
     const supabaseAdmin = createServiceRoleClient();
     const { error } = await supabaseAdmin.from("audit_log").insert({
