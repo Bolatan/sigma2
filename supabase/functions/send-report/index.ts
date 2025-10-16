@@ -1,4 +1,4 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
+import { serve } from "https://deno.land/std@0.224.0/http/server.ts"
 
 // IMPORTANT: This Edge Function uses Resend (resend.com) to send emails.
 // 1. You need a Resend account and API key.
@@ -80,13 +80,20 @@ serve(async (req) => {
       }),
     })
 
+    const responseBodyText = await resendResponse.text()
+
     if (!resendResponse.ok) {
-      const errorBody = await resendResponse.json()
-      console.error("Failed to send email via Resend:", errorBody)
-      throw new Error(`Failed to send email: ${errorBody.message || "Unknown Resend API error"}`)
+      console.error(`Failed to send email via Resend. Status: ${resendResponse.status}`)
+      console.error("Response body:", responseBodyText)
+      try {
+        const errorBody = JSON.parse(responseBodyText)
+        throw new Error(`Failed to send email: ${errorBody.message || "Unknown Resend API error"}`)
+      } catch (e) {
+        throw new Error(`Failed to send email: Invalid JSON response from Resend. Body: ${responseBodyText}`)
+      }
     }
 
-    const data = await resendResponse.json();
+    const data = JSON.parse(responseBodyText)
 
     return new Response(JSON.stringify({ message: "Report sent successfully.", data }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
