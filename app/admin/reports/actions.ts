@@ -663,6 +663,7 @@ export async function shareReport(
   reportTitle: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    // 1. Generate the report content
     const report = await generateCustomReport(
       surveyId,
       sections,
@@ -670,24 +671,45 @@ export async function shareReport(
       editableContent
     );
 
-    if (report.error) {
-      throw new Error(report.error);
+    if (report.error || !report.fileContent || !report.fileName || !report.mimeType) {
+      throw new Error(report.error || "Failed to generate report for an unknown reason.");
     }
 
     const supabase = createServiceRoleClient();
     if (!supabase) {
       throw new Error("Failed to create Supabase service client for sharing. Check environment variables.");
     }
-    const { data, error } = await supabase.functions.invoke("send-report", {
+
+    // 2. Decode the base64 content and upload to storage
+    const filePath = `shared-reports/${new Date().toISOString()}-${report.fileName}`;
+    const fileBuffer = Buffer.from(report.fileContent, 'base64');
+    const { error: uploadError } = await supabase.storage
+      .from("reports") // Assumes a bucket named "reports" exists
+      .upload(filePath, fileBuffer, { contentType: report.mimeType });
+
+    if (uploadError) {
+      throw new Error(`Failed to upload report to storage: ${uploadError.message}`);
+    }
+
+    // 3. Create a signed URL for the uploaded file
+    const { data: urlData, error: urlError } = await supabase.storage
+      .from("reports")
+      .createSignedUrl(filePath, 60 * 60 * 24); // 24-hour expiry
+
+    if (urlError) {
+      throw new Error(`Failed to create signed URL: ${urlError.message}`);
+    }
+
+    // 4. Invoke the Edge Function with the file URL
+    const { data, error: functionError } = await supabase.functions.invoke("send-report", {
       recipients,
       fileName: report.fileName,
-      fileContent: report.fileContent,
-      mimeType: report.mimeType,
+      fileUrl: urlData.signedUrl, // Pass the URL instead of the content
       reportTitle,
     });
 
-    if (error) {
-      throw new Error(`Failed to send report: ${error.message}`);
+    if (functionError) {
+      throw new Error(`Failed to send report: ${functionError.message}`);
     }
 
     await logUserAction("share_report", {
