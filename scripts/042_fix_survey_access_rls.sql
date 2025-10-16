@@ -10,7 +10,7 @@ DECLARE
     survey_record RECORD;
 BEGIN
     -- Fetch the user's role and company_id from their profile
-    SELECT role, company_id INTO user_role, user_company_id FROM public.profiles WHERE id = auth.uid();
+    SELECT role::text, company_id INTO user_role, user_company_id FROM public.profiles WHERE id = auth.uid();
 
     -- If the user has no role, they can't view any surveys
     IF user_role IS NULL THEN
