@@ -1,3 +1,6 @@
+DROP FUNCTION IF EXISTS get_surveys_for_user();
+DROP FUNCTION IF EXISTS get_surveys_for_agent(uuid);
+
 CREATE OR REPLACE FUNCTION get_surveys_for_user()
 RETURNS TABLE(
     id uuid,
