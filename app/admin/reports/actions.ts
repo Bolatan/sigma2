@@ -55,6 +55,10 @@ interface StudyOverviewData {
   methodology: string
   total_responses: number
   company_name: string
+  total_questions: number
+  completed_responses: number
+  completion_rate: number
+  status: string
 }
 
 interface ReportData {
@@ -157,7 +161,7 @@ function addPptxTitleSlide(pptx: pptxgen, data: ReportData) {
   const overview = data.study_overview
   slide.addText(overview?.project_name || "Survey Report", {
     x: 0.5,
-    y: 2.0,
+    y: 1.5,
     fontSize: 32,
     bold: true,
     w: "90%",
@@ -166,20 +170,47 @@ function addPptxTitleSlide(pptx: pptxgen, data: ReportData) {
   if (overview?.company_name) {
     slide.addText(`Report for ${overview.company_name}`, {
       x: 0.5,
-      y: 2.8,
+      y: 2.3,
       fontSize: 20,
       w: "90%",
       align: "center",
     })
   }
-  if (overview?.total_responses !== undefined) {
-    slide.addText(`Total Responses: ${overview.total_responses}`, {
-      x: 0.5,
-      y: 3.3,
-      fontSize: 14,
-      w: "90%",
+
+  // Adding a table for the overview stats for better alignment
+  if (overview) {
+    const tableBody = [
+      [
+        { text: "Total Responses", options: { bold: true } },
+        overview.total_responses.toString(),
+      ],
+      [
+        { text: "Completed Responses", options: { bold: true } },
+        overview.completed_responses.toString(),
+      ],
+      [
+        { text: "Completion Rate", options: { bold: true } },
+        `${Math.round(overview.completion_rate || 0)}%`,
+      ],
+       [
+        { text: "Total Questions", options: { bold: true } },
+        overview.total_questions.toString(),
+      ],
+      [
+        { text: "Status", options: { bold: true } },
+        overview.status.charAt(0).toUpperCase() + overview.status.slice(1),
+      ],
+    ]
+    slide.addTable(tableBody, {
+      x: 2.5,
+      y: 3.0,
+      w: 5.0,
+      rowH: 0.4,
+      colW: [2.5, 2.5],
+      border: { type: "none" },
+      fontSize: 12,
       align: "center",
-      color: "666666",
+      valign: "middle",
     })
   }
 }
@@ -309,9 +340,22 @@ function addPdfTitlePage(doc: jsPDF, data: ReportData) {
     doc.setFontSize(16)
     doc.text(`Report for: ${overview.company_name}`, 105, 55, { align: "center" })
   }
-  if (overview?.total_responses !== undefined) {
+
+  if (overview) {
+    const startY = 70
+    const lineHeight = 7
+    const stats = [
+      `Total Responses: ${overview.total_responses}`,
+      `Completed Responses: ${overview.completed_responses}`,
+      `Completion Rate: ${Math.round(overview.completion_rate || 0)}%`,
+      `Total Questions: ${overview.total_questions}`,
+      `Status: ${overview.status.charAt(0).toUpperCase() + overview.status.slice(1)}`,
+    ]
+
     doc.setFontSize(12)
-    doc.text(`Total Responses: ${overview.total_responses}`, 105, 65, { align: "center" })
+    stats.forEach((stat, index) => {
+      doc.text(stat, 105, startY + index * lineHeight, { align: "center" })
+    })
   }
 }
 
@@ -528,8 +572,13 @@ async function createExcel(data: ReportData, sections: string[]): Promise<string
     const summary_ws_data = [
       ["Project Name", overview.project_name],
       ["Company", overview.company_name],
-      ["Total Responses", overview.total_responses],
       ["Methodology", overview.methodology],
+      [], // Spacer
+      ["Status", overview.status.charAt(0).toUpperCase() + overview.status.slice(1)],
+      ["Total Questions", overview.total_questions],
+      ["Total Responses", overview.total_responses],
+      ["Completed Responses", overview.completed_responses],
+      ["Completion Rate", `${Math.round(overview.completion_rate || 0)}%`],
     ]
     const summary_ws = XLSX.utils.aoa_to_sheet(summary_ws_data)
     XLSX.utils.book_append_sheet(workbook, summary_ws, "Overview")

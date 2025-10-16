@@ -76,6 +76,7 @@ export function SurveyResults({ survey }: SurveyResultsProps) {
       "marketing_channels_awareness",
       "executive_summary",
       "recommendations",
+      "question_analysis",
     ]
     exportReport({ surveyId: survey.id, sections: allSections, format, editableContent: {} })
   }
