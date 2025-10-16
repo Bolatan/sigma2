@@ -20,7 +20,7 @@ BEGIN
   FROM
     public.audit_log al
   LEFT JOIN
-    public.profiles p ON al.user_id = p.id::TEXT
+    public.profiles p ON al.email = p.email
   ORDER BY
     al.created_at DESC
   LIMIT 100;

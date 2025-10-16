@@ -28,7 +28,7 @@ export async function logUserAction(
       return;
     }
     const { error } = await supabaseAdmin.from("audit_log").insert({
-      user_id: userIdToLog,
+      email: userIdToLog,
       action,
       details,
     });
