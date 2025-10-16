@@ -48,63 +48,16 @@ export function CompanyManagement() {
   const fetchCompanies = async () => {
     try {
       setLoading(true);
-      const { data: companiesData, error: companiesError } = await supabase
-        .from("companies")
-        .select("id, name, created_at");
+      const { data, error } = await supabase.rpc('get_companies_with_details');
 
-      if (companiesError) throw companiesError;
-
-      const companyIds = companiesData.map((c) => c.id);
-
-      const { data: profilesData, error: profilesError } = await supabase
-        .from("profiles")
-        .select("id, company_id, full_name, email")
-        .in("company_id", companyIds);
-
-      if (profilesError) throw profilesError;
-
-      // --- Fetch company_surveys linking table ---
-      const { data: companySurveysData, error: companySurveysError } = await supabase
-        .from("company_surveys")
-        .select("company_id, survey_id")
-        .in("company_id", companyIds);
-
-      if (companySurveysError) throw companySurveysError;
-
-      const surveyIds = [...new Set(companySurveysData.map((cs) => cs.survey_id))];
-
-      // --- Fetch surveys ---
-      let surveysData: { id: string; title: string }[] = [];
-      if (surveyIds.length > 0) {
-        const { data, error: surveysError } = await supabase
-          .from("surveys")
-          .select("id, title")
-          .in("id", surveyIds);
-        if (surveysError) throw surveysError;
-        surveysData = data;
+      if (error) {
+        console.error("Error fetching companies with details:", error);
+        throw error;
       }
 
-      const companiesWithDetails = companiesData.map((company) => {
-        const clients = profilesData.filter(
-          (profile) => profile.company_id === company.id
-        );
-        const companySurveyIds = companySurveysData
-          .filter((cs) => cs.company_id === company.id)
-          .map((cs) => cs.survey_id);
-        const surveys = surveysData.filter((survey) =>
-          companySurveyIds.includes(survey.id)
-        );
-
-        return {
-          ...company,
-          clients,
-          surveys,
-        };
-      });
-
-      setCompanies(companiesWithDetails as any);
+      setCompanies(data as Company[]);
     } catch (error) {
-      console.error("Error fetching company details:", error);
+      console.error("An unexpected error occurred:", error);
     } finally {
       setLoading(false);
     }
