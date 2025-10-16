@@ -40,6 +40,9 @@ interface QuestionAnalysisData {
     count?: number
     percentage?: number
   }[] | null
+  individual_responses: {
+    answer: string
+  }[] | null
 }
 
 
@@ -268,26 +271,47 @@ function addPptxQuestionAnalysis(pptx: pptxgen, title: string, questions: Questi
     questionSlide.addText(`Q${q.order_index + 1}: ${q.question_text}`, { x: 0.5, y: 0.3, fontSize: 18, bold: true, w: "90%" })
     questionSlide.addText(`${q.question_type.replace(/_/g, " ")} | ${q.responses_count} responses`, { x: 0.5, y: 0.7, fontSize: 10, color: "666666" })
 
-    if (!q.answer_data || q.answer_data.length === 0) {
+    if ((!q.answer_data || q.answer_data.length === 0) && (!q.individual_responses || q.individual_responses.length === 0)) {
       questionSlide.addText("No responses for this question.", { x: 0.5, y: 1.5, fontSize: 12 })
       return
     }
 
-    const isQualitative = q.question_type.includes("text") || q.question_type.includes("upload")
-    if (isQualitative) {
-      const tableBody = q.answer_data.map((ans) => [ans.answer || "No response"])
-      questionSlide.addTable([["Response"], ...tableBody], {
-         x: 0.5, y: 1.2, w: 9.0, fontSize: 10,
-         border: { type: "solid", pt: 1 },
-         autoPage: true, rowH: 0.4, colW: [9],
-      })
-    } else {
-       const tableBody = q.answer_data.map((ans) => [ans.answer || "", ans.count, `${ans.percentage}%`])
-       questionSlide.addTable([["Answer", "Count", "Percentage"], ...tableBody], {
-        x: 0.5, y: 1.2, w: 9.0, fontSize: 12,
-        border: { type: "solid", pt: 1 },
-        autoPage: true, rowH: 0.4, colW: [6, 1.5, 1.5],
-       })
+    // Aggregated Data
+    if (q.answer_data && q.answer_data.length > 0) {
+        const isQualitative = q.question_type.includes("text") || q.question_type.includes("upload")
+        if (isQualitative) {
+            const tableBody = q.answer_data.map((ans) => [ans.answer || "No response"])
+            questionSlide.addTable([["Aggregated Response"], ...tableBody], {
+                x: 0.5, y: 1.2, w: 9.0, fontSize: 10,
+                border: { type: "solid", pt: 1 },
+                autoPage: true, rowH: 0.4, colW: [9],
+            })
+        } else {
+            const tableBody = q.answer_data.map((ans) => [ans.answer || "", ans.count, `${ans.percentage}%`])
+            questionSlide.addTable([["Answer", "Count", "Percentage"], ...tableBody], {
+                x: 0.5, y: 1.2, w: 9.0, fontSize: 12,
+                border: { type: "solid", pt: 1 },
+                autoPage: true, rowH: 0.4, colW: [6, 1.5, 1.5],
+            })
+        }
+    }
+
+    // Individual Responses Slide
+    if (q.individual_responses && q.individual_responses.length > 0) {
+        const individualResponsesSlide = pptx.addSlide()
+        individualResponsesSlide.addText(`Individual Responses for: Q${q.order_index + 1}`, { x: 0.5, y: 0.3, fontSize: 16, bold: true, w: "90%" })
+
+        const individualResponsesBody = q.individual_responses.map((res) => [res.answer || "No response"])
+        individualResponsesSlide.addTable([["Response"]], {
+            x: 0.5, y: 1.0, w: 9.0, fontSize: 10,
+            border: { type: "solid", pt: 1 },
+            autoPage: true, rowH: 0.4, colW: [9],
+        })
+        individualResponsesSlide.addTable(individualResponsesBody, {
+            x: 0.5, y: 1.4, w: 9.0, fontSize: 10,
+            border: { type: "solid", pt: 1 },
+            autoPage: true, rowH: 0.4, colW: [9],
+        })
     }
   })
 }
@@ -444,35 +468,65 @@ function addPdfQuestionAnalysis(doc: jsPDF, title: string, questions: QuestionAn
     y += 8
     doc.setTextColor(0)
 
-    if (!q.answer_data || q.answer_data.length === 0) {
+    if ((!q.answer_data || q.answer_data.length === 0) && (!q.individual_responses || q.individual_responses.length === 0)) {
       doc.setFontSize(10)
       doc.text("(No responses for this question)", 14, y)
       y += 15
       return
     }
 
-    const isQualitative = q.question_type.includes("text") || q.question_type.includes("upload")
-    if (isQualitative) {
-      const tableBody = q.answer_data.map((ans) => [ans.answer || "No response"])
-      autoTable(doc, {
-        startY: y,
-        head: [["Response"]],
-        body: tableBody,
-        theme: "striped",
-        headStyles: { fillColor: [41, 128, 185] },
-        columnStyles: { 0: { cellWidth: 'auto' } },
-      })
-    } else {
-      const tableBody = q.answer_data.map((ans) => [ans.answer || "", ans.count, `${ans.percentage}%`])
-      autoTable(doc, {
-        startY: y,
-        head: [["Answer", "Count", "Percentage"]],
-        body: tableBody,
-        theme: "striped",
-        headStyles: { fillColor: [41, 128, 185] },
-      })
+    // Aggregated Data
+    if (q.answer_data && q.answer_data.length > 0) {
+        doc.setFontSize(12)
+        doc.text("Aggregated Analysis", 14, y)
+        y += 6
+
+        const isQualitative = q.question_type.includes("text") || q.question_type.includes("upload")
+        if (isQualitative) {
+            const tableBody = q.answer_data.map((ans) => [ans.answer || "No response"])
+            autoTable(doc, {
+                startY: y,
+                head: [["Response"]],
+                body: tableBody,
+                theme: "striped",
+                headStyles: { fillColor: [41, 128, 185] },
+                columnStyles: { 0: { cellWidth: 'auto' } },
+            })
+        } else {
+            const tableBody = q.answer_data.map((ans) => [ans.answer || "", ans.count, `${ans.percentage}%`])
+            autoTable(doc, {
+                startY: y,
+                head: [["Answer", "Count", "Percentage"]],
+                body: tableBody,
+                theme: "striped",
+                headStyles: { fillColor: [41, 128, 185] },
+            })
+        }
+        y = (doc as any).lastAutoTable.finalY + 10
     }
-    y = (doc as any).lastAutoTable.finalY + 15
+
+
+    // Individual Responses
+    if (q.individual_responses && q.individual_responses.length > 0) {
+        if (y > 250) { // Check for page break before adding the next table
+            doc.addPage()
+            y = 22
+        }
+        doc.setFontSize(12)
+        doc.text("Individual Responses", 14, y)
+        y += 6
+
+        const individualResponsesBody = q.individual_responses.map((res) => [res.answer])
+        autoTable(doc, {
+            startY: y,
+            head: [["Response"]],
+            body: individualResponsesBody,
+            theme: "striped",
+            headStyles: { fillColor: [80, 80, 80] },
+            columnStyles: { 0: { cellWidth: 'auto' } },
+        })
+        y = (doc as any).lastAutoTable.finalY + 15
+    }
   })
 }
 
@@ -544,18 +598,31 @@ function addExcelQuestionAnalysisSheet(workbook: XLSX.WorkBook, sheetName: strin
     worksheet_data.push([`Q${q.order_index + 1}: ${q.question_text}`])
     worksheet_data.push([`Type: ${q.question_type.replace(/_/g, " ")}`, `Responses: ${q.responses_count}`])
 
-    if (!q.answer_data || q.answer_data.length === 0) {
+    if ((!q.answer_data || q.answer_data.length === 0) && (!q.individual_responses || q.individual_responses.length === 0)) {
       worksheet_data.push(["No responses for this question."])
       return
     }
 
-    const isQualitative = q.question_type.includes("text") || q.question_type.includes("upload")
-    if (isQualitative) {
-      worksheet_data.push(["Response"])
-      q.answer_data.forEach((a) => worksheet_data.push([a.answer || "No response"]))
-    } else {
-      worksheet_data.push(["Answer", "Count", "Percentage"])
-      q.answer_data.forEach((a) => worksheet_data.push([a.answer, a.count, a.percentage]))
+    // Aggregated Data
+    if (q.answer_data && q.answer_data.length > 0) {
+        worksheet_data.push([])
+        worksheet_data.push(["Aggregated Analysis"])
+        const isQualitative = q.question_type.includes("text") || q.question_type.includes("upload")
+        if (isQualitative) {
+            worksheet_data.push(["Response"])
+            q.answer_data.forEach((a) => worksheet_data.push([a.answer || "No response"]))
+        } else {
+            worksheet_data.push(["Answer", "Count", "Percentage"])
+            q.answer_data.forEach((a) => worksheet_data.push([a.answer, a.count, a.percentage]))
+        }
+    }
+
+    // Individual Responses
+    if (q.individual_responses && q.individual_responses.length > 0) {
+        worksheet_data.push([])
+        worksheet_data.push(["Individual Responses"])
+        worksheet_data.push(["Response"])
+        q.individual_responses.forEach((res) => worksheet_data.push([res.answer || "No response"]))
     }
   })
   const worksheet = XLSX.utils.aoa_to_sheet(worksheet_data)
