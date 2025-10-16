@@ -24,13 +24,14 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { createClient } from "@/lib/supabase/client";
-import { generateCustomReport } from "../actions";
+import { generateCustomReport, getPreviewReportData } from "../actions";
 import { getReportConfiguration } from "@/app/admin/settings/actions";
 import { sectionTitleMap } from "@/lib/utils";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 
 const allSections = Object.keys(sectionTitleMap);
+const editableTextSections = ['executive_summary', 'recommendations'];
 
 const reportFormSchema = z.object({
   surveyId: z.string().uuid("Please select a survey."),
@@ -52,7 +53,9 @@ export function ReportForm({ closeDialog }: { closeDialog: () => void }) {
   const [surveys, setSurveys] = useState<SurveyWithCompany[]>([]);
   const [selectedSurvey, setSelectedSurvey] = useState<SurveyWithCompany | null>(null);
   const [isFetchingConfig, setIsFetchingConfig] = useState(false);
+  const [isFetchingPreview, setIsFetchingPreview] = useState(false);
   const [isGenerating, startTransition] = useTransition();
+  const [previewData, setPreviewData] = useState<any>(null);
   const [editableContent, setEditableContent] = useState<{[key: string]: string}>({});
   const supabase = createClient();
 
@@ -105,6 +108,42 @@ export function ReportForm({ closeDialog }: { closeDialog: () => void }) {
         form.setValue("sections", [], { shouldValidate: true });
     }
   }, [surveyIdWatcher, surveys, form]);
+
+  const sectionsWatcher = form.watch("sections");
+
+  useEffect(() => {
+    if (surveyIdWatcher && sectionsWatcher.length > 0) {
+      const sectionsToFetch = sectionsWatcher.filter(s => editableTextSections.includes(s));
+      if(sectionsToFetch.length === 0) {
+        setEditableContent({});
+        setPreviewData(null);
+        return;
+      };
+
+      setIsFetchingPreview(true);
+      getPreviewReportData(surveyIdWatcher, sectionsToFetch)
+        .then(data => {
+            setPreviewData(data);
+            const initialContent: {[key: string]: string} = {};
+            sectionsToFetch.forEach(section => {
+                if (data[section]) {
+                    initialContent[section] = data[section];
+                }
+            });
+            setEditableContent(initialContent);
+        })
+        .catch(err => {
+            toast.error("Failed to fetch preview content.");
+            console.error(err);
+        })
+        .finally(() => {
+            setIsFetchingPreview(false);
+        });
+    } else {
+        setEditableContent({});
+        setPreviewData(null);
+    }
+  }, [surveyIdWatcher, sectionsWatcher, form.setValue])
 
 
   const onSubmit = (values: ReportFormValues) => {
@@ -256,18 +295,30 @@ export function ReportForm({ closeDialog }: { closeDialog: () => void }) {
             />
         )}
 
-        {form.watch("sections").length > 0 && (
+        {sectionsWatcher.length > 0 && (
           <div className="space-y-4 pt-4">
-            <h3 className="text-lg font-medium">Editable Content</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[40vh] overflow-y-auto p-1">
-                {form.watch("sections").map((sectionKey) => (
-                    <div key={sectionKey} className="space-y-2">
-                        <FormLabel>{sectionTitleMap[sectionKey]}</FormLabel>
-                        <RichTextEditor
-                            placeholder={`Enter content for ${sectionTitleMap[sectionKey]}...`}
-                            value={editableContent[sectionKey] || ''}
-                            onChange={(value) => setEditableContent(prev => ({...prev, [sectionKey]: value}))}
-                        />
+            <h3 className="text-lg font-medium">Content Customization</h3>
+             {isFetchingPreview && (
+                <div className="flex items-center space-x-2">
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    <span>Loading editable content...</span>
+                </div>
+            )}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-h-[40vh] overflow-y-auto p-2 border rounded-md">
+                {sectionsWatcher.map((sectionKey) => (
+                    <div key={sectionKey} className="space-y-2 p-2 rounded-md bg-slate-50/50">
+                        <FormLabel className="text-base">{sectionTitleMap[sectionKey]}</FormLabel>
+                        {editableTextSections.includes(sectionKey) ? (
+                             <RichTextEditor
+                                placeholder={`Enter content for ${sectionTitleMap[sectionKey]}...`}
+                                value={editableContent[sectionKey] || ''}
+                                onChange={(value) => setEditableContent(prev => ({...prev, [sectionKey]: value}))}
+                            />
+                        ) : (
+                            <div className="p-3 text-sm text-gray-600 border rounded-md bg-gray-100 h-full">
+                                This section's content is auto-generated and will be included in the report.
+                            </div>
+                        )}
                     </div>
                 ))}
             </div>
@@ -276,7 +327,7 @@ export function ReportForm({ closeDialog }: { closeDialog: () => void }) {
 
         <div className="flex justify-end gap-2 pt-4">
           <Button type="button" variant="ghost" onClick={closeDialog}>Cancel</Button>
-          <Button type="submit" disabled={isGenerating || isFetchingConfig || !selectedSurvey}>
+          <Button type="submit" disabled={isGenerating || isFetchingConfig || isFetchingPreview || !selectedSurvey}>
             {isGenerating ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Generating...</> : "Generate Report"}
           </Button>
         </div>

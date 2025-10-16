@@ -90,15 +90,14 @@ interface EditableContent {
 // #region --- DATA FETCHING & RECORDING ---
 
 async function getCustomReportData(supabase: any, surveyId: string, sections: string[]): Promise<ReportData> {
-  const dataSections = sections.filter((s) => s !== "executive_summary" && s !== "recommendations")
-  if (dataSections.length === 0) return {}
+  if (sections.length === 0) return {}
 
   const { data, error } = await supabase.rpc("get_custom_report_data", {
     p_survey_id: surveyId,
-    p_sections: dataSections,
+    p_sections: sections,
   })
   if (error) throw new Error(`Failed to fetch custom report data: ${error.message}`)
-  return data
+  return data || {}
 }
 
 
@@ -783,4 +782,12 @@ export async function shareReport(
     };
   }
 }
+export async function getPreviewReportData(surveyId: string, sections: string[]): Promise<ReportData> {
+  const supabase = createServiceRoleClient();
+  if (!supabase) {
+    throw new Error("Failed to create Supabase service client.");
+  }
+  return getCustomReportData(supabase, surveyId, sections);
+}
+
 // #endregion --- MAIN EXPORTED ACTION ---
