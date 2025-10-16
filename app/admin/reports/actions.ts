@@ -216,40 +216,50 @@ function addPptxTitleSlide(pptx: pptxgen, data: ReportData) {
 }
 
 function addPptxSectionSlides(pptx: pptxgen, title: string, questions: QuestionData[]) {
-  const titleSlide = pptx.addSlide();
-  titleSlide.addText(title, { x: 0.5, y: 2.5, fontSize: 36, bold: true, w: "90%", align: "center" });
+  const titleSlide = pptx.addSlide()
+  titleSlide.addText(title || "Section", { x: 0.5, y: 2.5, fontSize: 36, bold: true, w: "90%", align: "center" })
 
   questions.forEach((q) => {
-    const questionSlide = pptx.addSlide();
-    questionSlide.addText(q.question || " ", { x: 0.5, y: 0.3, fontSize: 18, bold: true, w: "90%" });
+    const questionSlide = pptx.addSlide()
+    // Ensure question text is not null
+    questionSlide.addText(q.question || "No question text", { x: 0.5, y: 0.3, fontSize: 18, bold: true, w: "90%" })
 
-    if (q.answers.length === 0) {
-      questionSlide.addText("No responses for this question.", { x: 0.5, y: 1.0, fontSize: 12 });
-      return;
+    if (!q.answers || q.answers.length === 0) {
+      questionSlide.addText("No responses for this question.", { x: 0.5, y: 1.0, fontSize: 12 })
+      return
     }
 
-    const isQuantitative = q.answers[0] && typeof q.answers[0].count !== 'undefined';
+    const isQuantitative = q.answers[0] && typeof q.answers[0].count !== "undefined"
 
     if (isQuantitative) {
-      const tableBody = q.answers.map((ans) => [ans.answer || "", ans.count, `${ans.percentage}%`]);
+      // Ensure answer text is not null
+      const tableBody = q.answers.map((ans) => [ans.answer || "", ans.count, `${ans.percentage}%`])
       questionSlide.addTable([["Answer", "Count", "Percentage"], ...tableBody], {
-        x: 0.5, y: 1.0, w: 9.0, fontSize: 12,
+        x: 0.5,
+        y: 1.0,
+        w: 9.0,
+        fontSize: 12,
         border: { type: "solid", pt: 1 },
-        autoPage: true, rowH: 0.4, colW: [6, 1.5, 1.5],
-      });
+        autoPage: true,
+        rowH: 0.4,
+        colW: [6, 1.5, 1.5],
+      })
     } else {
       // Qualitative data
-      const tableBody = q.answers.map((ans: any) => [
-          (ans.respondent_id || 'N/A').substring(0, 8),
-          ans.answer || 'No Answer'
-      ]);
+      // Ensure answer text is not null
+      const tableBody = q.answers.map((ans: any) => [(ans.respondent_id || "N/A").substring(0, 8), ans.answer || "No Answer"])
       questionSlide.addTable([["Respondent ID", "Response"], ...tableBody], {
-        x: 0.5, y: 1.0, w: 9.0, fontSize: 10,
+        x: 0.5,
+        y: 1.0,
+        w: 9.0,
+        fontSize: 10,
         border: { type: "solid", pt: 1 },
-        autoPage: true, rowH: 0.4, colW: [2, 7],
-      });
+        autoPage: true,
+        rowH: 0.4,
+        colW: [2, 7],
+      })
     }
-  });
+  })
 }
 
 function addPptxContentSlide(pptx: pptxgen, title: string, content: string) {
@@ -344,12 +354,14 @@ function addPdfTitlePage(doc: jsPDF, data: ReportData) {
   if (overview) {
     const startY = 70
     const lineHeight = 7
+    // Safely format status, providing a default
+    const status = overview.status ? overview.status.charAt(0).toUpperCase() + overview.status.slice(1) : 'N/A';
     const stats = [
-      `Total Responses: ${overview.total_responses}`,
-      `Completed Responses: ${overview.completed_responses}`,
+      `Total Responses: ${overview.total_responses || 0}`,
+      `Completed Responses: ${overview.completed_responses || 0}`,
       `Completion Rate: ${Math.round(overview.completion_rate || 0)}%`,
-      `Total Questions: ${overview.total_questions}`,
-      `Status: ${overview.status.charAt(0).toUpperCase() + overview.status.slice(1)}`,
+      `Total Questions: ${overview.total_questions || 0}`,
+      `Status: ${status}`,
     ]
 
     doc.setFontSize(12)
@@ -362,7 +374,7 @@ function addPdfTitlePage(doc: jsPDF, data: ReportData) {
 function addPdfSection(doc: jsPDF, title: string, questions: QuestionData[]) {
   doc.addPage()
   doc.setFontSize(18)
-  doc.text(title, 14, 22)
+  doc.text(title || "Section", 14, 22)
   let y = 35
 
   questions.forEach((q) => {
@@ -371,20 +383,22 @@ function addPdfSection(doc: jsPDF, title: string, questions: QuestionData[]) {
       y = 22
     }
     doc.setFontSize(14)
-    doc.text(q.question, 14, y, { maxWidth: 180 })
+    // Ensure question text is not null
+    doc.text(q.question || "No question text", 14, y, { maxWidth: 180 })
     y += 8
 
-    if (q.answers.length === 0) {
+    if (!q.answers || q.answers.length === 0) {
       doc.setFontSize(10)
       doc.text("(No responses for this question)", 14, y)
       y += 15
       return // continue to next question
     }
 
-    const isQuantitative = q.answers[0] && typeof q.answers[0].count !== 'undefined';
+    const isQuantitative = q.answers[0] && typeof q.answers[0].count !== "undefined"
 
     if (isQuantitative) {
-      const tableBody = q.answers.map((ans) => [ans.answer, ans.count, `${ans.percentage}%`])
+      // Ensure answer text is not null
+      const tableBody = q.answers.map((ans) => [ans.answer || "", ans.count, `${ans.percentage}%`])
       autoTable(doc, {
         startY: y,
         head: [["Answer", "Count", "Percentage"]],
@@ -394,18 +408,16 @@ function addPdfSection(doc: jsPDF, title: string, questions: QuestionData[]) {
       })
       y = (doc as any).lastAutoTable.finalY + 15
     } else {
-       // Qualitative data
-       const tableBody = q.answers.map((ans: any) => [
-        (ans.respondent_id || 'N/A').substring(0, 8),
-        ans.answer || 'No Answer'
-       ]);
-       autoTable(doc, {
+      // Qualitative data
+      // Ensure answer text is not null
+      const tableBody = q.answers.map((ans: any) => [(ans.respondent_id || "N/A").substring(0, 8), ans.answer || "No Answer"])
+      autoTable(doc, {
         startY: y,
         head: [["Respondent ID", "Response"]],
         body: tableBody,
         theme: "striped",
         headStyles: { fillColor: [41, 128, 185] },
-        columnStyles: { 0: { cellWidth: 25 }, 1: { cellWidth: 'auto' } },
+        columnStyles: { 0: { cellWidth: 25 }, 1: { cellWidth: "auto" } },
       })
       y = (doc as any).lastAutoTable.finalY + 15
     }
