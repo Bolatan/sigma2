@@ -91,7 +91,7 @@ BEGIN
             SELECT
                 q.id as question_id,
                 COALESCE(jsonb_agg(
-                    jsonb_build_object('answer', COALESCE(qr.file_url, qr.answer_text, to_jsonb(qr.answer_data), 'No Response'))
+                    jsonb_build_object('answer', COALESCE(to_jsonb(qr.file_url), to_jsonb(qr.answer_text), qr.answer_data, to_jsonb('No Response'::text)))
                 ORDER BY sr.completed_at), '[]'::jsonb) as individual_responses
             FROM questions q
             LEFT JOIN question_responses qr ON q.id = qr.question_id
