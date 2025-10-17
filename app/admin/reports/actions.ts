@@ -163,61 +163,75 @@ async function createReportRecord(
 // #region --- PPTX GENERATION ---
 
 function addPptxTitleSlide(pptx: pptxgen, data: ReportData) {
-  const slide = pptx.addSlide()
+  const slide = pptx.addSlide({ masterName: "MASTER_SLIDE" })
   const overview = data.study_overview
+
   slide.addText(overview?.project_name || "Survey Report", {
     x: 0.5,
-    y: 1.5,
-    fontSize: 32,
-    bold: true,
+    y: 0.2,
     w: "90%",
     align: "center",
+    fontSize: 24,
+    bold: true,
   })
-  if (overview?.company_name) {
-    slide.addText(`Report for ${overview.company_name}`, {
-      x: 0.5,
-      y: 2.3,
-      fontSize: 20,
-      w: "90%",
-      align: "center",
-    })
-  }
+  slide.addText("Survey Results & Analytics", {
+    x: 0.5,
+    y: 0.6,
+    w: "90%",
+    align: "center",
+    fontSize: 14,
+    color: "666666",
+  })
 
-  // Adding a table for the overview stats for better alignment
   if (overview) {
-    const tableBody = [
-      [
-        { text: "Total Responses", options: { bold: true } },
-        overview.total_responses.toString(),
-      ],
-      [
-        { text: "Completed Responses", options: { bold: true } },
-        overview.completed_responses.toString(),
-      ],
-      [
-        { text: "Completion Rate", options: { bold: true } },
-        `${Math.round(overview.completion_rate || 0)}%`,
-      ],
-       [
-        { text: "Total Questions", options: { bold: true } },
-        overview.total_questions.toString(),
-      ],
-      [
-        { text: "Status", options: { bold: true } },
-        overview.status.charAt(0).toUpperCase() + overview.status.slice(1),
-      ],
+    // Summary Cards
+    const cardData = [
+      { title: "Total Responses", value: overview.total_responses.toString(), color: "3B82F6" },
+      { title: "Completion Rate", value: `${Math.round(overview.completion_rate || 0)}%`, color: "EF4444" },
+      { title: "Questions", value: overview.total_questions.toString(), color: "F97316" },
+      {
+        title: "Status",
+        value: overview.status.charAt(0).toUpperCase() + overview.status.slice(1),
+        color: "22C55E"
+      },
     ]
-    slide.addTable(tableBody, {
-      x: 2.5,
-      y: 3.0,
-      w: 5.0,
-      rowH: 0.4,
-      colW: [2.5, 2.5],
-      border: { type: "none" },
-      fontSize: 12,
-      align: "center",
-      valign: "middle",
+    const cardW = 2.2
+    let cardX = 0.5
+    cardData.forEach(card => {
+      slide.addShape(pptx.ShapeType.rect, {
+        x: cardX, y: 1.2, w: cardW, h: 1,
+        fill: { color: "FFFFFF" },
+        line: { color: "E5E7EB", width: 1 },
+      })
+      slide.addShape(pptx.ShapeType.rect, {
+        x: cardX, y: 1.2, w: 0.1, h: 1,
+        fill: { color: card.color },
+        line: { color: card.color }
+      })
+      slide.addText(card.title, { x: cardX + 0.2, y: 1.4, w: cardW - 0.3, fontSize: 10, color: "666666" })
+      slide.addText(card.value, {
+        x: cardX + 0.2, y: 1.7, w: cardW - 0.3, fontSize: 18, bold: true, color: card.color
+      })
+      cardX += cardW + 0.2
     })
+
+    // Response Progress
+    slide.addText("Response Progress", { x: 0.5, y: 2.8, fontSize: 14, bold: true })
+    slide.addText("Survey completion overview", { x: 0.5, y: 3.1, fontSize: 10, color: "666666" })
+    slide.addText(`Completion Rate: ${Math.round(overview.completion_rate || 0)}%`, { x: 0.5, y: 3.5, fontSize: 10 })
+
+    // Progress Bar
+    slide.addShape(pptx.ShapeType.rect, { x: 0.5, y: 3.8, w: 9, h: 0.2, fill: { color: "E5E7EB" } })
+    slide.addShape(pptx.ShapeType.rect, {
+      x: 0.5,
+      y: 3.8,
+      w: 9 * (overview.completion_rate / 100),
+      h: 0.2,
+      fill: { color: "3B82F6" }
+    })
+
+    slide.addText(`Completed: ${overview.completed_responses}`, { x: 0.5, y: 4.2, fontSize: 10 })
+    slide.addText(`Started: ${overview.total_responses}`, { x: 3.5, y: 4.2, fontSize: 10 })
   }
 }
 
@@ -276,49 +290,86 @@ function addPptxContentSlide(pptx: pptxgen, title: string, content: string) {
 }
 
 function addPptxQuestionAnalysis(pptx: pptxgen, title: string, questions: QuestionAnalysisData[]) {
-  const titleSlide = pptx.addSlide()
-  titleSlide.addText(title, { x: 0.5, y: 2.5, fontSize: 36, bold: true, w: "90%", align: "center" })
+  const titleSlide = pptx.addSlide({ masterName: "MASTER_SLIDE" })
+  titleSlide.addText("Question Analysis", {
+    x: 0, y: 2.5, w: "100%", align: "center", fontSize: 32, bold: true
+  })
 
   questions.forEach((q) => {
-    const questionSlide = pptx.addSlide()
-    questionSlide.addText(`Q${q.order_index + 1}: ${q.question_text}`, { x: 0.5, y: 0.3, fontSize: 18, bold: true, w: "90%" })
-    questionSlide.addText(`${q.question_type.replace(/_/g, " ")} | ${q.responses_count} responses`, { x: 0.5, y: 0.7, fontSize: 10, color: "666666" })
+    const slide = pptx.addSlide({ masterName: "MASTER_SLIDE" })
 
-    const isQualitative = QUALITATIVE_QUESTION_TYPES.includes(q.question_type)
+    // Card background
+    slide.addShape(pptx.ShapeType.rect, {
+      x: 0.25, y: 0.25, w: 9.5, h: 5.0,
+      fill: { color: "FFFFFF" },
+      line: { color: "E5E7EB", width: 1 }
+    })
+
+    // Question Text
+    slide.addText(`Q${q.order_index + 1}: ${q.question_text}`, {
+      x: 0.5, y: 0.5, w: 8.5,
+      fontSize: 16, bold: true
+    })
+
+    // Badges
+    const questionType = q.question_type.replace(/_/g, " ")
+    const responsesText = `${q.responses_count} responses`
+    slide.addText(
+      [
+        { text: questionType, options: { backgroundColor: "F3F4F6", color: "334155" } },
+        { text: " ", options: {} },
+        { text: responsesText, options: { backgroundColor: "E5E7EB", color: "334155" } },
+      ],
+      { x: 0.5, y: 1.2, w: 8.5, fontSize: 8, }
+    )
 
     if (q.responses_count === 0) {
-      questionSlide.addText("No responses for this question.", { x: 0.5, y: 1.5, fontSize: 12 })
+      slide.addText("No responses for this question.", { x: 0.5, y: 2.0, fontSize: 12, color: "666666" })
       return
     }
 
+    const isQualitative = QUALITATIVE_QUESTION_TYPES.includes(q.question_type)
+
     if (isQualitative) {
-      // Qualitative: Show individual responses
       if (q.individual_responses && q.individual_responses.length > 0) {
-        const tableBody = q.individual_responses.map((res) => [res.answer || "No response"])
-        questionSlide.addTable([["Response"], ...tableBody], {
-          x: 0.5,
-          y: 1.2,
-          w: 9.0,
-          fontSize: 10,
-          border: { type: "solid", pt: 1 },
+        slide.addText("Individual Responses", { x: 5.5, y: 1.8, w: 4, fontSize: 12, bold: true })
+        const tableBody = q.individual_responses.map(res => [res.answer || "No response"])
+        slide.addTable(tableBody, {
+          x: 5.5, y: 2.1, w: 4.0,
+          colW: [4],
+          border: { type: "solid", pt: 1, color: "E5E7EB" },
           autoPage: true,
-          rowH: 0.4,
-          colW: [9],
+          rowH: 0.3,
+          fontSize: 9,
         })
       }
     } else {
-      // Quantitative: Show aggregated data
       if (q.answer_data && q.answer_data.length > 0) {
-        const tableBody = q.answer_data.map((ans) => [ans.answer || "", ans.count, `${ans.percentage}%`])
-        questionSlide.addTable([["Answer", "Count", "Percentage"], ...tableBody], {
-          x: 0.5,
-          y: 1.2,
-          w: 9.0,
-          fontSize: 12,
-          border: { type: "solid", pt: 1 },
+        // Bar Chart
+        slide.addText("Response Distribution", { x: 0.5, y: 1.8, w: 4.5, fontSize: 12, bold: true })
+        const chartData = q.answer_data.map(ans => ({
+          name: ans.answer || "",
+          value: ans.count || 0,
+        }))
+        slide.addChart(pptx.ChartType.bar, chartData, {
+          x: 0.5, y: 2.1, w: 4.5, h: 3.0,
+          barDir: 'bar',
+          showLegend: false,
+          showValue: true,
+          valueFontSize: 10,
+          catAxisLabelFontSize: 10,
+        })
+
+        // Breakdown Table
+        slide.addText("Response Breakdown", { x: 5.5, y: 1.8, w: 4, fontSize: 12, bold: true })
+        const tableBody = q.answer_data.map(ans => [ans.answer || "", ans.count, `${ans.percentage}%`])
+        slide.addTable([["Answer", "Count", "%"], ...tableBody], {
+          x: 5.5, y: 2.1, w: 4.0,
+          colW: [2.5, 0.7, 0.8],
+          border: { type: "solid", pt: 1, color: "E5E7EB" },
           autoPage: true,
-          rowH: 0.4,
-          colW: [6, 1.5, 1.5],
+          rowH: 0.3,
+          fontSize: 9,
         })
       }
     }
@@ -371,29 +422,65 @@ async function createPptx(data: ReportData, sections: string[]): Promise<Blob> {
 function addPdfTitlePage(doc: jsPDF, data: ReportData) {
   const overview = data.study_overview
   doc.setFontSize(22)
-  doc.text(overview?.project_name || "Survey Report", 105, 40, { align: "center" })
-  if (overview?.company_name) {
-    doc.setFontSize(16)
-    doc.text(`Report for: ${overview.company_name}`, 105, 55, { align: "center" })
-  }
+  doc.text(overview?.project_name || "Survey Report", 105, 20, { align: "center" })
+  doc.setFontSize(12)
+  doc.text("Survey Results & Analytics", 105, 30, { align: "center" })
 
   if (overview) {
-    const startY = 70
-    const lineHeight = 7
-    // Safely format status, providing a default
-    const status = overview.status ? overview.status.charAt(0).toUpperCase() + overview.status.slice(1) : 'N/A';
-    const stats = [
-      `Total Responses: ${overview.total_responses || 0}`,
-      `Completed Responses: ${overview.completed_responses || 0}`,
-      `Completion Rate: ${Math.round(overview.completion_rate || 0)}%`,
-      `Total Questions: ${overview.total_questions || 0}`,
-      `Status: ${status}`,
+    // Summary Cards
+    const cardData = [
+      { title: "Total Responses", value: overview.total_responses.toString(), color: [59, 130, 246] },
+      { title: "Completion Rate", value: `${Math.round(overview.completion_rate || 0)}%`, color: [239, 68, 68] },
+      { title: "Questions", value: overview.total_questions.toString(), color: [249, 115, 22] },
+      {
+        title: "Status",
+        value: overview.status.charAt(0).toUpperCase() + overview.status.slice(1),
+        color: [34, 197, 94]
+      },
     ]
 
-    doc.setFontSize(12)
-    stats.forEach((stat, index) => {
-      doc.text(stat, 105, startY + index * lineHeight, { align: "center" })
+    const cardWidth = 45
+    const cardHeight = 20
+    const startX = 14
+    let currentX = startX
+
+    cardData.forEach(card => {
+      doc.setDrawColor(card.color[0], card.color[1], card.color[2])
+      doc.setLineWidth(1.5)
+      doc.line(currentX, 45, currentX, 45 + cardHeight) // Vertical colored line
+
+      doc.setDrawColor(229, 231, 235) // border color
+      doc.setLineWidth(0.5)
+      doc.rect(currentX, 45, cardWidth, cardHeight) // Card border
+
+      doc.setFontSize(10)
+      doc.setTextColor(100)
+      doc.text(card.title, currentX + 5, 52)
+      doc.setFontSize(16)
+      doc.setTextColor(card.color[0], card.color[1], card.color[2])
+      doc.text(card.value, currentX + 5, 60)
+      currentX += cardWidth + 5
     })
+    doc.setTextColor(0) // Reset text color
+
+    // Response Progress Section
+    const progressY = 80
+    doc.setFontSize(14)
+    doc.text("Response Progress", startX, progressY)
+    doc.setFontSize(10)
+    doc.text("Survey completion overview", startX, progressY + 5)
+
+    const progressBarWidth = 182
+    const completionText = `Completion Rate: ${Math.round(overview.completion_rate || 0)}%`
+    doc.text(completionText, startX, progressY + 15)
+
+    doc.setFillColor(229, 231, 235) // bg-secondary
+    doc.rect(startX, progressY + 18, progressBarWidth, 4, "F")
+    doc.setFillColor(59, 130, 246) // bg-primary
+    doc.rect(startX, progressY + 18, progressBarWidth * (overview.completion_rate / 100), 4, "F")
+
+    doc.text(`Completed: ${overview.completed_responses}`, startX, progressY + 28)
+    doc.text(`Started: ${overview.total_responses}`, startX + 50, progressY + 28)
   }
 }
 
@@ -464,59 +551,99 @@ function addPdfContentSection(doc: jsPDF, title: string, content: string) {
 
 function addPdfQuestionAnalysis(doc: jsPDF, title: string, questions: QuestionAnalysisData[]) {
   doc.addPage()
-  doc.setFontSize(18)
-  doc.text(title, 14, 22)
+  doc.setFontSize(16)
+  doc.text("Question Analysis", 14, 22)
   let y = 35
+  const cardStartX = 14
+  const cardWidth = 182
 
   questions.forEach((q) => {
-    if (y > 250) {
+    const questionText = `Q${q.order_index + 1}: ${q.question_text}`
+    const questionType = q.question_type.replace(/_/g, " ")
+    const responsesText = `${q.responses_count} responses`
+
+    const questionTextLines = doc.splitTextToSize(questionText, cardWidth - 10)
+    const cardHeight = 25 + (questionTextLines.length * 5) + (q.responses_count > 0 ? 50 : 10) // Estimate height
+
+    if (y + cardHeight > 280) {
       doc.addPage()
       y = 22
     }
-    doc.setFontSize(14)
-    doc.text(`Q${q.order_index + 1}: ${q.question_text}`, 14, y, { maxWidth: 180 })
-    y += 6
-    doc.setFontSize(9)
-    doc.setTextColor(100)
-    doc.text(`${q.question_type.replace(/_/g, " ")} | ${q.responses_count} responses`, 14, y)
-    y += 8
-    doc.setTextColor(0)
 
-    const isQualitative = QUALITATIVE_QUESTION_TYPES.includes(q.question_type)
+    // Card border
+    doc.setDrawColor(229, 231, 235)
+    doc.setLineWidth(0.5)
+    doc.rect(cardStartX, y, cardWidth, cardHeight, "S")
+
+    let contentY = y + 8
+
+    // Question Text
+    doc.setFontSize(12)
+    doc.setTextColor(0)
+    doc.text(questionTextLines, cardStartX + 5, contentY)
+    contentY += questionTextLines.length * 5 + 2
+
+    // Badges (Question Type & Responses)
+    doc.setFontSize(8)
+    doc.setTextColor(51, 65, 85) // text-foreground
+    doc.setFillColor(243, 244, 246) // bg-accent
+    const typeWidth = doc.getTextWidth(questionType) + 4
+    doc.rect(cardStartX + 5, contentY, typeWidth, 5, "F")
+    doc.text(questionType, cardStartX + 7, contentY + 3.5)
+
+    doc.setFillColor(229, 231, 235) // bg-secondary
+    const respWidth = doc.getTextWidth(responsesText) + 4
+    doc.rect(cardStartX + 10 + typeWidth, contentY, respWidth, 5, "F")
+    doc.text(responsesText, cardStartX + 12 + typeWidth, contentY + 3.5)
+    contentY += 10
 
     if (q.responses_count === 0) {
       doc.setFontSize(10)
-      doc.text("(No responses for this question)", 14, y)
-      y += 15
+      doc.setTextColor(100)
+      doc.text("(No responses for this question)", cardStartX + 5, contentY)
+      y += cardHeight + 10
       return
     }
 
+    const isQualitative = QUALITATIVE_QUESTION_TYPES.includes(q.question_type)
+
     if (isQualitative) {
-      // Qualitative: Show individual responses
       if (q.individual_responses && q.individual_responses.length > 0) {
-        const tableBody = q.individual_responses.map((res) => [res.answer || "No response"])
+        const tableBody = q.individual_responses.map(res => [res.answer || "No response"])
         autoTable(doc, {
-          startY: y,
+          startY: contentY,
           head: [["Response"]],
           body: tableBody,
-          theme: "striped",
-          headStyles: { fillColor: [41, 128, 185] },
-          columnStyles: { 0: { cellWidth: "auto" } },
+          theme: "grid",
+          margin: { left: cardStartX + 5 },
+          tableWidth: cardWidth - 10,
+          styles: { fontSize: 9, cellPadding: 2 },
+          headStyles: { fillColor: [243, 244, 246], textColor: 0, fontStyle: 'bold' },
         })
-        y = (doc as any).lastAutoTable.finalY + 15
+        const finalY = (doc as any).lastAutoTable.finalY
+        doc.setDrawColor(229, 231, 235)
+        doc.setLineWidth(0.5)
+        doc.rect(cardStartX, y, cardWidth, finalY - y + 10, "S") // Redraw card with correct height
+        y = finalY + 20
       }
     } else {
-      // Quantitative: Show aggregated data
       if (q.answer_data && q.answer_data.length > 0) {
-        const tableBody = q.answer_data.map((ans) => [ans.answer || "", ans.count, `${ans.percentage}%`])
+        const tableBody = q.answer_data.map(ans => [ans.answer || "", ans.count, `${ans.percentage}%`])
         autoTable(doc, {
-          startY: y,
+          startY: contentY,
           head: [["Answer", "Count", "Percentage"]],
           body: tableBody,
-          theme: "striped",
-          headStyles: { fillColor: [41, 128, 185] },
+          theme: "grid",
+          margin: { left: cardStartX + 5 },
+          tableWidth: cardWidth - 10,
+          styles: { fontSize: 9, cellPadding: 2 },
+          headStyles: { fillColor: [243, 244, 246], textColor: 0, fontStyle: 'bold' },
         })
-        y = (doc as any).lastAutoTable.finalY + 15
+        const finalY = (doc as any).lastAutoTable.finalY
+        doc.setDrawColor(229, 231, 235)
+        doc.setLineWidth(0.5)
+        doc.rect(cardStartX, y, cardWidth, finalY - y + 10, "S") // Redraw card with correct height
+        y = finalY + 20
       }
     }
   })
@@ -587,11 +714,14 @@ function addExcelContentSheet(workbook: XLSX.WorkBook, sheetName: string, conten
 }
 
 function addExcelQuestionAnalysisSheet(workbook: XLSX.WorkBook, sheetName: string, questions: QuestionAnalysisData[]) {
-  let worksheet_data: any[] = []
+  let worksheet_data: any[] = [
+    ["Question Analysis"]
+  ]
   questions.forEach((q, i) => {
-    if (i > 0) worksheet_data.push([]) // Spacer
+    worksheet_data.push([]) // Spacer
     worksheet_data.push([`Q${q.order_index + 1}: ${q.question_text}`])
     worksheet_data.push([`Type: ${q.question_type.replace(/_/g, " ")}`, `Responses: ${q.responses_count}`])
+    worksheet_data.push([]) // Spacer for table
 
     const isQualitative = QUALITATIVE_QUESTION_TYPES.includes(q.question_type)
 
@@ -601,20 +731,15 @@ function addExcelQuestionAnalysisSheet(workbook: XLSX.WorkBook, sheetName: strin
     }
 
     if (isQualitative) {
-      // Qualitative: Show individual responses
       if (q.individual_responses && q.individual_responses.length > 0) {
-        worksheet_data.push([])
-        worksheet_data.push(["Individual Responses"])
         worksheet_data.push(["Response"])
         q.individual_responses.forEach((res) => worksheet_data.push([res.answer || "No response"]))
       }
     } else {
-      // Quantitative: Show aggregated data
       if (q.answer_data && q.answer_data.length > 0) {
-        worksheet_data.push([])
-        worksheet_data.push(["Aggregated Analysis"])
+        worksheet_data.push(["Response Breakdown"])
         worksheet_data.push(["Answer", "Count", "Percentage"])
-        q.answer_data.forEach((a) => worksheet_data.push([a.answer, a.count, a.percentage]))
+        q.answer_data.forEach((a) => worksheet_data.push([a.answer, a.count, `${a.percentage}%`]))
       }
     }
   })
@@ -629,19 +754,26 @@ async function createExcel(data: ReportData, sections: string[]): Promise<string
   // Overview Sheet
   if (data.study_overview) {
     const overview = data.study_overview
-    const summary_ws_data = [
-      ["Project Name", overview.project_name],
-      ["Company", overview.company_name],
-      ["Methodology", overview.methodology],
+    const overview_ws_data = [
+      ["Survey Report"],
+      [overview.project_name],
+      ["Survey Results & Analytics"],
       [], // Spacer
-      ["Status", overview.status.charAt(0).toUpperCase() + overview.status.slice(1)],
-      ["Total Questions", overview.total_questions],
-      ["Total Responses", overview.total_responses],
-      ["Completed Responses", overview.completed_responses],
+      ["Total Responses", "Completion Rate", "Questions", "Status"],
+      [
+        overview.total_responses,
+        `${Math.round(overview.completion_rate || 0)}%`,
+        overview.total_questions,
+        overview.status.charAt(0).toUpperCase() + overview.status.slice(1),
+      ],
+      [], // Spacer
+      ["Response Progress"],
       ["Completion Rate", `${Math.round(overview.completion_rate || 0)}%`],
+      ["Completed", overview.completed_responses],
+      ["Started", overview.total_responses],
     ]
-    const summary_ws = XLSX.utils.aoa_to_sheet(summary_ws_data)
-    XLSX.utils.book_append_sheet(workbook, summary_ws, "Overview")
+    const overview_ws = XLSX.utils.aoa_to_sheet(overview_ws_data)
+    XLSX.utils.book_append_sheet(workbook, overview_ws, "Overview")
   }
 
   // Data Sheets
@@ -702,14 +834,12 @@ export async function generateCustomReport(
       throw new Error("Failed to create Supabase service client. Check environment variables.");
     }
 
-    let processedSections = [...sections];
-    if (processedSections.includes("full_results")) {
-      processedSections.push("question_analysis", "raw_responses");
-      processedSections = [...new Set(processedSections)].filter(s => s !== "full_results");
-    }
+    // Always fetch study_overview and question_analysis for the new report format
+    const requiredSections = ["study_overview", "question_analysis"]
+    const requestedSections = sections.filter(s => !requiredSections.includes(s))
+    const sectionsToFetch = [...new Set([...requiredSections, ...requestedSections])]
 
-    // Always fetch study_overview data
-    const reportData: ReportData = await getCustomReportData(supabase, surveyId, [...new Set([...processedSections, 'study_overview'])])
+    const reportData: ReportData = await getCustomReportData(supabase, surveyId, sectionsToFetch)
 
     // Overwrite fetched data with editable content where provided
     sections.forEach(sectionKey => {
