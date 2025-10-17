@@ -114,12 +114,6 @@ export function ClientSurveyList() {
                           Analytics
                         </Link>
                       </Button>
-                      <Button asChild variant="outline" size="sm" disabled={survey.status !== "active"}>
-                        <Link href={`/survey/${survey.survey_id}`}>
-                          View Survey
-                          <ExternalLink className="w-4 h-4 ml-2" />
-                        </Link>
-                      </Button>
                     </div>
                   </TableCell>
                 </TableRow>
