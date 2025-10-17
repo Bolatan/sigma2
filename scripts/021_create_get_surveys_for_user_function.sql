@@ -2,6 +2,7 @@
 -- All authorization logic is handled by Row Level Security policies on the surveys table
 -- This follows the principle of separation of concerns
 
+DROP FUNCTION IF EXISTS get_surveys_for_user();
 CREATE OR REPLACE FUNCTION get_surveys_for_user()
 RETURNS TABLE(
     id uuid,
