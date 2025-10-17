@@ -17,12 +17,6 @@ interface Answer {
   percentage: number
 }
 
-interface Answer {
-  answer: string
-  count: number
-  percentage: number
-}
-
 interface QuestionData {
   question: string
   answers: Answer[]
@@ -338,9 +332,12 @@ async function createPptx(data: ReportData, sections: string[]): Promise<Blob> {
     objects: [{ image: { data: logoBase64, x: "90%", y: "90%", w: "8%", h: "8%" } }],
   })
 
-  addPptxTitleSlide(pptx, data)
+  if (data.study_overview) {
+    addPptxTitleSlide(pptx, data)
+  }
 
   for (const sectionKey of sections) {
+    if (sectionKey === 'study_overview') continue; // Skip study_overview as it's handled by the title slide
     const sectionData = data[sectionKey]
     if (!sectionData) continue
 
@@ -544,9 +541,12 @@ function addPdfQuestionAnalysis(doc: jsPDF, title: string, questions: QuestionAn
 
 async function createPdf(data: ReportData, sections: string[]): Promise<Blob> {
   const doc = new jsPDF()
-  addPdfTitlePage(doc, data)
+  if (data.study_overview) {
+    addPdfTitlePage(doc, data)
+  }
 
   for (const sectionKey of sections) {
+    if (sectionKey === 'study_overview') continue; // Skip study_overview as it's handled by the title page
     const sectionData = data[sectionKey]
     if (!sectionData) continue
 
@@ -665,6 +665,7 @@ async function createExcel(data: ReportData, sections: string[]): Promise<string
 
   // Data Sheets
   for (const sectionKey of sections) {
+    if (sectionKey === 'study_overview') continue; // Skip study_overview as it's already handled
     const sectionData = data[sectionKey]
     if (!sectionData) continue
 
@@ -726,7 +727,8 @@ export async function generateCustomReport(
       processedSections = [...new Set(processedSections)].filter(s => s !== "full_results");
     }
 
-    const reportData: ReportData = await getCustomReportData(supabase, surveyId, processedSections)
+    // Always fetch study_overview data
+    const reportData: ReportData = await getCustomReportData(supabase, surveyId, [...new Set([...processedSections, 'study_overview'])])
 
     // Overwrite fetched data with editable content where provided
     sections.forEach(sectionKey => {
