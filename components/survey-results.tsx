@@ -1,23 +1,21 @@
 "use client"
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Progress } from "@/components/ui/progress"
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts"
-import { Download, Share2, ArrowLeft, Users, Clock, Target, MoreVertical } from "lucide-react"
-import Link from "next/link"
 import { useState } from "react"
-import { useUserRole } from "@/hooks/use-user-role"
-import { useReportExport } from "@/hooks/use-report-export"
+import Link from "next/link"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { Button } from "@/components/ui/button"
+import { Download, Share2, ArrowLeft } from "lucide-react"
+import { useUserRole } from "@/hooks/use-user-role"
+import { useReportExport } from "@/hooks/use-report-export"
 import { ShareSurveyDialog } from "./share-survey-dialog"
+import { SurveyResultsContent } from "./survey-results-content" // Import the new component
 
+// Keep the original props definition
 interface SurveyResultsProps {
   survey: {
     id: string
@@ -47,8 +45,6 @@ interface SurveyResultsProps {
   }
 }
 
-const COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#00ff00", "#ff00ff"]
-
 export function SurveyResults({ survey }: SurveyResultsProps) {
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false)
   const { role } = useUserRole()
@@ -59,100 +55,82 @@ export function SurveyResults({ survey }: SurveyResultsProps) {
   const completionRate = totalResponses > 0 ? (completedResponses / totalResponses) * 100 : 0
 
   const handleExport = (format: "pdf" | "pptx" | "excel") => {
-    // For now, we'll export all sections. This can be customized later.
+    // This logic remains for now, but will be updated later
     const allSections = [
       "study_overview",
-      "respondent_profile",
-      "brand_awareness_perception",
-      "brand_usage_purchase_behavior",
-      "customer_satisfaction_loyalty",
-      "challenges_improvement_opportunities",
-      "outlet_dynamics",
-      "product_stocking_restocking",
-      "supply_methods_barriers",
-      "trade_margins_pricing",
-      "trade_customer_lifecycle_support",
-      "drivers_of_purchase",
-      "marketing_channels_awareness",
-      "executive_summary",
-      "recommendations",
       "question_analysis",
     ]
     exportReport({ surveyId: survey.id, sections: allSections, format, editableContent: {} })
   }
 
-  const dashboardUrl = role === "admin" ? "/admin" : role === "agent" ? "/agent" : "/client"
+  const dashboardUrl = role === "admin" ? "/admin/dashboard" : role === "agent" ? "/agent" : "/client/dashboard"
 
-  // Process question results
-  const questionResults = survey.questions.map((question) => {
-    const responses = question.question_responses || []
+  // This data processing logic is kept from the original component
+  const questionResults = survey.questions
+    .map((question) => {
+      const responses = question.question_responses || []
+      const isQualitative = [
+        "text_short",
+        "text_long",
+        "email",
+        "picture_upload",
+        "video_upload",
+        "audio_recording",
+      ].includes(question.question_type)
 
-    const isQualitative = [
-      'text_short',
-      'text_long',
-      'email',
-      'picture_upload',
-      'video_upload',
-      'audio_recording'
-    ].includes(question.question_type);
-
-    if (isQualitative) {
-      const individualResponses = responses
-        .map(response => response.file_url || response.answer_text)
-        .filter((res): res is string => !!res);
-
-      return {
-        ...question,
-        responses: responses.length,
-        isQualitative: true,
-        individualResponses,
-        answerData: [],
-      };
-    } else {
-      // Quantitative processing
-      const answerCounts = responses.reduce((acc: Record<string, number>, response) => {
-        if (question.question_type === 'multiple_choice') {
-          // For multiple choice, answer_data is an array of selected options
-          if (Array.isArray(response.answer_data)) {
-            response.answer_data.forEach(answer => {
-              if (answer) {
-                acc[answer] = (acc[answer] || 0) + 1;
-              }
-            });
-          }
-        } else {
-          // For other quantitative types, use answer_text or stringify answer_data
-          const answer = response.answer_text || JSON.stringify(response.answer_data);
-          if (answer) {
-              acc[answer] = (acc[answer] || 0) + 1;
-          }
+      if (isQualitative) {
+        const individualResponses = responses
+          .map((response) => response.file_url || response.answer_text)
+          .filter((res): res is string => !!res)
+        return {
+          ...question,
+          responses: responses.length,
+          isQualitative: true,
+          individualResponses,
+          answerData: [],
         }
-        return acc;
-      }, {});
+      } else {
+        const answerCounts = responses.reduce((acc: Record<string, number>, response) => {
+          if (question.question_type === "multiple_choice") {
+            if (Array.isArray(response.answer_data)) {
+              response.answer_data.forEach((answer) => {
+                if (answer) {
+                  acc[answer] = (acc[answer] || 0) + 1
+                }
+              })
+            }
+          } else {
+            const answer = response.answer_text || JSON.stringify(response.answer_data)
+            if (answer) {
+              acc[answer] = (acc[answer] || 0) + 1
+            }
+          }
+          return acc
+        }, {})
 
-      const totalQuestionResponses = responses.length;
-      // For multiple choice, the percentage is based on the number of people who answered the question.
-      // The sum of percentages can exceed 100%.
-      const denominator = totalQuestionResponses;
+        const totalQuestionResponses = responses.length
+        const denominator = totalQuestionResponses
 
-      return {
-        ...question,
-        responses: totalQuestionResponses,
-        isQualitative: false,
-        answerData: Object.entries(answerCounts)
+        return {
+          ...question,
+          responses: totalQuestionResponses,
+          isQualitative: false,
+          answerData: Object.entries(answerCounts)
             .map(([answer, count]) => ({
               answer,
               count,
               percentage: denominator > 0 ? ((count / denominator) * 100).toFixed(1) : "0.0",
             }))
             .sort((a, b) => b.count - a.count),
-        individualResponses: [], // Ensure individualResponses exists for type consistency
-      };
-    }
-  });
+          individualResponses: [],
+        }
+      }
+    })
+    .sort((a, b) => a.order_index - b.order_index);
 
   return (
     <div className="min-h-screen bg-background">
+      {/* Header section remains in the main component */}
       <div className="border-b bg-card">
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
@@ -204,163 +182,14 @@ export function SurveyResults({ survey }: SurveyResultsProps) {
         onOpenChange={setIsShareDialogOpen}
       />
 
-      <div className="container mx-a
-uto px-4 py-8 max-w-6xl">
-        <div className="space-y-8">
-          {/* Overview Stats */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-            <Card className="border-l-4 border-l-primary">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Responses</CardTitle>
-                <Users className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-primary">{totalResponses}</div>
-                <p className="text-xs text-muted-foreground">Survey participants</p>
-              </CardContent>
-            </Card>
-
-            <Card className="border-l-4 border-l-chart-2">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Completion Rate</CardTitle>
-                <Target className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-chart-2">{Math.round(completionRate)}%</div>
-                <p className="text-xs text-muted-foreground">Completed surveys</p>
-              </CardContent>
-            </Card>
-
-            <Card className="border-l-4 border-l-chart-3">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Questions</CardTitle>
-                <Clock className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-chart-3">{survey.questions.length}</div>
-                <p className="text-xs text-muted-foreground">Total questions</p>
-              </CardContent>
-            </Card>
-
-            <Card className="border-l-4 border-l-chart-4">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Status</CardTitle>
-                <Badge className="capitalize">{survey.status}</Badge>
-              </CardHeader>
-              <CardContent>
-                <div className="text-sm text-muted-foreground">
-                  Created {new Date(survey.created_at).toLocaleDateString()}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Completion Progress */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Response Progress</CardTitle>
-              <CardDescription>Survey completion overview</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                <div className="flex justify-between text-sm">
-                  <span>Completion Rate</span>
-                  <span className="font-medium">{Math.round(completionRate)}%</span>
-                </div>
-                <Progress value={completionRate} className="h-3" />
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <span className="text-muted-foreground">Completed: </span>
-                    <span className="font-medium">{completedResponses}</span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">Started: </span>
-                    <span className="font-medium">{totalResponses}</span>
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Question Results */}
-          <div className="space-y-6">
-            <h2 className="text-xl font-semibold">Question Analysis</h2>
-            {questionResults.map((question, index) => (
-              <Card key={question.id}>
-                <CardHeader>
-                  <div className="flex items-start justify-between">
-                    <div className="space-y-2">
-                      <CardTitle className="text-lg">
-                        Q{question.order_index + 1}: {question.question_text}
-                      </CardTitle>
-                      <div className="flex gap-2">
-                        <Badge variant="outline">{question.question_type.replace("_", " ")}</Badge>
-                        <Badge variant="secondary">{question.responses} responses</Badge>
-                      </div>
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  {question.responses > 0 ? (
-                    question.isQualitative ? (
-                      <div>
-                        <h4 className="font-medium mb-4">Individual Responses</h4>
-                        <div className="space-y-3 max-h-96 overflow-y-auto">
-                          {question.individualResponses.map((response, idx) => (
-                            <div key={idx} className="p-3 bg-muted/50 rounded-lg">
-                              {response.startsWith("http") ? (
-                                <img
-                                  src={response}
-                                  alt={`Response ${idx + 1}`}
-                                  className="max-w-full h-auto rounded-md"
-                                />
-                              ) : (
-                                <p className="text-sm">{response}</p>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        <div>
-                          <h4 className="font-medium mb-4">Response Distribution</h4>
-                          <ResponsiveContainer width="100%" height={250}>
-                            <BarChart data={question.answerData}>
-                              <CartesianGrid strokeDasharray="3 3" />
-                              <XAxis dataKey="answer" tick={{ fontSize: 12 }} />
-                              <YAxis />
-                              <Tooltip />
-                              <Bar dataKey="count" fill={COLORS[index % COLORS.length]} />
-                            </BarChart>
-                          </ResponsiveContainer>
-                        </div>
-
-                        <div>
-                          <h4 className="font-medium mb-4">Response Breakdown</h4>
-                          <div className="space-y-3 max-h-60 overflow-y-auto">
-                            {question.answerData.map((item, idx) => (
-                              <div key={idx} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                                <span className="text-sm truncate" title={item.answer}>{item.answer}</span>
-                                <div className="flex items-center gap-2 flex-shrink-0">
-                                  <span className="text-sm font-medium">{item.count}</span>
-                                  <Badge variant="outline">{item.percentage}%</Badge>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                    )
-                  ) : (
-                    <div className="text-center py-8 text-muted-foreground">No responses for this question yet</div>
-                  )}
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
-      </div>
+      {/* Render the new content component */}
+      <SurveyResultsContent
+        survey={survey}
+        totalResponses={totalResponses}
+        completedResponses={completedResponses}
+        completionRate={completionRate}
+        questionResults={questionResults}
+      />
     </div>
   )
 }
