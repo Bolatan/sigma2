@@ -28,7 +28,7 @@ export function ClientSurveyList() {
       setError(null)
       const supabase = createClient()
 
-      const { data, error } = await supabase.rpc("get_surveys_for_user")
+      const { data, error } = await supabase.rpc("get_surveys_for_client")
 
       if (error) {
         setError("Failed to fetch surveys. Please try again later.")
