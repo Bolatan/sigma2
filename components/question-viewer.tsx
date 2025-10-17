@@ -11,16 +11,28 @@ export function QuestionViewer({ question, index }: { question: any; index: numb
           <div className="space-y-2">
             {question.options.map((option: any, i: number) => (
               <div key={i} className="flex items-center space-x-2">
-                <div className="w-4 h-4 rounded-full border border-muted-foreground" />
+                <div className="w-4 h-4 border border-muted-foreground" />
                 <Label>{option.value}</Label>
               </div>
             ))}
           </div>
         )
       case "single_choice":
+      case "radio":
         return (
           <div className="space-y-2">
             {question.options.map((option: any, i: number) => (
+              <div key={i} className="flex items-center space-x-2">
+                <div className="w-4 h-4 rounded-full border border-muted-foreground" />
+                <Label>{option.value}</Label>
+              </div>
+            ))}
+          </div>
+        )
+      case "yes_no":
+        return (
+          <div className="space-y-2">
+            {[{ value: "Yes" }, { value: "No" }].map((option: any, i: number) => (
               <div key={i} className="flex items-center space-x-2">
                 <div className="w-4 h-4 rounded-full border border-muted-foreground" />
                 <Label>{option.value}</Label>
@@ -54,9 +66,8 @@ export function QuestionViewer({ question, index }: { question: any; index: numb
         return (
           <div className="space-y-2">
             {question.options.map((option: any, i: number) => (
-              <div key={i} className="flex items-center space-x-2">
-                <div className="w-4 h-4 rounded-full border border-muted-foreground" />
-                <Label>{option.value}</Label>
+              <div key={i}>
+                <Label>- {option.value}</Label>
               </div>
             ))}
           </div>
