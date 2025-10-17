@@ -64,65 +64,50 @@ export function ClientSurveyAnalytics({ surveyId }: ClientSurveyAnalyticsProps) 
         throw new Error("You must be logged in to view analytics.")
       }
 
-      // Security Check: Verify the user's company has access to this survey
-      const { data: profile } = await supabase.from("profiles").select("company_id").eq("id", user.id).single()
+      // RLS will handle the security check. If the user doesn't have access,
+      // the query will return null.
 
-      if (!profile || !profile.company_id) {
-        throw new Error("User profile not found or not associated with a company.")
-      }
-
-      const { data: companySurvey, error: accessError } = await supabase
-        .from("company_surveys")
-        .select("survey_id")
-        .eq("survey_id", surveyId)
-        .eq("company_id", profile.company_id)
-        .single()
-
-      if (accessError || !companySurvey) {
-        throw new Error("You do not have access to this survey's analytics.")
-      }
-
-      // Get survey details
+      // Get survey details and responses in one go.
       const { data: survey, error: surveyError } = await supabase
         .from("surveys")
-        .select("title")
-        .eq("id", surveyId)
-        .single()
-
-      if (surveyError || !survey) {
-        throw new Error("Survey not found.")
-      }
-      setSurveyTitle(survey.title)
-
-      // Get responses
-      const { data: responses, error: responsesError } = await supabase
-        .from("survey_responses")
         .select(
           `
-          id,
-          started_at,
-          completed_at,
-          question_responses (
-            question_id,
-            answer_text,
-            answer_data,
-            questions (
-              question_text,
-              question_type,
-              options
+          title,
+          survey_responses (
+            id,
+            started_at,
+            completed_at,
+            question_responses (
+              question_id,
+              answer_text,
+              answer_data,
+              questions (
+                question_text,
+                question_type,
+                options
+              )
             )
           )
         `
         )
-        .eq("survey_id", surveyId)
+        .eq("id", surveyId)
+        .single()
 
-      if (responsesError) {
-        throw responsesError
+      if (surveyError) {
+        // Log the actual error for debugging, but show a generic message to the user.
+        console.error("Error fetching survey analytics:", surveyError)
+        throw new Error("Could not fetch survey analytics. You may not have access.")
       }
 
-      if (responses) {
-        // Process analytics data
-        const totalResponses = responses.length
+      if (!survey) {
+        throw new Error("Survey not found or you do not have access.")
+      }
+
+      setSurveyTitle(survey.title)
+      const responses = survey.survey_responses || []
+
+      // Process analytics data
+      const totalResponses = responses.length
         const completedResponses = responses.filter((r) => r.completed_at).length
         const completionRate = totalResponses > 0 ? (completedResponses / totalResponses) * 100 : 0
 
@@ -176,7 +161,6 @@ export function ClientSurveyAnalytics({ surveyId }: ClientSurveyAnalyticsProps) 
           responsesByDay: responsesByDayArray,
           questionAnalytics,
         })
-      }
     } catch (error: any) {
       setError(error.message)
       console.error("Error fetching analytics:", error)
