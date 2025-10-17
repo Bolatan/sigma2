@@ -10,7 +10,7 @@ import Link from "next/link"
 import { BarChart2, ExternalLink } from "lucide-react"
 
 interface Survey {
-  id: string
+  survey_id: string
   title: string
   description: string
   status: "draft" | "active" | "closed"
@@ -98,7 +98,7 @@ export function ClientSurveyList() {
             </TableHeader>
             <TableBody>
               {surveys.map((survey) => (
-                <TableRow key={survey.id}>
+                <TableRow key={survey.survey_id}>
                   <TableCell className="font-medium">{survey.title}</TableCell>
                   <TableCell>
                     <Badge variant={getStatusVariant(survey.status)} className="capitalize">
@@ -109,13 +109,13 @@ export function ClientSurveyList() {
                   <TableCell className="text-right">
                     <div className="flex justify-end items-center gap-2">
                       <Button asChild variant="ghost" size="sm" disabled={survey.status === "draft"}>
-                        <Link href={`/client/survey/${survey.id}/analytics`}>
+                        <Link href={`/client/survey/${survey.survey_id}/analytics`}>
                           <BarChart2 className="w-4 h-4 mr-2" />
                           Analytics
                         </Link>
                       </Button>
                       <Button asChild variant="outline" size="sm" disabled={survey.status !== "active"}>
-                        <Link href={`/survey/${survey.id}`}>
+                        <Link href={`/survey/${survey.survey_id}`}>
                           View Survey
                           <ExternalLink className="w-4 h-4 ml-2" />
                         </Link>

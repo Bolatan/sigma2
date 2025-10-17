@@ -14,7 +14,7 @@ import { AssignToCompanyDialog } from "./assign-to-company-dialog"
 import { DeleteSurveyDialog } from "./delete-survey-dialog"
 
 interface Survey {
-  id: string
+  survey_id: string
   title: string
   description: string
   status: "draft" | "active" | "paused" | "completed"
@@ -171,7 +171,7 @@ export function SurveyList({ isAdmin = false, agentId, role }: SurveyListProps) 
     <>
       <div className="space-y-4">
         {surveys.map((survey) => (
-          <Card key={survey.id}>
+          <Card key={survey.survey_id}>
             <CardHeader>
               <div className="flex items-start justify-between">
                 <div className="space-y-1">
@@ -186,7 +186,7 @@ export function SurveyList({ isAdmin = false, agentId, role }: SurveyListProps) 
                   </Badge>
                   {role === 'agent' ? (
                     <Button asChild variant="outline" size="sm">
-                      <Link href={`/survey/${survey.id}`}>
+                      <Link href={`/survey/${survey.survey_id}`}>
                         <Play className="w-4 h-4 mr-2" />
                         Take Survey
                       </Link>
@@ -200,13 +200,13 @@ export function SurveyList({ isAdmin = false, agentId, role }: SurveyListProps) 
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem asChild>
-                          <Link href={`/surveys/${survey.id}/edit`}>
+                          <Link href={`/surveys/${survey.survey_id}/edit`}>
                             <Edit className="w-4 h-4 mr-2" />
                             Edit
                           </Link>
                         </DropdownMenuItem>
                         <DropdownMenuItem asChild>
-                          <Link href={`/surveys/${survey.id}/results`}>
+                          <Link href={`/surveys/${survey.survey_id}/results`}>
                             <BarChart3 className="w-4 h-4 mr-2" />
                             Results
                           </Link>
@@ -214,16 +214,16 @@ export function SurveyList({ isAdmin = false, agentId, role }: SurveyListProps) 
                         {isAdmin && (
                           <>
                             <DropdownMenuItem asChild>
-                              <Link href={`/survey/${survey.id}`} target="_blank">
+                              <Link href={`/survey/${survey.survey_id}`} target="_blank">
                                 <Play className="w-4 h-4 mr-2" />
                                 Take Survey
                               </Link>
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleAssignAgentClick(survey.id)}>
+                            <DropdownMenuItem onClick={() => handleAssignAgentClick(survey.survey_id)}>
                               <UserPlus className="w-4 h-4 mr-2" />
                               Assign to Agent
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleAssignCompanyClick(survey.id)}>
+                            <DropdownMenuItem onClick={() => handleAssignCompanyClick(survey.survey_id)}>
                               <Building className="w-4 h-4 mr-2" />
                               Assign to Company
                             </DropdownMenuItem>
@@ -292,7 +292,7 @@ export function SurveyList({ isAdmin = false, agentId, role }: SurveyListProps) 
         <DeleteSurveyDialog
           isOpen={!!deletingSurvey}
           onOpenChange={(isOpen) => !isOpen && setDeletingSurvey(null)}
-          surveyId={deletingSurvey.id}
+          surveyId={deletingSurvey.survey_id}
           surveyTitle={deletingSurvey.title}
           onSurveyDeleted={fetchSurveys}
         />
