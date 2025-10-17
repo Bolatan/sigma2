@@ -51,7 +51,16 @@ export function QuestionViewer({ question, index }: { question: any; index: numb
       case "audio_recording":
         return <div className="w-full h-24 border border-muted-foreground rounded-md flex items-center justify-center">Audio Recording</div>
       case "dropdown":
-        return <div className="w-full h-10 border border-muted-foreground rounded-md" />
+        return (
+          <div className="space-y-2">
+            {question.options.map((option: any, i: number) => (
+              <div key={i} className="flex items-center space-x-2">
+                <div className="w-4 h-4 rounded-full border border-muted-foreground" />
+                <Label>{option.value}</Label>
+              </div>
+            ))}
+          </div>
+        )
       default:
         return null
     }
