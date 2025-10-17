@@ -7,7 +7,7 @@ interface SurveyEditPageProps {
 }
 
 export default async function SurveyEditPage({ params }: SurveyEditPageProps) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const {
     data: { user },
