@@ -30,6 +30,7 @@ interface QuestionRendererProps {
 
 export function QuestionRenderer({ question, value, onChange, error }: QuestionRendererProps) {
   const [imagePreview, setImagePreview] = useState<string | null>(null)
+  const [videoPreview, setVideoPreview] = useState<string | null>(null)
 
   useEffect(() => {
     if (question.question_type === "picture_upload") {
@@ -41,6 +42,16 @@ export function QuestionRenderer({ question, value, onChange, error }: QuestionR
         return () => URL.revokeObjectURL(objectUrl)
       } else {
         setImagePreview(null)
+      }
+    } else if (question.question_type === "video_upload") {
+      if (typeof value === "string") {
+        setVideoPreview(value)
+      } else if (value instanceof File) {
+        const objectUrl = URL.createObjectURL(value)
+        setVideoPreview(objectUrl)
+        return () => URL.revokeObjectURL(objectUrl)
+      } else {
+        setVideoPreview(null)
       }
     }
   }, [value, question.question_type])
@@ -206,12 +217,19 @@ export function QuestionRenderer({ question, value, onChange, error }: QuestionR
 
       case "video_upload":
         return (
-          <Input
-            type="file"
-            accept="video/*"
-            onChange={(e) => onChange(e.target.files ? e.target.files[0] : null)}
-            className="w-full"
-          />
+          <div className="space-y-4">
+            <Input
+              type="file"
+              accept="video/mp4,video/webm,video/ogg"
+              onChange={(e) => onChange(e.target.files ? e.target.files[0] : null)}
+              className="w-full"
+            />
+            {videoPreview && (
+              <div className="mt-4">
+                <video controls src={videoPreview} className="rounded-md w-full max-w-md" />
+              </div>
+            )}
+          </div>
         )
 
       case "audio_recording":
