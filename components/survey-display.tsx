@@ -3,8 +3,10 @@
 import { useState, useEffect } from "react"
 import { useParams } from "next/navigation"
 import { useOnlineStatus } from "@/hooks/use-online-status"
+import { useUserRole } from "@/hooks/use-user-role"
 import { SurveyTaker } from "@/components/survey-taker"
 import { OfflineSurveyTaker } from "@/components/offline-survey-taker"
+import { SurveyViewer } from "@/components/survey-viewer"
 import { createClient } from "@/lib/supabase/client"
 import { Loader2, AlertCircle } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -13,6 +15,7 @@ import { Button } from "./ui/button"
 
 export function SurveyDisplay() {
   const isOnline = useOnlineStatus()
+  const { role, loading: roleLoading } = useUserRole()
   const [survey, setSurvey] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
@@ -76,7 +79,7 @@ export function SurveyDisplay() {
     }
   }, [id, isOnline])
 
-  if (loading) {
+  if (loading || roleLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -111,6 +114,10 @@ export function SurveyDisplay() {
         </div>
       </div>
     )
+  }
+
+  if (role === 'client') {
+    return survey ? <SurveyViewer survey={survey} /> : null
   }
 
   return isOnline && survey ? <SurveyTaker survey={survey} /> : <OfflineSurveyTaker />
