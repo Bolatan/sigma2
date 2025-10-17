@@ -55,15 +55,34 @@ export function AssignToCompanyDialog({
 
     setIsSaving(true)
     try {
-      const { error } = await supabase.from("surveys").update({ company_id: selectedCompany }).eq("id", surveyId)
+      // Prevent duplicate assignment in company_surveys
+      const { data: existing } = await supabase
+        .from("company_surveys")
+        .select("id")
+        .eq("company_id", selectedCompany)
+        .eq("survey_id", surveyId)
+        .limit(1)
+      if (!existing || existing.length === 0) {
+        const { error: insertError } = await supabase
+          .from("company_surveys")
+          .insert({ company_id: selectedCompany, survey_id: surveyId })
 
-      if (error) throw error
+        if (insertError) throw insertError
+      }
+
+      // Optionally also set surveys.company_id for backward compatibility / single-source convenience
+      const { error: updateError } = await supabase
+        .from("surveys")
+        .update({ company_id: selectedCompany })
+        .eq("id", surveyId)
+
+      if (updateError) throw updateError
 
       alert("Survey assigned successfully!")
       onSurveyAssigned()
       onOpenChange(false)
     } catch (error: any) {
-      alert(error.message)
+      alert(error.message || String(error))
     } finally {
       setIsSaving(false)
     }
