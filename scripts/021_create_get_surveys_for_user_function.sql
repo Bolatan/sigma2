@@ -16,8 +16,13 @@ RETURNS TABLE(
 SECURITY INVOKER  -- Run with caller's privileges to respect RLS
 SET search_path = public
 AS $$
+DECLARE
+    user_company_id uuid;
 BEGIN
-    -- Simply return surveys - RLS policies control what the user can see
+    -- Get the company_id of the current user
+    SELECT company_id INTO user_company_id FROM public.profiles WHERE id = auth.uid();
+
+    -- Return surveys based on the user's company
     RETURN QUERY
     SELECT
         s.id,
@@ -30,6 +35,8 @@ BEGIN
         COALESCE(r.response_count, 0) as response_count
     FROM
         public.surveys s
+    JOIN
+        public.company_surveys cs ON s.id = cs.survey_id
     -- Optimize counts with LATERAL joins
     LEFT JOIN LATERAL (
         SELECT count(*) as question_count
@@ -41,6 +48,8 @@ BEGIN
         FROM public.survey_responses
         WHERE survey_id = s.id
     ) r ON true
+    WHERE
+        cs.company_id = user_company_id
     ORDER BY s.created_at DESC;
 END;
 $$ LANGUAGE plpgsql STABLE;
