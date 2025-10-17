@@ -186,12 +186,12 @@ function addPptxTitleSlide(pptx: pptxgen, data: ReportData) {
   if (overview) {
     // Summary Cards
     const cardData = [
-      { title: "Total Responses", value: overview.total_responses.toString(), color: "3B82F6" },
+      { title: "Total Responses", value: (overview.total_responses ?? 0).toString(), color: "3B82F6" },
       { title: "Completion Rate", value: `${Math.round(overview.completion_rate || 0)}%`, color: "EF4444" },
-      { title: "Questions", value: overview.total_questions.toString(), color: "F97316" },
+      { title: "Questions", value: (overview.total_questions ?? 0).toString(), color: "F97316" },
       {
         title: "Status",
-        value: overview.status.charAt(0).toUpperCase() + overview.status.slice(1),
+        value: (overview.status ?? "").charAt(0).toUpperCase() + (overview.status ?? "").slice(1),
         color: "22C55E"
       },
     ]
@@ -429,12 +429,12 @@ function addPdfTitlePage(doc: jsPDF, data: ReportData) {
   if (overview) {
     // Summary Cards
     const cardData = [
-      { title: "Total Responses", value: overview.total_responses.toString(), color: [59, 130, 246] },
+      { title: "Total Responses", value: (overview.total_responses ?? 0).toString(), color: [59, 130, 246] },
       { title: "Completion Rate", value: `${Math.round(overview.completion_rate || 0)}%`, color: [239, 68, 68] },
-      { title: "Questions", value: overview.total_questions.toString(), color: [249, 115, 22] },
+      { title: "Questions", value: (overview.total_questions ?? 0).toString(), color: [249, 115, 22] },
       {
         title: "Status",
-        value: overview.status.charAt(0).toUpperCase() + overview.status.slice(1),
+        value: (overview.status ?? "").charAt(0).toUpperCase() + (overview.status ?? "").slice(1),
         color: [34, 197, 94]
       },
     ]
@@ -761,16 +761,16 @@ async function createExcel(data: ReportData, sections: string[]): Promise<string
       [], // Spacer
       ["Total Responses", "Completion Rate", "Questions", "Status"],
       [
-        overview.total_responses,
+        overview.total_responses ?? 0,
         `${Math.round(overview.completion_rate || 0)}%`,
-        overview.total_questions,
-        overview.status.charAt(0).toUpperCase() + overview.status.slice(1),
+        overview.total_questions ?? 0,
+        (overview.status ?? "").charAt(0).toUpperCase() + (overview.status ?? "").slice(1),
       ],
       [], // Spacer
       ["Response Progress"],
       ["Completion Rate", `${Math.round(overview.completion_rate || 0)}%`],
-      ["Completed", overview.completed_responses],
-      ["Started", overview.total_responses],
+      ["Completed", overview.completed_responses ?? 0],
+      ["Started", overview.total_responses ?? 0],
     ]
     const overview_ws = XLSX.utils.aoa_to_sheet(overview_ws_data)
     XLSX.utils.book_append_sheet(workbook, overview_ws, "Overview")
