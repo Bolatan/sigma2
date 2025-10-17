@@ -874,17 +874,17 @@ export async function generateCustomReport(
 
     switch (format) {
       case "pptx":
-        fileContent = await createPptx(reportData, processedSections)
+        fileContent = await createPptx(reportData, sections)
         fileName = `${baseFileName}.pptx`
         mimeType = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
         break
       case "pdf":
-        fileContent = await createPdf(reportData, processedSections)
+        fileContent = await createPdf(reportData, sections)
         fileName = `${baseFileName}.pdf`
         mimeType = "application/pdf"
         break
       case "excel":
-        fileContent = await createExcel(reportData, processedSections)
+        fileContent = await createExcel(reportData, sections)
         fileName = `${baseFileName}.xlsx`
         mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         break
