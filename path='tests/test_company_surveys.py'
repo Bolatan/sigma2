@@ -1,0 +1,27 @@
+content='''from django.test import TestCase
+from django.urls import reverse
+from ..models import Company, Survey
+from .base import create_user, create_company
+
+class CompanySurveysTest(TestCase):
+    def setUp(self):
+        self.user = create_user()
+        self.company = create_company(name="Test Company")
+
+    def test_no_surveys_for_company(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('company_detail', args=[self.company.id]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "No surveys assigned.")
+
+    def test_surveys_are_displayed_for_company(self):
+        survey1 = Survey.objects.create(name="Survey 1")
+        survey2 = Survey.objects.create(name="Survey 2")
+        self.company.surveys.add(survey1, survey2)
+
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('company_detail', args=[self.company.id]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Survey 1")
+        self.assertContains(response, "Survey 2")
+'''
