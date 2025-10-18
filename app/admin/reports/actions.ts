@@ -2,8 +2,6 @@
 
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { logUserAction } from "@/lib/server/audit-log"
-import jsPDF from "jspdf"
-import autoTable from "jspdf-autotable"
 import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
@@ -11,14 +9,6 @@ import puppeteer from "puppeteer"
 import { cookies } from "next/headers"
 const { htmlToText } = require("html-to-text")
 
-const QUALITATIVE_QUESTION_TYPES = [
-  "text_short",
-  "text_long",
-  "email",
-  "picture_upload",
-  "video_upload",
-  "audio_recording",
-]
 
 // #region --- TYPE DEFINITIONS ---
 
@@ -162,527 +152,83 @@ async function createReportRecord(
 
 // #endregion --- DATA FETCHING & RECORDING ---
 
-// #region --- PPTX GENERATION ---
 
-function addPptxTitleSlide(pptx: pptxgen, data: ReportData) {
-  const slide = pptx.addSlide({ masterName: "MASTER_SLIDE" })
-  const overview = data.study_overview
+// #region --- NEW HTML to FILE CONVERSION ---
 
-  slide.addText(overview?.project_name || "Survey Report", {
-    x: 0.5,
-    y: 0.2,
-    w: "90%",
-    align: "center",
-    fontSize: 24,
-    bold: true,
-  })
-  slide.addText("Survey Results & Analytics", {
-    x: 0.5,
-    y: 0.6,
-    w: "90%",
-    align: "center",
-    fontSize: 14,
-    color: "666666",
-  })
+async function createPdfFromHtml(url: string): Promise<Buffer> {
+  const browser = await puppeteer.launch({ args: ['--no-sandbox', '--disable-setuid-sandbox'] });
+  const page = await browser.newPage();
+  await page.goto(url, { waitUntil: 'networkidle0' });
+  // Wait for recharts animations to finish
+  await page.waitForTimeout(1000);
+  const pdfBuffer = await page.pdf({
+    format: 'A4',
+    printBackground: true,
+    margin: { top: '20px', right: '20px', bottom: '20px', left: '20px' }
+  });
+  await browser.close();
+  return pdfBuffer;
+}
 
-  if (overview) {
-    // Summary Cards
-    const cardData = [
-      { title: "Total Responses", value: (overview.total_responses ?? 0).toString(), color: "3B82F6" },
-      { title: "Completion Rate", value: `${Math.round(overview.completion_rate || 0)}%`, color: "EF4444" },
-      { title: "Questions", value: (overview.total_questions ?? 0).toString(), color: "F97316" },
-      {
-        title: "Status",
-        value: (overview.status ?? "").charAt(0).toUpperCase() + (overview.status ?? "").slice(1),
-        color: "22C55E"
-      },
-    ]
-    const cardW = 2.2
-    let cardX = 0.5
-    cardData.forEach(card => {
-      slide.addShape(pptx.ShapeType.rect, {
-        x: cardX, y: 1.2, w: cardW, h: 1,
-        fill: { color: "FFFFFF" },
-        line: { color: "E5E7EB", width: 1 },
-      })
-      slide.addShape(pptx.ShapeType.rect, {
-        x: cardX, y: 1.2, w: 0.1, h: 1,
-        fill: { color: card.color },
-        line: { color: card.color }
-      })
-      slide.addText(card.title, { x: cardX + 0.2, y: 1.4, w: cardW - 0.3, fontSize: 10, color: "666666" })
-      slide.addText(card.value, {
-        x: cardX + 0.2, y: 1.7, w: cardW - 0.3, fontSize: 18, bold: true, color: card.color
-      })
-      cardX += cardW + 0.2
-    })
+async function createPptxFromHtml(url: string, surveyTitle: string): Promise<Blob> {
+  const browser = await puppeteer.launch({ args: ['--no-sandbox', '--disable-setuid-sandbox'] });
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 720 });
+  await page.goto(url, { waitUntil: 'networkidle0' });
+  await page.waitForTimeout(1000); // Wait for animations
 
-    // Response Progress
-    slide.addText("Response Progress", { x: 0.5, y: 2.8, fontSize: 14, bold: true })
-    slide.addText("Survey completion overview", { x: 0.5, y: 3.1, fontSize: 10, color: "666666" })
-    slide.addText(`Completion Rate: ${Math.round(overview.completion_rate || 0)}%`, { x: 0.5, y: 3.5, fontSize: 10 })
+  const pptx = new pptxgen();
+  pptx.layout = "LAYOUT_16x9";
 
-    // Progress Bar
-    slide.addShape(pptx.ShapeType.rect, { x: 0.5, y: 3.8, w: 9, h: 0.2, fill: { color: "E5E7EB" } })
-    slide.addShape(pptx.ShapeType.rect, {
-      x: 0.5,
-      y: 3.8,
-      w: 9 * (overview.completion_rate / 100),
-      h: 0.2,
-      fill: { color: "3B82F6" }
-    })
+  // --- Title Slide ---
+  const titleSlide = pptx.addSlide();
+  titleSlide.addText(surveyTitle, { x: 0.5, y: 2.5, w: '90%', align: 'center', fontSize: 32, bold: true });
+  titleSlide.addText("Survey Results & Analytics", { x: 0.5, y: 3.2, w: '90%', align: 'center', fontSize: 18, color: '666666' });
 
-    slide.addText(`Completed: ${overview.completed_responses}`, { x: 0.5, y: 4.2, fontSize: 10 })
-    slide.addText(`Started: ${overview.total_responses}`, { x: 3.5, y: 4.2, fontSize: 10 })
+
+  // --- Screenshot of the entire report body ---
+  const reportBody = await page.$('#report-content');
+  if (!reportBody) {
+      throw new Error("Could not find report content element for screenshot.");
   }
-}
+  const overviewImageBuffer = await reportBody.screenshot({ type: 'png' });
 
-function addPptxSectionSlides(pptx: pptxgen, title: string, questions: QuestionData[]) {
-  const titleSlide = pptx.addSlide()
-  titleSlide.addText(title || "Section", { x: 0.5, y: 2.5, fontSize: 36, bold: true, w: "90%", align: "center" })
 
-  questions.forEach((q) => {
-    const questionSlide = pptx.addSlide()
-    // Ensure question text is not null
-    questionSlide.addText(q.question || "No question text", { x: 0.5, y: 0.3, fontSize: 18, bold: true, w: "90%" })
+  // --- Add overview screenshot to a slide ---
+  const overviewSlide = pptx.addSlide();
+  overviewSlide.addText("Complete Report Overview", { x: 0.5, y: 0.2, w: '90%', fontSize: 24, bold: true });
+  overviewSlide.addImage({
+      data: `data:image/png;base64,${overviewImageBuffer.toString('base64')}`,
+      x: 0.5, y: 0.8, w: '90%', h: '80%',
+  });
 
-    if (!q.answers || q.answers.length === 0) {
-      questionSlide.addText("No responses for this question.", { x: 0.5, y: 1.0, fontSize: 12 })
-      return
-    }
 
-    const isQuantitative = q.answers[0] && typeof q.answers[0].count !== "undefined"
+  // --- Add individual question slides ---
+  const questionCards = await page.$$('.question-card');
+  for (let i = 0; i < questionCards.length; i++) {
+      const card = questionCards[i];
+      const imageBuffer = await card.screenshot({ type: 'png' });
+      const slide = pptx.addSlide();
+      const questionTitleElement = await card.$('.text-lg');
+      const questionTitle = questionTitleElement ? await page.evaluate(el => el.textContent, questionTitleElement) : `Question ${i + 1}`;
 
-    if (isQuantitative) {
-      // Ensure answer text is not null
-      const tableBody = q.answers.map((ans) => [ans.answer || "", ans.count, `${ans.percentage}%`])
-      questionSlide.addTable([["Answer", "Count", "Percentage"], ...tableBody], {
-        x: 0.5,
-        y: 1.0,
-        w: 9.0,
-        fontSize: 12,
-        border: { type: "solid", pt: 1 },
-        autoPage: true,
-        rowH: 0.4,
-        colW: [6, 1.5, 1.5],
-      })
-    } else {
-      // Qualitative data
-      // Ensure answer text is not null
-      const tableBody = q.answers.map((ans: any) => [(ans.respondent_id || "N/A").substring(0, 8), ans.answer || "No Answer"])
-      questionSlide.addTable([["Respondent ID", "Response"], ...tableBody], {
-        x: 0.5,
-        y: 1.0,
-        w: 9.0,
-        fontSize: 10,
-        border: { type: "solid", pt: 1 },
-        autoPage: true,
-        rowH: 0.4,
-        colW: [2, 7],
-      })
-    }
-  })
-}
-
-function addPptxContentSlide(pptx: pptxgen, title: string, content: string) {
-  const slide = pptx.addSlide()
-  slide.addText(title, { x: 0.5, y: 0.3, fontSize: 24, bold: true, w: "90%" })
-  const plainText = content ? htmlToText(content) : ""
-  slide.addText(plainText, { x: 0.5, y: 1.0, fontSize: 12, w: "90%", h: "75%", align: "left" })
-}
-
-function addPptxQuestionAnalysis(pptx: pptxgen, title: string, questions: QuestionAnalysisData[]) {
-  const titleSlide = pptx.addSlide({ masterName: "MASTER_SLIDE" })
-  titleSlide.addText("Question Analysis", {
-    x: 0, y: 2.5, w: "100%", align: "center", fontSize: 32, bold: true
-  })
-
-  questions.forEach((q) => {
-    const slide = pptx.addSlide({ masterName: "MASTER_SLIDE" })
-
-    // Card background
-    slide.addShape(pptx.ShapeType.rect, {
-      x: 0.25, y: 0.25, w: 9.5, h: 5.0,
-      fill: { color: "FFFFFF" },
-      line: { color: "E5E7EB", width: 1 }
-    })
-
-    // Question Text
-    slide.addText(`Q${q.order_index + 1}: ${q.question_text}`, {
-      x: 0.5, y: 0.5, w: 8.5,
-      fontSize: 16, bold: true
-    })
-
-    // Badges
-    const questionType = q.question_type.replace(/_/g, " ")
-    const responsesText = `${q.responses_count} responses`
-    slide.addText(
-      [
-        { text: questionType, options: { backgroundColor: "F3F4F6", color: "334155" } },
-        { text: " ", options: {} },
-        { text: responsesText, options: { backgroundColor: "E5E7EB", color: "334155" } },
-      ],
-      { x: 0.5, y: 1.2, w: 8.5, fontSize: 8, }
-    )
-
-    if (q.responses_count === 0) {
-      slide.addText("No responses for this question.", { x: 0.5, y: 2.0, fontSize: 12, color: "666666" })
-      return
-    }
-
-    const isQualitative = QUALITATIVE_QUESTION_TYPES.includes(q.question_type)
-
-    if (isQualitative) {
-      if (q.individual_responses && q.individual_responses.length > 0) {
-        slide.addText("Individual Responses", { x: 5.5, y: 1.8, w: 4, fontSize: 12, bold: true })
-        const tableBody = q.individual_responses.map(res => [res.answer || "No response"])
-        slide.addTable(tableBody, {
-          x: 5.5, y: 2.1, w: 4.0,
-          colW: [4],
-          border: { type: "solid", pt: 1, color: "E5E7EB" },
-          autoPage: true,
-          rowH: 0.3,
-          fontSize: 9,
-        })
-      }
-    } else {
-      if (q.answer_data && q.answer_data.length > 0) {
-        // Bar Chart
-        slide.addText("Response Distribution", { x: 0.5, y: 1.8, w: 4.5, fontSize: 12, bold: true })
-        const chartData = q.answer_data.map(ans => ({
-          name: ans.answer || "",
-          value: ans.count || 0,
-        }))
-        slide.addChart(pptx.ChartType.bar, chartData, {
-          x: 0.5, y: 2.1, w: 4.5, h: 3.0,
-          barDir: 'bar',
-          showLegend: false,
-          showValue: true,
-          valueFontSize: 10,
-          catAxisLabelFontSize: 10,
-        })
-
-        // Breakdown Table
-        slide.addText("Response Breakdown", { x: 5.5, y: 1.8, w: 4, fontSize: 12, bold: true })
-        const tableBody = q.answer_data.map(ans => [ans.answer || "", ans.count, `${ans.percentage}%`])
-        slide.addTable([["Answer", "Count", "%"], ...tableBody], {
-          x: 5.5, y: 2.1, w: 4.0,
-          colW: [2.5, 0.7, 0.8],
-          border: { type: "solid", pt: 1, color: "E5E7EB" },
-          autoPage: true,
-          rowH: 0.3,
-          fontSize: 9,
-        })
-      }
-    }
-  })
-}
-
-async function createPptx(data: ReportData, sections: string[]): Promise<Blob> {
-  const pptx = new pptxgen()
-  pptx.layout = "LAYOUT_WIDE"
-  const logoBase64 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAACQBAMAAAAVTaiiAAAAMFBMVEUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABaPxwLAAAAD3RSTlMA3yCAQMAQ759gUDBwkK/koHcMAAABqElEQVR42u3YvUozURAG4Dcnuvoln3w/hSAWuxaCnQFFywRsBYM34IIXoChY2ETtBMGAjY2od2DuwMLCW/AqdP3HwvFEg6ybbUSYAX0fmOY0Oww77J4XREREREREREREREREXxOcX8Sw1BIZhiHXEHmIYKdfvDrs9Im3DDt/xLvCJ3y3CQyItwE7LhRJIhgaEZmHqZkzGCo14fWcwErhMQLcwiCsVKUCFOUGRgJJ4IUJrIw9wZsz3IMavDJ+qmIFHYunsDCeHOFVOVyBhV3pNNAjdzDgwkd0XCYxDBTfBz8yBRMxLAXWzfRvIWW0Dm2H0sS7UuMW2sL0hcQ11Pcg2L1BSvU5grJSHSm9NfwwLkZGEEFTYQgZx4PQVJUjfPBL98/QSZK3loqmn5AxtwpNromM3xH0zE4ix8wklIyK/EeXVvtUhQvbyVReXqXzQegkU7mnFWgoiLeWGxf9hYK3R11jbyJK17heXtUn3j0WpJauJb0JDIhXzzbQq5dXtd93qWHz34cqi15e1RJZR5djxdz6YCdGF7e/HYOIiIiIiIiIiIiIiOjzXgA1X7Msl1OuJQAAAABJRU5ErkJggg=="
-
-  // Master slide branding
-  pptx.defineSlideMaster({
-    title: "MASTER_SLIDE",
-    background: { color: "FFFFFF" },
-    objects: [{ image: { data: logoBase64, x: "90%", y: "90%", w: "8%", h: "8%" } }],
-  })
-
-  if (data.study_overview) {
-    addPptxTitleSlide(pptx, data)
+      slide.addText(questionTitle || `Question ${i + 1}`, { x: 0.5, y: 0.2, w: '90%', fontSize: 18, bold: true });
+      slide.addImage({
+          data: `data:image/png;base64,${imageBuffer.toString('base64')}`,
+          x: 1, y: 1, w: '80%', h: '80%',
+      });
   }
 
-  for (const sectionKey of sections) {
-    if (sectionKey === 'study_overview') continue; // Skip study_overview as it's handled by the title slide
-    const sectionData = data[sectionKey]
-    if (!sectionData) continue
 
-    const title = sectionTitleMap[sectionKey as keyof typeof sectionTitleMap] || "Unnamed Section"
-
-    if (sectionKey === "executive_summary" || sectionKey === "recommendations") {
-      if (typeof sectionData === "string" && sectionData.trim() !== "") {
-        addPptxContentSlide(pptx, title, sectionData)
-      }
-    } else if (sectionKey === "question_analysis" && Array.isArray(sectionData)) {
-      addPptxQuestionAnalysis(pptx, title, sectionData as QuestionAnalysisData[])
-    } else if (sectionKey === "respondent_profile" && Array.isArray(sectionData)) {
-      addPptxSectionSlides(pptx, title, sectionData as RespondentProfileData[])
-    } else if (Array.isArray(sectionData)) {
-      addPptxSectionSlides(pptx, title, sectionData as QuestionData[])
-    }
-  }
-
-  return pptx.write("blob")
+  await browser.close();
+  return pptx.write('blob');
 }
 
-// #endregion --- PPTX GENERATION ---
 
-// #region --- PDF GENERATION ---
+// #endregion --- NEW HTML to FILE CONVERSION ---
 
-function addPdfTitlePage(doc: jsPDF, data: ReportData) {
-  const overview = data.study_overview
-  doc.setFontSize(22)
-  doc.text(overview?.project_name || "Survey Report", 105, 20, { align: "center" })
-  doc.setFontSize(12)
-  doc.text("Survey Results & Analytics", 105, 30, { align: "center" })
 
-  if (overview) {
-    // Summary Cards
-    const cardData = [
-      { title: "Total Responses", value: (overview.total_responses ?? 0).toString(), color: [59, 130, 246] },
-      { title: "Completion Rate", value: `${Math.round(overview.completion_rate || 0)}%`, color: [239, 68, 68] },
-      { title: "Questions", value: (overview.total_questions ?? 0).toString(), color: [249, 115, 22] },
-      {
-        title: "Status",
-        value: (overview.status ?? "").charAt(0).toUpperCase() + (overview.status ?? "").slice(1),
-        color: [34, 197, 94]
-      },
-    ]
-
-    const cardWidth = 45
-    const cardHeight = 20
-    const startX = 14
-    let currentX = startX
-
-    cardData.forEach(card => {
-      doc.setDrawColor(card.color[0], card.color[1], card.color[2])
-      doc.setLineWidth(1.5)
-      doc.line(currentX, 45, currentX, 45 + cardHeight) // Vertical colored line
-
-      doc.setDrawColor(229, 231, 235) // border color
-      doc.setLineWidth(0.5)
-      doc.rect(currentX, 45, cardWidth, cardHeight) // Card border
-
-      doc.setFontSize(10)
-      doc.setTextColor(100)
-      doc.text(card.title, currentX + 5, 52)
-      doc.setFontSize(16)
-      doc.setTextColor(card.color[0], card.color[1], card.color[2])
-      doc.text(card.value, currentX + 5, 60)
-      currentX += cardWidth + 5
-    })
-    doc.setTextColor(0) // Reset text color
-
-    // Response Progress Section
-    const progressY = 80
-    doc.setFontSize(14)
-    doc.text("Response Progress", startX, progressY)
-    doc.setFontSize(10)
-    doc.text("Survey completion overview", startX, progressY + 5)
-
-    const progressBarWidth = 182
-    const completionText = `Completion Rate: ${Math.round(overview.completion_rate || 0)}%`
-    doc.text(completionText, startX, progressY + 15)
-
-    doc.setFillColor(229, 231, 235) // bg-secondary
-    doc.rect(startX, progressY + 18, progressBarWidth, 4, "F")
-    doc.setFillColor(59, 130, 246) // bg-primary
-    doc.rect(startX, progressY + 18, progressBarWidth * (overview.completion_rate / 100), 4, "F")
-
-    doc.text(`Completed: ${overview.completed_responses}`, startX, progressY + 28)
-    doc.text(`Started: ${overview.total_responses}`, startX + 50, progressY + 28)
-  }
-}
-
-function addPdfSection(doc: jsPDF, title: string, questions: QuestionData[]) {
-  doc.addPage()
-  doc.setFontSize(18)
-  doc.text(title || "Section", 14, 22)
-  let y = 35
-
-  questions.forEach((q) => {
-    if (y > 250) {
-      doc.addPage()
-      y = 22
-    }
-    doc.setFontSize(14)
-    // Ensure question text is not null
-    doc.text(q.question || "No question text", 14, y, { maxWidth: 180 })
-    y += 8
-
-    if (!q.answers || q.answers.length === 0) {
-      doc.setFontSize(10)
-      doc.text("(No responses for this question)", 14, y)
-      y += 15
-      return // continue to next question
-    }
-
-    const isQuantitative = q.answers[0] && typeof q.answers[0].count !== "undefined"
-
-    if (isQuantitative) {
-      // Ensure answer text is not null
-      const tableBody = q.answers.map((ans) => [ans.answer || "", ans.count, `${ans.percentage}%`])
-      autoTable(doc, {
-        startY: y,
-        head: [["Answer", "Count", "Percentage"]],
-        body: tableBody,
-        theme: "striped",
-        headStyles: { fillColor: [41, 128, 185] },
-      })
-      y = (doc as any).lastAutoTable.finalY + 15
-    } else {
-      // Qualitative data
-      // Ensure answer text is not null
-      const tableBody = q.answers.map((ans: any) => [(ans.respondent_id || "N/A").substring(0, 8), ans.answer || "No Answer"])
-      autoTable(doc, {
-        startY: y,
-        head: [["Respondent ID", "Response"]],
-        body: tableBody,
-        theme: "striped",
-        headStyles: { fillColor: [41, 128, 185] },
-        columnStyles: { 0: { cellWidth: 25 }, 1: { cellWidth: "auto" } },
-      })
-      y = (doc as any).lastAutoTable.finalY + 15
-    }
-  })
-}
-
-function addPdfContentSection(doc: jsPDF, title: string, content: string) {
-  doc.addPage()
-  doc.setFontSize(18)
-  doc.text(title, 14, 22)
-  doc.setFontSize(12)
-  const plainText = content ? htmlToText(content, {
-    wordwrap: 180,
-  }) : ""
-  const splitContent = doc.splitTextToSize(plainText, 180)
-  doc.text(splitContent, 14, 35)
-}
-
-function addPdfQuestionAnalysis(doc: jsPDF, title: string, questions: QuestionAnalysisData[]) {
-  doc.addPage()
-  doc.setFontSize(16)
-  doc.text("Question Analysis", 14, 22)
-  let y = 35
-  const cardStartX = 14
-  const cardWidth = 182
-
-  questions.forEach((q) => {
-    const questionText = `Q${q.order_index + 1}: ${q.question_text}`
-    const questionType = q.question_type.replace(/_/g, " ")
-    const responsesText = `${q.responses_count} responses`
-
-    const questionTextLines = doc.splitTextToSize(questionText, cardWidth - 10)
-    const cardHeight = 25 + (questionTextLines.length * 5) + (q.responses_count > 0 ? 50 : 10) // Estimate height
-
-    if (y + cardHeight > 280) {
-      doc.addPage()
-      y = 22
-    }
-
-    // Card border
-    doc.setDrawColor(229, 231, 235)
-    doc.setLineWidth(0.5)
-    doc.rect(cardStartX, y, cardWidth, cardHeight, "S")
-
-    let contentY = y + 8
-
-    // Question Text
-    doc.setFontSize(12)
-    doc.setTextColor(0)
-    doc.text(questionTextLines, cardStartX + 5, contentY)
-    contentY += questionTextLines.length * 5 + 2
-
-    // Badges (Question Type & Responses)
-    doc.setFontSize(8)
-    doc.setTextColor(51, 65, 85) // text-foreground
-    doc.setFillColor(243, 244, 246) // bg-accent
-    const typeWidth = doc.getTextWidth(questionType) + 4
-    doc.rect(cardStartX + 5, contentY, typeWidth, 5, "F")
-    doc.text(questionType, cardStartX + 7, contentY + 3.5)
-
-    doc.setFillColor(229, 231, 235) // bg-secondary
-    const respWidth = doc.getTextWidth(responsesText) + 4
-    doc.rect(cardStartX + 10 + typeWidth, contentY, respWidth, 5, "F")
-    doc.text(responsesText, cardStartX + 12 + typeWidth, contentY + 3.5)
-    contentY += 10
-
-    if (q.responses_count === 0) {
-      doc.setFontSize(10)
-      doc.setTextColor(100)
-      doc.text("(No responses for this question)", cardStartX + 5, contentY)
-      y += cardHeight + 10
-      return
-    }
-
-    const isQualitative = QUALITATIVE_QUESTION_TYPES.includes(q.question_type)
-
-    if (isQualitative) {
-      if (q.individual_responses && q.individual_responses.length > 0) {
-        const tableBody = q.individual_responses.map(res => [res.answer || "No response"])
-        autoTable(doc, {
-          startY: contentY,
-          head: [["Response"]],
-          body: tableBody,
-          theme: "grid",
-          margin: { left: cardStartX + 5 },
-          tableWidth: cardWidth - 10,
-          styles: { fontSize: 9, cellPadding: 2 },
-          headStyles: { fillColor: [243, 244, 246], textColor: 0, fontStyle: 'bold' },
-        })
-        const finalY = (doc as any).lastAutoTable.finalY
-        doc.setDrawColor(229, 231, 235)
-        doc.setLineWidth(0.5)
-        doc.rect(cardStartX, y, cardWidth, finalY - y + 10, "S") // Redraw card with correct height
-        y = finalY + 20
-      }
-    } else {
-      if (q.answer_data && q.answer_data.length > 0) {
-        const tableBody = q.answer_data.map(ans => [ans.answer || "", ans.count, `${ans.percentage}%`])
-        autoTable(doc, {
-          startY: contentY,
-          head: [["Answer", "Count", "Percentage"]],
-          body: tableBody,
-          theme: "grid",
-          margin: { left: cardStartX + 5 },
-          tableWidth: cardWidth - 10,
-          styles: { fontSize: 9, cellPadding: 2 },
-          headStyles: { fillColor: [243, 244, 246], textColor: 0, fontStyle: 'bold' },
-        })
-        const finalY = (doc as any).lastAutoTable.finalY
-        doc.setDrawColor(229, 231, 235)
-        doc.setLineWidth(0.5)
-        doc.rect(cardStartX, y, cardWidth, finalY - y + 10, "S") // Redraw card with correct height
-        y = finalY + 20
-      }
-    }
-  })
-}
-
-async function createPdf(data: ReportData, sections: string[]): Promise<Blob> {
-  const doc = new jsPDF()
-  if (data.study_overview) {
-    addPdfTitlePage(doc, data)
-  }
-
-  for (const sectionKey of sections) {
-    if (sectionKey === 'study_overview') continue; // Skip study_overview as it's handled by the title page
-    const sectionData = data[sectionKey]
-    if (!sectionData) continue
-
-    const title = sectionTitleMap[sectionKey as keyof typeof sectionTitleMap] || "Unnamed Section"
-
-    if (typeof sectionData === "string") {
-      if (sectionData.trim() !== "") {
-        addPdfContentSection(doc, title, sectionData)
-      }
-    } else if (sectionKey === "question_analysis" && Array.isArray(sectionData)) {
-      addPdfQuestionAnalysis(doc, title, sectionData as QuestionAnalysisData[])
-    } else if (sectionKey === "respondent_profile" && Array.isArray(sectionData)) {
-      addPdfSection(doc, title, sectionData as RespondentProfileData[])
-    } else if (Array.isArray(sectionData)) {
-      addPdfSection(doc, title, sectionData as QuestionData[])
-    }
-  }
-
-  return doc.output("blob")
-}
-
-// #endregion --- PDF GENERATION ---
-
-// #region --- EXCEL GENERATION ---
+// #region --- EXCEL GENERATION (Largely Unchanged) ---
 
 function addExcelSheet(workbook: XLSX.WorkBook, sheetName: string, questions: QuestionData[]) {
   let worksheet_data: any[] = [];
@@ -725,7 +271,14 @@ function addExcelQuestionAnalysisSheet(workbook: XLSX.WorkBook, sheetName: strin
     worksheet_data.push([`Type: ${q.question_type.replace(/_/g, " ")}`, `Responses: ${q.responses_count}`])
     worksheet_data.push([]) // Spacer for table
 
-    const isQualitative = QUALITATIVE_QUESTION_TYPES.includes(q.question_type)
+    const isQualitative = [
+        "text_short",
+        "text_long",
+        "email",
+        "picture_upload",
+        "video_upload",
+        "audio_recording",
+      ].includes(q.question_type)
 
     if (q.responses_count === 0) {
       worksheet_data.push(["No responses for this question."])
@@ -907,61 +460,45 @@ export async function generateCustomReport(
       throw new Error("Failed to create Supabase service client. Check environment variables.");
     }
 
-    // Always fetch study_overview and question_analysis for the new report format
-    const requiredSections = ["study_overview", "question_analysis"]
-    const requestedSections = sections.filter(s => !requiredSections.includes(s))
-    const sectionsToFetch = [...new Set([...requiredSections, ...requestedSections])]
+    const { data: survey, error: surveyError } = await supabase
+        .from('surveys')
+        .select('title, project_name')
+        .eq('id', surveyId)
+        .single();
 
-    const reportData: ReportData = await getCustomReportData(supabase, surveyId, sectionsToFetch)
-
-    // Overwrite fetched data with editable content where provided
-    sections.forEach(sectionKey => {
-      if (editableContent[sectionKey]) {
-        try {
-          // Try to parse the content as JSON. If it works, it's structured data.
-          const parsedContent = JSON.parse(editableContent[sectionKey] as string);
-          reportData[sectionKey] = parsedContent;
-        } catch (e) {
-          // If parsing fails, treat it as plain text (for executive_summary, etc.)
-          reportData[sectionKey] = editableContent[sectionKey];
-        }
-      }
-    });
-
-    const hasData = Object.values(reportData).some(value => {
-        if (Array.isArray(value)) return value.length > 0;
-        if (typeof value === 'object' && value !== null) return Object.keys(value).length > 0;
-        return value !== undefined && value !== null && value !== '';
-    });
-
-    if (!hasData) {
-      return { error: "No response data available to generate this report." }
+    if (surveyError) {
+        throw new Error(`Failed to fetch survey title: ${surveyError.message}`);
     }
 
+    const reportTitle = survey.project_name || survey.title;
+    const baseFileName = `${reportTitle.replace(/ /g, "_")}_Report`;
 
-    let fileContent: string | Blob
+    // The URL for our new API route
+    const reportUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/report/${surveyId}`;
+
+    let fileContent: string | Buffer
     let fileName: string
     let mimeType: string
 
-    const baseFileName = `${reportData.study_overview?.project_name?.replace(/ /g, "_") || "Survey"}_Report`
-
     switch (format) {
       case "pptx":
-        fileContent = await createPptx(reportData, sections)
+        const pptxBlob = await createPptxFromHtml(reportUrl, reportTitle);
+        fileContent = Buffer.from(await pptxBlob.arrayBuffer());
         fileName = `${baseFileName}.pptx`
         mimeType = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
         break
       case "pdf":
-        fileContent = await createPdf(reportData, sections)
+        fileContent = await createPdfFromHtml(reportUrl);
         fileName = `${baseFileName}.pdf`
         mimeType = "application/pdf"
         break
       case "excel":
-        const cookieStore = cookies()
-        const authCookie = cookieStore
-          .getAll()
-          .find((c) => c.name.startsWith("sb-") && c.name.endsWith("-auth-token"))
-        fileContent = await createExcel(surveyId, authCookie)
+        // Excel generation still uses the old data-driven method
+        const reportData = await getCustomReportData(supabase, surveyId, sections);
+        if (Object.keys(reportData).length === 0) {
+            return { error: "No response data available for this Excel report." };
+        }
+        fileContent = await createExcel(reportData, sections)
         fileName = `${baseFileName}.xlsx`
         mimeType =
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -982,17 +519,16 @@ export async function generateCustomReport(
       sections,
     })
 
-    if (fileContent instanceof Blob) {
-      const buffer = Buffer.from(await fileContent.arrayBuffer())
+    if (fileContent instanceof Buffer) {
       return {
-        fileContent: buffer.toString("base64"),
+        fileContent: fileContent.toString("base64"),
         fileName,
         mimeType,
       }
     }
 
     return {
-      fileContent: fileContent,
+      fileContent: fileContent, // This is for Excel (base64 string)
       fileName,
       mimeType,
     }
