@@ -7,6 +7,8 @@ import autoTable from "jspdf-autotable"
 import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
+import puppeteer from "puppeteer"
+import { cookies } from "next/headers"
 const { htmlToText } = require("html-to-text")
 
 const QUALITATIVE_QUESTION_TYPES = [
@@ -748,54 +750,125 @@ function addExcelQuestionAnalysisSheet(workbook: XLSX.WorkBook, sheetName: strin
 }
 
 
-async function createExcel(data: ReportData, sections: string[]): Promise<string> {
-  const workbook = XLSX.utils.book_new()
+async function createExcel(
+  surveyId: string,
+  cookie: { name: string; value: string } | undefined
+): Promise<string> {
+  let browser;
+  try {
+    browser = await puppeteer.launch({
+      headless: true,
+      args: ["--no-sandbox", "--disable-setuid-sandbox"],
+    });
+    const page = await browser.newPage();
 
-  // Overview Sheet
-  if (data.study_overview) {
-    const overview = data.study_overview
+    if (cookie) {
+      await page.setCookie(cookie);
+    }
+
+    const url = `${process.env.NEXT_PUBLIC_APP_URL}/surveys/${surveyId}/results`;
+    await page.goto(url, { waitUntil: "networkidle0" });
+
+    const scrapedData = await page.evaluate(() => {
+      const overview: any = {};
+      const overviewCards = document.querySelectorAll(".max-w-6xl .grid.grid-cols-1.md\\:grid-cols-4.gap-6 .card");
+      overviewCards.forEach(card => {
+        const title = (card.querySelector('.card-title') as HTMLElement)?.innerText;
+        const value = (card.querySelector('.text-2xl') as HTMLElement)?.innerText;
+        if (title) {
+          overview[title.replace(/\s/g, '')] = value;
+        }
+      });
+       const progressElement = document.querySelector('.max-w-6xl .flex.justify-between.text-sm span:last-child');
+        if (progressElement) {
+            overview['CompletionRate'] = (progressElement as HTMLElement).innerText;
+        }
+
+      const questions: any[] = [];
+      document.querySelectorAll('.max-w-6xl .space-y-6 .card').forEach(card => {
+        const questionTitle = (card.querySelector('.card-title.text-lg') as HTMLElement)?.innerText;
+        if (questionTitle) {
+          const question = {
+            title: questionTitle,
+            type: (card.querySelector('.badge.variant-outline') as HTMLElement)?.innerText,
+            responses: (card.querySelector('.badge.variant-secondary') as HTMLElement)?.innerText,
+            data: [] as any[],
+          };
+
+          card.querySelectorAll('.grid.grid-cols-1.lg\\:grid-cols-2 .space-y-3 .flex.items-center.justify-between').forEach(row => {
+            const answer = (row.querySelector('.text-sm.truncate') as HTMLElement)?.innerText;
+            const count = (row.querySelector('.font-medium') as HTMLElement)?.innerText;
+            const percentage = (row.querySelector('.badge.variant-outline') as HTMLElement)?.innerText;
+            question.data.push({ answer, count, percentage });
+          });
+
+          if(question.data.length === 0){
+             card.querySelectorAll('.space-y-3.max-h-96 .p-3.bg-muted\\/50.rounded-lg').forEach(row => {
+                const response = (row.querySelector('p') as HTMLElement)?.innerText || (row.querySelector('img') as HTMLImageElement)?.src;
+                question.data.push({ response });
+             });
+          }
+
+
+          questions.push(question);
+        }
+      });
+
+      return { overview, questions };
+    });
+
+    const workbook = XLSX.utils.book_new();
+
+    // Overview Sheet
     const overview_ws_data = [
       ["Survey Report"],
-      [overview.project_name],
-      ["Survey Results & Analytics"],
-      [], // Spacer
-      ["Total Responses", "Completion Rate", "Questions", "Status"],
-      [
-        overview.total_responses ?? 0,
-        `${Math.round(overview.completion_rate || 0)}%`,
-        overview.total_questions ?? 0,
-        (overview.status ?? "").charAt(0).toUpperCase() + (overview.status ?? "").slice(1),
-      ],
-      [], // Spacer
-      ["Response Progress"],
-      ["Completion Rate", `${Math.round(overview.completion_rate || 0)}%`],
-      ["Completed", overview.completed_responses ?? 0],
-      ["Started", overview.total_responses ?? 0],
-    ]
-    const overview_ws = XLSX.utils.aoa_to_sheet(overview_ws_data)
-    XLSX.utils.book_append_sheet(workbook, overview_ws, "Overview")
-  }
+      [],
+      ["Overview"],
+      ["Total Responses", scrapedData.overview.TotalResponses],
+      ["Completion Rate", scrapedData.overview.CompletionRate],
+      ["Questions", scrapedData.overview.Questions],
+    ];
+    const overview_ws = XLSX.utils.aoa_to_sheet(overview_ws_data);
+    XLSX.utils.book_append_sheet(workbook, overview_ws, "Overview");
 
-  // Data Sheets
-  for (const sectionKey of sections) {
-    if (sectionKey === 'study_overview') continue; // Skip study_overview as it's already handled
-    const sectionData = data[sectionKey]
-    if (!sectionData) continue
+    // Question Analysis Sheet
+    const question_ws_data: any[][] = [
+      ["Question Analysis"],
+      [],
+    ];
 
-    const title = sectionTitleMap[sectionKey as keyof typeof sectionTitleMap] || "Unnamed Section"
-
-    if (sectionKey === "executive_summary" || sectionKey === "recommendations") {
-      if (typeof sectionData === "string" && sectionData.trim() !== "") {
-        addExcelContentSheet(workbook, title, sectionData)
+    scrapedData.questions.forEach(q => {
+      question_ws_data.push([q.title]);
+      question_ws_data.push([`Type: ${q.type}`, `Responses: ${q.responses}`]);
+      if (q.data.length > 0) {
+        if(q.data[0].response){
+            question_ws_data.push(["Response"]);
+            q.data.forEach((d: any) => question_ws_data.push([d.response]));
+        } else {
+            question_ws_data.push(["Answer", "Count", "Percentage"]);
+            q.data.forEach((d: any) => question_ws_data.push([d.answer, d.count, d.percentage]));
+        }
       }
-    } else if (sectionKey === "question_analysis" && Array.isArray(sectionData)) {
-      addExcelQuestionAnalysisSheet(workbook, title, sectionData as QuestionAnalysisData[])
-    } else if (Array.isArray(sectionData)) {
-      addExcelSheet(workbook, title, sectionData as QuestionData[])
+      question_ws_data.push([]);
+    });
+
+    const question_ws = XLSX.utils.aoa_to_sheet(question_ws_data);
+    XLSX.utils.book_append_sheet(workbook, question_ws, "Question Analysis");
+
+    return XLSX.write(workbook, { bookType: "xlsx", type: "base64" });
+
+  } catch (error) {
+    console.error("Error generating Excel report with Puppeteer:", error);
+    throw new Error(
+      `Failed to generate Excel report: ${
+        error instanceof Error ? error.message : "Unknown error"
+      }`
+    );
+  } finally {
+    if (browser) {
+      await browser.close();
     }
   }
-
-  return XLSX.write(workbook, { bookType: "xlsx", type: "base64" })
 }
 
 // #endregion --- EXCEL GENERATION ---
@@ -884,9 +957,14 @@ export async function generateCustomReport(
         mimeType = "application/pdf"
         break
       case "excel":
-        fileContent = await createExcel(reportData, sections)
+        const cookieStore = cookies()
+        const authCookie = cookieStore
+          .getAll()
+          .find((c) => c.name.startsWith("sb-") && c.name.endsWith("-auth-token"))
+        fileContent = await createExcel(surveyId, authCookie)
         fileName = `${baseFileName}.xlsx`
-        mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        mimeType =
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         break
       default:
         return { error: "Unsupported report format." }
