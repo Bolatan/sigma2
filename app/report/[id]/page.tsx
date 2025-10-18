@@ -143,6 +143,6 @@ export default async function ReportPage({ params }: { params: { id: string } })
         completedResponses={processedData.completedResponses}
         completionRate={processedData.completionRate}
         questionResults={processedData.questionResults}
-      />
+      ></SurveyResultsContent>
   )
 }
