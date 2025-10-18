@@ -5,7 +5,7 @@ import { logUserAction } from "@/lib/server/audit-log"
 import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
-import puppeteer from "puppeteer"
+import { chromium } from "playwright"
 import { cookies } from "next/headers"
 const { htmlToText } = require("html-to-text")
 
@@ -156,7 +156,7 @@ async function createReportRecord(
 // #region --- NEW HTML to FILE CONVERSION ---
 
 async function createPdfFromHtml(url: string): Promise<Buffer> {
-  const browser = await puppeteer.launch({ args: ['--no-sandbox', '--disable-setuid-sandbox'] });
+  const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
   await page.goto(url, { waitUntil: 'networkidle0' });
   // Wait for recharts animations to finish
@@ -171,9 +171,9 @@ async function createPdfFromHtml(url: string): Promise<Buffer> {
 }
 
 async function createPptxFromHtml(url: string, surveyTitle: string): Promise<Blob> {
-  const browser = await puppeteer.launch({ args: ['--no-sandbox', '--disable-setuid-sandbox'] });
+  const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
-  await page.setViewport({ width: 1280, height: 720 });
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(url, { waitUntil: 'networkidle0' });
   await page.waitForTimeout(1000); // Wait for animations
 
@@ -204,12 +204,12 @@ async function createPptxFromHtml(url: string, surveyTitle: string): Promise<Blo
 
 
   // --- Add individual question slides ---
-  const questionCards = await page.$$('.question-card');
+  const questionCards = await page.locator('.question-card').all();
   for (let i = 0; i < questionCards.length; i++) {
       const card = questionCards[i];
       const imageBuffer = await card.screenshot({ type: 'png' });
       const slide = pptx.addSlide();
-      const questionTitleElement = await card.$('.text-lg');
+      const questionTitleElement = await card.locator('.text-lg').elementHandle();
       const questionTitle = questionTitleElement ? await page.evaluate(el => el.textContent, questionTitleElement) : `Question ${i + 1}`;
 
       slide.addText(questionTitle || `Question ${i + 1}`, { x: 0.5, y: 0.2, w: '90%', fontSize: 18, bold: true });
@@ -309,14 +309,12 @@ async function createExcel(
 ): Promise<string> {
   let browser;
   try {
-    browser = await puppeteer.launch({
-      headless: true,
-      args: ["--no-sandbox", "--disable-setuid-sandbox"],
-    });
-    const page = await browser.newPage();
+    browser = await chromium.launch({ headless: true });
+    const context = await browser.newContext();
+    const page = await context.newPage();
 
     if (cookie) {
-      await page.setCookie(cookie);
+      await context.addCookies([cookie]);
     }
 
     const url = `${process.env.NEXT_PUBLIC_APP_URL}/surveys/${surveyId}/results`;
@@ -411,7 +409,7 @@ async function createExcel(
     return XLSX.write(workbook, { bookType: "xlsx", type: "base64" });
 
   } catch (error) {
-    console.error("Error generating Excel report with Puppeteer:", error);
+    console.error("Error generating Excel report with Playwright:", error);
     throw new Error(
       `Failed to generate Excel report: ${
         error instanceof Error ? error.message : "Unknown error"
