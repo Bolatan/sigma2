@@ -44,25 +44,47 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
         const responses = { ...submission.responses };
         let allUploadsSuccessful = true;
 
-        // Handle file uploads (if any) before submitting the survey response
         for (const questionId in responses) {
           const answer = responses[questionId]
           if (answer instanceof File || answer instanceof Blob) {
-            const formData = new FormData();
-            const fileName = answer instanceof File ? answer.name : `offline-upload-${questionId}.${answer.type.split("/")[1]}`;
-            formData.append("file", answer, fileName);
-            formData.append("user_id", userId); // Use the repaired userId
-            formData.append("source", "offline-sync");
+            const formData = new FormData()
+            const fileName = answer instanceof File ? answer.name : `offline-upload-${questionId}.${answer.type.split("/")[1]}`
+            formData.append("file", answer, fileName)
+            formData.append("user_id", userId)
+            formData.append("source", "offline-sync")
 
-            const uploadResult = await uploadFile(formData);
-            if (uploadResult.success && uploadResult.file_url) {
-              responses[questionId] = uploadResult.file_url
+            const uploadResult = await uploadFile(formData)
+
+            if (uploadResult.success) {
+              if (uploadResult.presignedUrl && uploadResult.publicUrl) {
+                // Large file: upload directly to storage
+                const presignedUploadResponse = await fetch(uploadResult.presignedUrl, {
+                  method: "PUT",
+                  body: answer,
+                  headers: {
+                    "Content-Type": answer.type,
+                  },
+                })
+
+                if (presignedUploadResponse.ok) {
+                  responses[questionId] = uploadResult.publicUrl
+                } else {
+                  const errorText = await presignedUploadResponse.text()
+                  console.error(`Presigned upload failed for question ${questionId}:`, errorText)
+                  toast.error(`Upload failed for submission #${submission.id}: Presigned upload error`)
+                  allUploadsSuccessful = false
+                  break
+                }
+              } else if (uploadResult.file_url) {
+                // Small file: URL is already in the response
+                responses[questionId] = uploadResult.file_url
+              }
             } else {
               const errorMessage = uploadResult.error || "An unknown error occurred"
-              console.error(`Failed to upload file for question ${questionId}:`, errorMessage)
+              console.error(`Failed to initiate file upload for question ${questionId}:`, errorMessage)
               toast.error(`Upload failed for submission #${submission.id}: ${errorMessage}`)
               allUploadsSuccessful = false
-              break // Exit the loop for this submission
+              break
             }
           }
         }
