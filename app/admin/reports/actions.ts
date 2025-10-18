@@ -5,7 +5,8 @@ import { logUserAction } from "@/lib/server/audit-log"
 import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
-import { chromium } from "@playwright/browser-chromium"
+import { chromium } from "playwright-core"
+import chromiumBrowser from "@playwright/browser-chromium"
 import { cookies } from "next/headers"
 const { htmlToText } = require("html-to-text")
 
@@ -156,7 +157,10 @@ async function createReportRecord(
 // #region --- NEW HTML to FILE CONVERSION ---
 
 async function createPdfFromHtml(url: string): Promise<Buffer> {
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({
+    headless: true,
+    executablePath: chromiumBrowser.executablePath()
+  });
   const page = await browser.newPage();
   await page.goto(url, { waitUntil: 'networkidle0' });
   // Wait for recharts animations to finish
@@ -171,7 +175,10 @@ async function createPdfFromHtml(url: string): Promise<Buffer> {
 }
 
 async function createPptxFromHtml(url: string, surveyTitle: string): Promise<Blob> {
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({
+    headless: true,
+    executablePath: chromiumBrowser.executablePath()
+  });
   const page = await browser.newPage();
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(url, { waitUntil: 'networkidle0' });
@@ -309,7 +316,10 @@ async function createExcel(
 ): Promise<string> {
   let browser;
   try {
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch({
+      headless: true,
+      executablePath: chromiumBrowser.executablePath()
+    });
     const context = await browser.newContext();
     const page = await context.newPage();
 
