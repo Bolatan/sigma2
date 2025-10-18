@@ -5,7 +5,7 @@ import { logUserAction } from "@/lib/server/audit-log"
 import { revalidatePath } from "next/cache"
 
 export async function loginWithPassword(identifier, password) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   try {
     const trimmedIdentifier = identifier.trim()
@@ -74,7 +74,7 @@ export async function loginWithPassword(identifier, password) {
 }
 
 export async function logout() {
-    const supabase = createClient()
+    const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (user) {
         await logUserAction("logout", { user_id: user.id })

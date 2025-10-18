@@ -9,7 +9,7 @@ interface SurveyResultsPageProps {
 export default async function SurveyResultsPage({
   params,
 }: SurveyResultsPageProps) {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: survey, error } = await supabase
     .from("surveys")
     .select(
