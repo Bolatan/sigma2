@@ -6,7 +6,7 @@ import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
 import { chromium } from "playwright-core"
-import chromiumBrowser from "@playwright/browser-chromium"
+const chromiumBrowser = require("@playwright/browser-chromium")
 import { cookies } from "next/headers"
 const { htmlToText } = require("html-to-text")
 
