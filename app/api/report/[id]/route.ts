@@ -1,8 +1,8 @@
+import React from "react"
 import { NextResponse } from "next/server"
 import { createServiceRoleClient } from "@/lib/supabase/server"
 import { SurveyResultsContent } from "@/components/survey-results-content"
 import ReactDOMServer from "react-dom/server"
-import { notFound } from "next/navigation"
 
 // Helper function to process survey data (mirrors the logic from SurveyResults component)
 const processSurveyData = (survey: any) => {
@@ -27,9 +27,7 @@ const processSurveyData = (survey: any) => {
 
       if (isQualitative) {
         const individualResponses = responses
-          .map(
-            (response: any) => response.file_url || response.answer_text
-          )
+          .map((response: any) => response.file_url || response.answer_text)
           .filter((res: any): res is string => !!res)
         return {
           ...question,
@@ -104,7 +102,7 @@ export async function GET(
 
     const supabase = createServiceRoleClient()
     if (!supabase) {
-        return new NextResponse("Supabase client failed to initialize", { status: 500 })
+      return new NextResponse("Supabase client failed to initialize", { status: 500 })
     }
 
     const { data: survey, error } = await supabase
@@ -137,7 +135,7 @@ export async function GET(
     if (error) {
       console.error("Error fetching survey for report:", error)
       if (error.code === "PGRST116") {
-         return new NextResponse("Survey not found", { status: 404 })
+        return new NextResponse("Survey not found", { status: 404 })
       }
       throw error
     }
@@ -148,14 +146,15 @@ export async function GET(
 
     const processedData = processSurveyData(survey)
 
+    // Use React.createElement instead of JSX so this file can remain .ts
     const htmlContent = ReactDOMServer.renderToString(
-      <SurveyResultsContent
-        survey={survey}
-        totalResponses={processedData.totalResponses}
-        completedResponses={processedData.completedResponses}
-        completionRate={processedData.completionRate}
-        questionResults={processedData.questionResults}
-      />
+      React.createElement(SurveyResultsContent, {
+        survey,
+        totalResponses: processedData.totalResponses,
+        completedResponses: processedData.completedResponses,
+        completionRate: processedData.completionRate,
+        questionResults: processedData.questionResults,
+      })
     )
 
     // Wrap the content in a full HTML document with Tailwind CSS
