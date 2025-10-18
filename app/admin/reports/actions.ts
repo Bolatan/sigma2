@@ -5,7 +5,7 @@ import { logUserAction } from "@/lib/server/audit-log"
 import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
-import { chromium } from "playwright"
+import { chromium } from "@playwright/browser-chromium"
 import { cookies } from "next/headers"
 const { htmlToText } = require("html-to-text")
 
