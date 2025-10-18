@@ -12,7 +12,6 @@ interface AgentSurvey {
   id: string
   title: string
   description: string
-  project_name: string | null
   questions_count: number
 }
 
@@ -32,7 +31,6 @@ export function AgentSurveyList() {
         id,
         title,
         description,
-        project:projects(name),
         questions(count)
       `)
       .eq("status", "active")
@@ -43,7 +41,6 @@ export function AgentSurveyList() {
         id: s.id,
         title: s.title,
         description: s.description,
-        project_name: s.project?.name,
         questions_count: s.questions[0]?.count || 0,
       }));
       setSurveys(formattedData as any)
@@ -95,7 +92,6 @@ export function AgentSurveyList() {
             <div className="flex items-center justify-between text-sm text-muted-foreground">
               <div className="flex items-center gap-4">
                 <span>{survey.questions_count} questions</span>
-                {survey.project_name && <Badge variant="outline">{survey.project_name}</Badge>}
               </div>
             </div>
           </CardContent>

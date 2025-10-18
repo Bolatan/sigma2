@@ -462,7 +462,7 @@ export async function generateCustomReport(
 
     const { data: survey, error: surveyError } = await supabase
         .from('surveys')
-        .select('title, project_name')
+        .select('title')
         .eq('id', surveyId)
         .single();
 
@@ -470,7 +470,7 @@ export async function generateCustomReport(
         throw new Error(`Failed to fetch survey title: ${surveyError.message}`);
     }
 
-    const reportTitle = survey.project_name || survey.title;
+    const reportTitle = survey.title;
     const baseFileName = `${reportTitle.replace(/ /g, "_")}_Report`;
 
     // The URL for our new page-based report
