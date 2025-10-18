@@ -473,8 +473,8 @@ export async function generateCustomReport(
     const reportTitle = survey.project_name || survey.title;
     const baseFileName = `${reportTitle.replace(/ /g, "_")}_Report`;
 
-    // The URL for our new API route
-    const reportUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/report/${surveyId}`;
+    // The URL for our new page-based report
+    const reportUrl = `${process.env.NEXT_PUBLIC_APP_URL}/report/${surveyId}`;
 
     let fileContent: string | Buffer
     let fileName: string

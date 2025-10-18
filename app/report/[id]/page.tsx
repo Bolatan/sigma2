@@ -1,7 +1,5 @@
-import { NextResponse } from "next/server"
 import { createServiceRoleClient } from "@/lib/supabase/server"
 import { SurveyResultsContent } from "@/components/survey-results-content"
-import ReactDOMServer from "react-dom/server"
 import { notFound } from "next/navigation"
 
 // Helper function to process survey data (mirrors the logic from SurveyResults component)
@@ -92,63 +90,53 @@ const processSurveyData = (survey: any) => {
   }
 }
 
-export async function GET(
-  request: Request,
-  { params }: { params: { id: string } }
-) {
-  try {
-    const surveyId = params.id
-    if (!surveyId) {
-      return new NextResponse("Survey ID is required", { status: 400 })
-    }
 
-    const supabase = createServiceRoleClient()
-    if (!supabase) {
-        return new NextResponse("Supabase client failed to initialize", { status: 500 })
-    }
+export default async function ReportPage({ params }: { params: { id: string } }) {
+  const surveyId = params.id
+  if (!surveyId) {
+    notFound()
+  }
 
-    const { data: survey, error } = await supabase
-      .from("surveys")
-      .select(
-        `
-        id,
-        title,
-        status,
-        created_at,
-        questions (
-          id,
-          question_text,
-          question_type,
-          order_index,
-          question_responses (
-            answer_text,
-            answer_data,
-            file_url
-          )
-        ),
-        survey_responses (
-          completed_at
-        )
+  const supabase = createServiceRoleClient()
+  if (!supabase) {
+      // Or handle this case more gracefully
+      throw new Error("Supabase client failed to initialize")
+  }
+
+  const { data: survey, error } = await supabase
+    .from("surveys")
+    .select(
       `
+      id,
+      title,
+      status,
+      created_at,
+      questions (
+        id,
+        question_text,
+        question_type,
+        order_index,
+        question_responses (
+          answer_text,
+          answer_data,
+          file_url
+        )
+      ),
+      survey_responses (
+        completed_at
       )
-      .eq("id", surveyId)
-      .single()
+    `
+    )
+    .eq("id", surveyId)
+    .single()
 
-    if (error) {
-      console.error("Error fetching survey for report:", error)
-      if (error.code === "PGRST116") {
-         return new NextResponse("Survey not found", { status: 404 })
-      }
-      throw error
-    }
+  if (error || !survey) {
+    notFound()
+  }
 
-    if (!survey) {
-      return new NextResponse("Survey not found", { status: 404 })
-    }
+  const processedData = processSurveyData(survey)
 
-    const processedData = processSurveyData(survey)
-
-    const htmlContent = ReactDOMServer.renderToString(
+  return (
       <SurveyResultsContent
         survey={survey}
         totalResponses={processedData.totalResponses}
@@ -156,32 +144,5 @@ export async function GET(
         completionRate={processedData.completionRate}
         questionResults={processedData.questionResults}
       />
-    )
-
-    // Wrap the content in a full HTML document with Tailwind CSS
-    const fullHtml = `
-      <!DOCTYPE html>
-      <html lang="en">
-      <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Survey Report</title>
-        <script src="https://cdn.tailwindcss.com"></script>
-      </head>
-      <body>
-        <div id="root">${htmlContent}</div>
-      </body>
-      </html>
-    `
-
-    return new NextResponse(fullHtml, {
-      status: 200,
-      headers: {
-        "Content-Type": "text/html",
-      },
-    })
-  } catch (error) {
-    console.error("Failed to generate HTML report:", error)
-    return new NextResponse("Internal Server Error", { status: 500 })
-  }
+  )
 }
