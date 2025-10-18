@@ -12,7 +12,7 @@ ALTER TABLE public.company_surveys ENABLE ROW LEVEL SECURITY;
 CREATE OR REPLACE FUNCTION get_my_claim(claim TEXT) RETURNS JSONB
     LANGUAGE sql STABLE
     AS $$
-  select nullif(current_setting('request.jwt.claims', true), '')::jsonb->>claim;
+  select nullif(current_setting('request.jwt.claims', true), '')::jsonb->claim;
 $$;
 
 -- Policy for companies table
@@ -35,6 +35,7 @@ CREATE OR REPLACE FUNCTION public.get_companies_with_details()
  RETURNS TABLE(id uuid, name text, created_at timestamp with time zone, clients jsonb, surveys jsonb)
  LANGUAGE plpgsql
  SECURITY DEFINER
+SET search_path = public
 AS $function$
 BEGIN
     RETURN QUERY
