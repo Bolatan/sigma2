@@ -4,7 +4,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts"
-import { Users, Clock, Target } from "lucide-react"
+import { Users, Clock, Target, Download } from "lucide-react"
+import { Button } from "@/components/ui/button"
 
 // This should be kept in sync with the processing logic in the parent component
 const COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#00ff00", "#ff00ff"]
@@ -145,12 +146,22 @@ export function SurveyResultsContent({
                       <div className="space-y-3 max-h-96 overflow-y-auto">
                         {question.individualResponses.map((response, idx) => (
                           <div key={idx} className="p-3 bg-muted/50 rounded-lg">
-                            {response.startsWith("http") ? (
+                            {question.question_type === "picture_upload" && response.startsWith("http") ? (
                               <img
                                 src={response}
                                 alt={`Response ${idx + 1}`}
                                 className="max-w-full h-auto rounded-md"
                               />
+                            ) : question.question_type === "audio_recording" && response.startsWith("http") ? (
+                              <div className="flex items-center justify-between">
+                                <p className="text-sm truncate">Audio response {idx + 1}</p>
+                                <Button asChild variant="outline" size="sm">
+                                  <a href={response} download target="_blank" rel="noopener noreferrer">
+                                    <Download className="w-4 h-4 mr-2" />
+                                    Download
+                                  </a>
+                                </Button>
+                              </div>
                             ) : (
                               <p className="text-sm">{response}</p>
                             )}
