@@ -54,6 +54,14 @@ export function SurveyTaker({ survey }: SurveyTakerProps) {
         question.question_type === "audio_recording") &&
       value instanceof File
     ) {
+      if (value.size > 10 * 1024 * 1024) { // 10MB limit
+        setErrors((prev) => ({
+          ...prev,
+          [questionId]: "File size cannot exceed 10MB.",
+        }));
+        return;
+      }
+
       setUploading((prev) => ({ ...prev, [questionId]: true }))
       setErrors((prev) => {
         const newErrors = { ...prev }
@@ -75,7 +83,12 @@ export function SurveyTaker({ survey }: SurveyTakerProps) {
           throw new Error(result.error || "File upload failed")
         }
       } catch (error: any) {
-        const errorMessage = error.message || "File upload failed. Please try again."
+        let errorMessage = "File upload failed. Please try again.";
+        if (error.message.includes("Payload Too Large")) {
+          errorMessage = "File is too large. Please upload a file smaller than 10MB.";
+        } else if (error.message) {
+          errorMessage = error.message;
+        }
         console.error("Upload error:", errorMessage)
         setErrors((prev) => ({
           ...prev,

@@ -109,6 +109,19 @@ export function AdminDashboard({ initialStats, teams }: AdminDashboardProps) {
                 </div>
               </CardContent>
             </Card>
+            <Link href="/admin/companies" className="block">
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Company Management</CardTitle>
+                  <Building className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                    <p className="text-xs text-muted-foreground">
+                      Manage client companies and surveys.
+                    </p>
+                </CardContent>
+              </Card>
+            </Link>
           </div>
 
           <Tabs defaultValue="surveys" className="space-y-6">

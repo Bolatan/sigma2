@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { Mic, StopCircle, Play, Trash2, Pause } from "lucide-react";
+import { Mic, StopCircle, Play, Trash2, Pause, Download } from "lucide-react";
 
 interface AudioRecorderProps {
   value?: string | File;
@@ -63,6 +63,17 @@ export function AudioRecorder({ value, onChange }: AudioRecorderProps) {
     setIsPlaying(false);
   };
 
+  const handleDownload = () => {
+    if (audioUrl) {
+      const a = document.createElement("a");
+      a.href = audioUrl;
+      a.download = "recording.webm";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+  };
+
   useEffect(() => {
     if (audioRef.current) {
       audioRef.current.onended = () => setIsPlaying(false);
@@ -84,6 +95,10 @@ export function AudioRecorder({ value, onChange }: AudioRecorderProps) {
           <audio ref={audioRef} src={audioUrl} controls />
           <div className="flex gap-2">
             <Button onClick={handlePlay}>{isPlaying ? "Pause" : "Play"}</Button>
+            <Button onClick={handleDownload}>
+              <Download className="mr-2 h-4 w-4" />
+              Download
+            </Button>
             <Button onClick={handleReset} variant="destructive">
               <Trash2 className="mr-2 h-4 w-4" />
               Delete

@@ -11,7 +11,7 @@ export async function uploadFile(formData: FormData): Promise<{ success: boolean
   const userIdFromForm = formData.get("user_id") as string;
 
   const isOfflineSync = source === "offline-sync";
-  const supabase = isOfflineSync ? createServiceRoleClient() : createClient();
+  const supabase = isOfflineSync ? createServiceRoleClient() : await createClient();
 
   if (!supabase) {
     return { success: false, error: "Service client is not available. Check server configuration." };
@@ -64,7 +64,7 @@ export async function submitSurveyResponse(
   respondentData: Record<string, any>,
 ): Promise<{ success: boolean; error?: any; data?: any }> {
   const isOfflineSync = respondentData?.source === "offline-sync";
-  const supabase = isOfflineSync ? createServiceRoleClient() : createClient();
+  const supabase = isOfflineSync ? createServiceRoleClient() : await createClient();
 
   if (!supabase) {
     return { success: false, error: "Service client is not available. Check server configuration." };
@@ -171,7 +171,7 @@ export async function submitSurveyResponse(
 }
 
 export async function getSurvey(surveyId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: survey, error } = await supabase.from("surveys").select("*, questions(*)").eq("id", surveyId).single()
 
   if (error) {

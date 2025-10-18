@@ -13,7 +13,7 @@ export async function logUserAction(
     } else if (identifiers?.userId) {
       userIdToLog = identifiers.userId;
     } else {
-      const supabase = createClient();
+      const supabase = await createClient();
       const {
         data: { user },
       } = await supabase.auth.getUser();
