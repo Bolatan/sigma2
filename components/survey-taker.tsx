@@ -74,11 +74,31 @@ export function SurveyTaker({ survey }: SurveyTakerProps) {
 
       try {
         const result = await uploadFile(formData)
-        if (result.success && result.file_url) {
-          setResponses((prev) => ({
-            ...prev,
-            [questionId]: result.file_url,
-          }))
+        if (result.success) {
+          let finalUrl = result.file_url;
+          if (result.presignedUrl && result.publicUrl) {
+            const presignedUploadResponse = await fetch(result.presignedUrl, {
+              method: "PUT",
+              body: value,
+              headers: {
+                "Content-Type": value.type,
+              },
+            });
+
+            if (!presignedUploadResponse.ok) {
+              throw new Error("Failed to upload to presigned URL");
+            }
+            finalUrl = result.publicUrl;
+          }
+
+          if (finalUrl) {
+            setResponses((prev) => ({
+              ...prev,
+              [questionId]: finalUrl,
+            }));
+          } else {
+            throw new Error("File URL not found after upload");
+          }
         } else {
           throw new Error(result.error || "File upload failed")
         }
