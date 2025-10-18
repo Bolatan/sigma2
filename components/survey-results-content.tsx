@@ -41,6 +41,11 @@ export function SurveyResultsContent({
   completionRate,
   questionResults,
 }: SurveyResultsContentProps) {
+  const truncateText = (text: string, maxLength: number) => {
+    if (text.length <= maxLength) return text
+    return `${text.substring(0, maxLength)}...`
+  }
+
   return (
     <div className="container mx-auto px-4 py-8 max-w-6xl" id="report-content">
       <div className="space-y-8">
@@ -162,15 +167,23 @@ export function SurveyResultsContent({
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                       <div>
                         <h4 className="font-medium mb-4">Response Distribution</h4>
-                        <ResponsiveContainer width="100%" height={250}>
-                          <BarChart data={question.answerData}>
-                            <CartesianGrid strokeDasharray="3 3" />
-                            <XAxis dataKey="answer" tick={{ fontSize: 12 }} />
-                            <YAxis />
-                            <Tooltip />
-                            <Bar dataKey="count" fill={COLORS[index % COLORS.length]} />
-                          </BarChart>
-                        </ResponsiveContainer>
+                        {question.answerData && question.answerData.length > 0 ? (
+                          <ResponsiveContainer width="100%" height={250}>
+                            <BarChart data={question.answerData}>
+                              <CartesianGrid strokeDasharray="3 3" />
+                              <XAxis
+                                dataKey="answer"
+                                tick={{ fontSize: 12 }}
+                                tickFormatter={(value) => truncateText(value, 15)}
+                              />
+                              <YAxis />
+                              <Tooltip />
+                              <Bar dataKey="count" fill={COLORS[index % COLORS.length]} />
+                            </BarChart>
+                          </ResponsiveContainer>
+                        ) : (
+                          <div className="text-center py-8 text-muted-foreground">No data available for chart</div>
+                        )}
                       </div>
 
                       <div>

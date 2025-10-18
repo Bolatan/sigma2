@@ -2,7 +2,6 @@ import { NextResponse } from "next/server"
 import { createServiceRoleClient } from "@/lib/supabase/server"
 import { SurveyResultsContent } from "@/components/survey-results-content"
 import ReactDOMServer from "react-dom/server"
-import { notFound } from "next/navigation"
 
 // Helper function to process survey data (mirrors the logic from SurveyResults component)
 const processSurveyData = (survey: any) => {
@@ -148,9 +147,15 @@ export async function GET(
 
     const processedData = processSurveyData(survey)
 
+    const surveyForRender = {
+      title: survey.title,
+      status: survey.status,
+      created_at: survey.created_at,
+    }
+
     const htmlContent = ReactDOMServer.renderToString(
       <SurveyResultsContent
-        survey={survey}
+        survey={surveyForRender}
         totalResponses={processedData.totalResponses}
         completedResponses={processedData.completedResponses}
         completionRate={processedData.completionRate}
