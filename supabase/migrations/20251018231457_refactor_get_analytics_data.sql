@@ -48,12 +48,9 @@ BEGIN
             fr.survey_id,
             s.title as survey_title,
             fr.started_at,
+            fr.completed_at,
             qc.total_questions,
-            COALESCE(aqc.answered_questions, 0) as answered_questions,
-            CASE
-                WHEN fr.completed_at IS NOT NULL THEN EXTRACT(EPOCH FROM (fr.completed_at - fr.started_at)) / 60
-                ELSE NULL
-            END as duration_minutes
+            COALESCE(aqc.answered_questions, 0) as answered_questions
         FROM filtered_responses fr
         JOIN public.surveys s ON fr.survey_id = s.id
         JOIN question_counts qc ON fr.survey_id = qc.survey_id
@@ -63,7 +60,7 @@ BEGIN
         jsonb_build_object(
             'totalResponses', COUNT(id),
             'avgCompletionRate', COALESCE(SUM(answered_questions)::FLOAT / NULLIF(SUM(total_questions), 0) * 100, 0),
-            'avgResponseTime', COALESCE(AVG(duration_minutes), 0)
+            'avgResponseTime', COALESCE(AVG(CASE WHEN completed_at IS NOT NULL THEN EXTRACT(EPOCH FROM (completed_at - started_at)) / 60 ELSE NULL END), 0)
         )
     INTO
         v_metrics
@@ -83,7 +80,7 @@ BEGIN
             started_at::date as day,
             COUNT(id) as response_count,
             (SUM(answered_questions)::FLOAT / NULLIF(SUM(total_questions), 0)) * 100 as completion_rate,
-            AVG(duration_minutes) as avg_time
+            AVG(CASE WHEN completed_at IS NOT NULL THEN EXTRACT(EPOCH FROM (completed_at - started_at)) / 60 ELSE NULL END) as avg_time
         FROM response_metrics
         GROUP BY day
     )
@@ -123,10 +120,7 @@ BEGIN
       JOIN public.questions q ON qr.question_id = q.id
       JOIN public.survey_responses sr ON qr.survey_response_id = sr.id
       WHERE
-        -- Explicitly cast the question_type enum to text to avoid a runtime error
-        -- if the input values are not perfectly matching enum values.
-        -- This error would cause the entire function to fail, preventing any analytics from being returned.
-        q.question_type::text IN ('rating_scale', 'nps') AND
+        q.question_type IN ('rating_scale', 'nps') AND
         sr.started_at >= v_from_date AND
         sr.started_at <= v_to_date AND
         (selected_survey_ids IS NULL OR sr.survey_id = ANY(selected_survey_ids))
