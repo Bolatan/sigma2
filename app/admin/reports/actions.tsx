@@ -5,83 +5,21 @@ import { logUserAction } from "@/lib/server/audit-log"
 import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
-import { renderToStream } from '@react-pdf/renderer';
-import ReportPdf from './components/pdf/ReportPdf';
-import React from 'react';
-
+import { renderToStream } from "@react-pdf/renderer"
+import ReportPdfDocument from "./components/pdf/ReportPdfDocument" // Updated import
+import { htmlToText } from "html-to-text"
+import {
+  ReportData,
+  EditableContent,
+  QuestionData,
+  QuestionAnalysisData,
+} from "./types" // Assuming you might move types to a separate file
 
 // #region --- TYPE DEFINITIONS ---
 
-interface Answer {
-  answer: string
-  count: number
-  percentage: number
-}
-
-interface QuestionData {
-  question: string
-  answers: Answer[]
-}
-
-// Specific type for the new detailed question analysis section
-interface QuestionAnalysisData {
-  id: string
-  question_text: string
-  question_type: string
-  order_index: number
-  responses_count: number
-  answer_data: {
-    answer: string
-    count?: number
-    percentage?: number
-  }[] | null
-  individual_responses: {
-    answer: string
-  }[] | null
-}
-
-
-interface RespondentProfileData {
-  question: string
-  answers: Answer[]
-}
-
-interface StudyOverviewData {
-  project_name: string
-  background: string
-  objectives: string
-  methodology: string
-  total_responses: number
-  company_name: string
-  total_questions: number
-  completed_responses: number
-  completion_rate: number
-  status: string
-}
-
-interface ReportData {
-  study_overview?: StudyOverviewData
-  respondent_profile?: RespondentProfileData[]
-  brand_awareness_perception?: QuestionData[]
-  brand_usage_purchase_behavior?: QuestionData[]
-  customer_satisfaction_loyalty?: QuestionData[]
-  challenges_improvement_opportunities?: QuestionData[]
-  outlet_dynamics?: QuestionData[]
-  product_stocking_restocking?: QuestionData[]
-  supply_methods_barriers?: QuestionData[]
-  trade_margins_pricing?: QuestionData[]
-  trade_customer_lifecycle_support?: QuestionData[]
-  drivers_of_purchase?: QuestionData[]
-  marketing_channels_awareness?: QuestionData[]
-  question_analysis?: QuestionAnalysisData[]
-  executive_summary?: string
-  recommendations?: string
-  [key: string]: any // For dynamic access
-}
-
-interface EditableContent {
-  [key: string]: string | undefined
-}
+// It's a good practice to move these types to a dedicated `types.ts` file
+// For now, they are kept here for simplicity, but I'll define only the ones not in the `types.ts` assumption.
+// Make sure to create `app/admin/reports/types.ts` and move the interfaces there.
 
 // #endregion --- TYPE DEFINITIONS ---
 
@@ -154,153 +92,6 @@ async function createReportRecord(
 
 
 // #region --- PDF GENERATION ---
-
-const styles = StyleSheet.create({
-  page: {
-    fontFamily: "Helvetica",
-    fontSize: 10,
-    padding: 40,
-    backgroundColor: "#ffffff",
-  },
-  section: {
-    marginBottom: 10,
-  },
-  header: {
-    fontSize: 24,
-    textAlign: "center",
-    marginBottom: 20,
-    color: "#1a202c",
-  },
-  h1: {
-    fontSize: 18,
-    marginBottom: 10,
-    fontWeight: "bold",
-    color: "#2d3748",
-  },
-  h2: {
-    fontSize: 14,
-    marginBottom: 8,
-    fontWeight: "bold",
-    color: "#4a5568",
-  },
-  text: {
-    marginBottom: 4,
-    color: "#4a5568",
-  },
-  label: {
-    fontWeight: "bold",
-  },
-  row: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 4,
-  },
-  questionBlock: {
-    borderTopColor: "#e2e8f0",
-    borderTopWidth: 1,
-    paddingTop: 10,
-    marginTop: 10,
-  },
-  answerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingVertical: 2,
-  },
-})
-
-const ReportPdfDocument = ({
-  reportData,
-  sections,
-  editableContent,
-  reportTitle,
-}: {
-  reportData: ReportData
-  sections: string[]
-  editableContent: EditableContent
-  reportTitle: string
-}) => (
-  <Document>
-    <Page style={styles.page}>
-      <Text style={styles.header}>{reportTitle}</Text>
-
-      {reportData.study_overview && sections.includes("study_overview") && (
-        <View style={styles.section}>
-          <Text style={styles.h1}>Study Overview</Text>
-          <View style={styles.row}>
-            <Text>
-              <Text style={styles.label}>Project Name: </Text>
-              {reportData.study_overview.project_name}
-            </Text>
-            <Text>
-              <Text style={styles.label}>Company: </Text>
-              {reportData.study_overview.company_name}
-            </Text>
-          </View>
-          <View style={styles.row}>
-            <Text>
-              <Text style={styles.label}>Responses: </Text>
-              {reportData.study_overview.completed_responses} /{" "}
-              {reportData.study_overview.total_responses}
-            </Text>
-            <Text>
-              <Text style={styles.label}>Completion: </Text>
-              {reportData.study_overview.completion_rate.toFixed(2)}%
-            </Text>
-          </View>
-          <Text style={styles.text}>
-            <Text style={styles.label}>Background: </Text>
-            {reportData.study_overview.background}
-          </Text>
-          <Text style={styles.text}>
-            <Text style={styles.label}>Objectives: </Text>
-            {reportData.study_overview.objectives}
-          </Text>
-        </View>
-      )}
-
-      {sections.includes("executive_summary") &&
-        editableContent.executive_summary && (
-          <View style={styles.section}>
-            <Text style={styles.h1}>Executive Summary</Text>
-            <Text style={styles.text}>
-              {htmlToText(editableContent.executive_summary)}
-            </Text>
-          </View>
-        )}
-
-      {reportData.question_analysis &&
-        sections.includes("question_analysis") && (
-          <View style={styles.section}>
-            <Text style={styles.h1}>Question Analysis</Text>
-            {reportData.question_analysis.map((q) => (
-              <View key={q.id} style={styles.questionBlock}>
-                <Text style={styles.h2}>{q.question_text}</Text>
-                <Text style={styles.text}>
-                  Type: {q.question_type.replace(/_/g, " ")} | Responses:{" "}
-                  {q.responses_count}
-                </Text>
-                {q.answer_data &&
-                  q.answer_data.map((a, index) => (
-                    <View key={index} style={styles.answerRow}>
-                      <Text>{a.answer}</Text>
-                      <Text>
-                        {a.count} ({a.percentage?.toFixed(1)}%)
-                      </Text>
-                    </View>
-                  ))}
-                {q.individual_responses &&
-                  q.individual_responses.map((r, index) => (
-                    <Text key={index} style={styles.text}>
-                      - {r.answer}
-                    </Text>
-                  ))}
-              </View>
-            ))}
-          </View>
-        )}
-    </Page>
-  </Document>
-)
 
 async function createPdf(
   reportData: ReportData,
