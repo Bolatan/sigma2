@@ -67,7 +67,14 @@ export async function sendScheduledReportNow(
     const editableContent = { executive_summary: "", recommendations: "" }
     const reportResult = await generateCustomReport(surveyId, sections, format, editableContent)
 
-    if (reportResult.error) throw new Error(`Failed to generate report: ${reportResult.error}`)
+    if (reportResult.error) {
+      if (reportResult.error.includes("No data available")) {
+        console.log(`Skipping scheduled report ${reportId}: ${reportResult.error}`)
+        // Not a fatal error, just no data. Return success to stop the process gracefully.
+        return { success: true }
+      }
+      throw new Error(`Failed to generate report: ${reportResult.error}`)
+    }
     if (!reportResult.fileContent || !reportResult.fileName || !reportResult.mimeType) {
       throw new Error("Report generation succeeded but returned no file content.")
     }
