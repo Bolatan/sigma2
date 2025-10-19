@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts"
 import { Users, Clock, Target, Download } from "lucide-react"
+import Image from "next/image"
 import { Button } from "@/components/ui/button"
 
 // This should be kept in sync with the processing logic in the parent component
@@ -15,6 +16,10 @@ interface SurveyResultsContentProps {
     title: string
     status: string
     created_at: string
+  }
+  reportConfig?: {
+    report_logo_left?: string
+    report_logo_right?: string
   }
   totalResponses: number
   completedResponses: number
@@ -37,13 +42,33 @@ interface SurveyResultsContentProps {
 
 export function SurveyResultsContent({
   survey,
+  reportConfig,
   totalResponses,
   completedResponses,
   completionRate,
   questionResults,
 }: SurveyResultsContentProps) {
+  const leftLogo = reportConfig?.report_logo_left
+  const rightLogo = reportConfig?.report_logo_right
+
   return (
     <div className="container mx-auto px-4 py-8 max-w-6xl" id="report-content">
+       <header className="flex justify-between items-center mb-8">
+        {leftLogo ? (
+          <div className="relative h-16 w-48">
+            <Image src={leftLogo} alt="Left Report Logo" layout="fill" objectFit="contain" />
+          </div>
+        ) : <div className="w-48" />}
+        <div className="text-center">
+            <h1 className="text-2xl font-bold">{survey.title}</h1>
+            <p className="text-muted-foreground">Survey Results</p>
+        </div>
+        {rightLogo ? (
+           <div className="relative h-16 w-48">
+             <Image src={rightLogo} alt="Right Report Logo" layout="fill" objectFit="contain" />
+           </div>
+        ) : <div className="w-48" />}
+      </header>
       <div className="space-y-8">
         {/* Overview Stats */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">

@@ -22,13 +22,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import Image from "next/image";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { createClient } from "@/lib/supabase/client";
-import { generateCustomReport } from "../actions";
+import { generateCustomReport, uploadReportLogo } from "../actions";
 import { getReportConfiguration } from "@/app/admin/settings/actions";
 import { sectionTitleMap } from "@/lib/utils";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { Loader2, UploadCloud } from "lucide-react";
 
 const allSections = Object.keys(sectionTitleMap);
 
@@ -54,6 +56,10 @@ export function ReportForm({ closeDialog }: { closeDialog: () => void }) {
   const [isFetchingConfig, setIsFetchingConfig] = useState(false);
   const [isGenerating, startTransition] = useTransition();
   const [editableContent, setEditableContent] = useState<{[key: string]: string}>({});
+  const [leftLogoUrl, setLeftLogoUrl] = useState<string | null>(null);
+  const [rightLogoUrl, setRightLogoUrl] = useState<string | null>(null);
+  const [isUploadingLeft, setIsUploadingLeft] = useState(false);
+  const [isUploadingRight, setIsUploadingRight] = useState(false);
   const supabase = createClient();
 
   useEffect(() => {
@@ -104,13 +110,47 @@ export function ReportForm({ closeDialog }: { closeDialog: () => void }) {
     } else {
         form.setValue("sections", [], { shouldValidate: true });
     }
+
+    // Reset logos when survey changes
+    setLeftLogoUrl(null);
+    setRightLogoUrl(null);
   }, [surveyIdWatcher, surveys, form]);
 
+  const handleLogoUpload = async (file: File, position: 'left' | 'right') => {
+    if (!selectedSurvey) {
+        toast.error("Please select a survey before uploading a logo.");
+        return;
+    }
+
+    const setLoading = position === 'left' ? setIsUploadingLeft : setIsUploadingRight;
+    setLoading(true);
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const result = await uploadReportLogo(selectedSurvey.id, position, formData);
+
+    if (result.error) {
+        toast.error(`Failed to upload ${position} logo: ${result.error}`);
+    } else if (result.data) {
+        if (position === 'left') setLeftLogoUrl(result.data.fullPath);
+        else setRightLogoUrl(result.data.fullPath);
+        toast.success(`${position.charAt(0).toUpperCase() + position.slice(1)} logo uploaded successfully.`);
+    }
+    setLoading(false);
+  };
 
   const onSubmit = (values: ReportFormValues) => {
     startTransition(async () => {
         toast.info("Generating report... This may take a moment.");
-        const result = await generateCustomReport(values.surveyId, values.sections, values.reportType, editableContent);
+
+        const finalEditableContent = {
+            ...editableContent,
+            report_logo_left: leftLogoUrl || '',
+            report_logo_right: rightLogoUrl || '',
+        };
+
+        const result = await generateCustomReport(values.surveyId, values.sections, values.reportType, finalEditableContent);
 
         if (result.error) {
             toast.error(`Failed to generate report: ${result.error}`);
@@ -274,13 +314,75 @@ export function ReportForm({ closeDialog }: { closeDialog: () => void }) {
           </div>
         )}
 
+        {selectedSurvey && (
+            <div className="space-y-4 pt-4">
+                <h3 className="text-lg font-medium">Report Logos</h3>
+                <FormDescription>Optionally add logos to the report header.</FormDescription>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <LogoUploader
+                        position="left"
+                        imageUrl={leftLogoUrl}
+                        isLoading={isUploadingLeft}
+                        onFileSelect={(file) => handleLogoUpload(file, 'left')}
+                        disabled={!selectedSurvey || isGenerating}
+                    />
+                    <LogoUploader
+                        position="right"
+                        imageUrl={rightLogoUrl}
+                        isLoading={isUploadingRight}
+                        onFileSelect={(file) => handleLogoUpload(file, 'right')}
+                        disabled={!selectedSurvey || isGenerating}
+                    />
+                </div>
+            </div>
+        )}
+
         <div className="flex justify-end gap-2 pt-4">
           <Button type="button" variant="ghost" onClick={closeDialog}>Cancel</Button>
-          <Button type="submit" disabled={isGenerating || isFetchingConfig || !selectedSurvey}>
+          <Button type="submit" disabled={isGenerating || isFetchingConfig || !selectedSurvey || isUploadingLeft || isUploadingRight}>
             {isGenerating ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Generating...</> : "Generate Report"}
           </Button>
         </div>
       </form>
     </Form>
   );
+}
+
+function LogoUploader({ position, imageUrl, isLoading, onFileSelect, disabled }: {
+    position: 'left' | 'right';
+    imageUrl: string | null;
+    isLoading: boolean;
+    onFileSelect: (file: File) => void;
+    disabled?: boolean;
+}) {
+    const fileInputId = `logo-upload-${position}`;
+    return (
+        <div className="space-y-2">
+            <FormLabel>{position.charAt(0).toUpperCase() + position.slice(1)} Logo</FormLabel>
+            <div className="w-full h-32 border-2 border-dashed rounded-md flex items-center justify-center relative">
+                {isLoading ? (
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                ) : imageUrl ? (
+                    <Image src={imageUrl} alt={`${position} logo preview`} layout="fill" objectFit="contain" className="p-2" />
+                ) : (
+                    <div className="text-center text-muted-foreground">
+                        <UploadCloud className="mx-auto h-8 w-8" />
+                        <p className="text-sm mt-1">Click or drag to upload</p>
+                    </div>
+                )}
+                 <Input
+                    id={fileInputId}
+                    type="file"
+                    accept="image/png, image/jpeg, image/svg+xml"
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    disabled={disabled || isLoading}
+                    onChange={(e) => {
+                        if (e.target.files?.[0]) {
+                            onFileSelect(e.target.files[0]);
+                        }
+                    }}
+                />
+            </div>
+        </div>
+    )
 }
