@@ -97,7 +97,7 @@ async function getCustomReportData(supabase: any, surveyId: string, sections: st
     p_sections: dataSections,
   })
   if (error) throw new Error(`Failed to fetch custom report data: ${error.message}`)
-  return data
+  return data || {}
 }
 
 

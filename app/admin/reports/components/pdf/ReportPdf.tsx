@@ -121,31 +121,31 @@ const ReportPdf = ({
           <View style={styles.row}>
             <Text>
               <Text style={styles.label}>Project Name: </Text>
-              {reportData.study_overview.project_name}
+              {reportData.study_overview.project_name || "N/A"}
             </Text>
             <Text>
               <Text style={styles.label}>Company: </Text>
-              {reportData.study_overview.company_name}
+              {reportData.study_overview.company_name || "N/A"}
             </Text>
           </View>
           <View style={styles.row}>
             <Text>
               <Text style={styles.label}>Responses: </Text>
-              {reportData.study_overview.completed_responses} /{" "}
-              {reportData.study_overview.total_responses}
+              {reportData.study_overview.completed_responses ?? 0} /{" "}
+              {reportData.study_overview.total_responses ?? 0}
             </Text>
             <Text>
               <Text style={styles.label}>Completion: </Text>
-              {reportData.study_overview.completion_rate.toFixed(2)}%
+              {reportData.study_overview.completion_rate?.toFixed(2) ?? "0.00"}%
             </Text>
           </View>
           <Text style={styles.text}>
             <Text style={styles.label}>Background: </Text>
-            {reportData.study_overview.background}
+            {reportData.study_overview.background || "N/A"}
           </Text>
           <Text style={styles.text}>
             <Text style={styles.label}>Objectives: </Text>
-            {reportData.study_overview.objectives}
+            {reportData.study_overview.objectives || "N/A"}
           </Text>
         </View>
       )}
