@@ -5,8 +5,6 @@ import { logUserAction } from "@/lib/server/audit-log"
 import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
-import { cookies } from "next/headers"
-const { htmlToText } = require("html-to-text")
 import { renderToStream } from '@react-pdf/renderer';
 import ReportPdf from './components/pdf/ReportPdf';
 import React from 'react';
