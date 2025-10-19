@@ -8,6 +8,7 @@ import { Activity, Server, Database, Zap, AlertTriangle, CheckCircle } from "luc
 import { createClient } from "@/lib/supabase/client"
 
 interface SystemHealth {
+  id: number
   status: string
   uptime: string
   responseTime: string
@@ -18,6 +19,7 @@ interface SystemHealth {
   memoryUsage: number
   diskUsage: number
   dbConnections: number
+  updated_at: string
 }
 
 export function SystemMonitoring() {
@@ -25,26 +27,44 @@ export function SystemMonitoring() {
   const [loading, setLoading] = useState(true)
   const supabase = createClient()
 
-  const fetchSystemHealth = async () => {
-    const { data, error } = await supabase.rpc("get_system_health")
-    if (error) {
-      console.error("Error fetching system health:", error)
-      setLoading(false)
-    } else {
-      setSystemHealth(data)
-      setLoading(false)
-    }
-  }
-
   useEffect(() => {
-    fetchSystemHealth() // Fetch initial data
+    const fetchInitialData = async () => {
+      const { data, error } = await supabase
+        .from("system_health_metrics")
+        .select("*")
+        .single()
 
-    const interval = setInterval(() => {
-      fetchSystemHealth()
-    }, 5000) // Poll every 5 seconds
+      if (error) {
+        console.error("Error fetching initial system health:", error)
+        setLoading(false)
+      } else if (data) {
+        setSystemHealth(data as SystemHealth)
+        setLoading(false)
+      }
+    }
 
-    return () => clearInterval(interval) // Cleanup on unmount
-  }, [])
+    fetchInitialData()
+
+    const channel = supabase
+      .channel("system-health-metrics-realtime")
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "system_health_metrics",
+          filter: "id=eq.1",
+        },
+        (payload) => {
+          setSystemHealth(payload.new as SystemHealth)
+        },
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [supabase])
 
   const services = [
     { name: "Web Server", status: "healthy", uptime: "99.9%", responseTime: "120ms" },
