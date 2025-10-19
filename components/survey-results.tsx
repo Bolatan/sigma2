@@ -63,7 +63,7 @@ export function SurveyResults({ survey }: SurveyResultsProps) {
     exportReport({ surveyId: survey.id, sections: allSections, format, editableContent: {} })
   }
 
-  const dashboardUrl = role === "admin" ? "/admin" : role === "agent" ? "/agent" : "/client/dashboard"
+  const dashboardUrl = role === "admin" ? "/admin/dashboard" : role === "agent" ? "/agent" : "/client/dashboard"
 
   // This data processing logic is kept from the original component
   const questionResults = survey.questions

@@ -107,15 +107,12 @@ export function AgentDashboard() {
                 </Link>
               </Button>
               <UserProfile />
-              <Button
-                onClick={async () => {
-                  await logout()
-                }}
-                variant="destructive"
-              >
-                <LogOut className="w-4 h-4 mr-2" />
-                Sign Out
-              </Button>
+              <form action={logout}>
+                <Button type="submit" variant="destructive">
+                  <LogOut className="w-4 h-4 mr-2" />
+                  Sign Out
+                </Button>
+              </form>
             </div>
           </div>
         </div>

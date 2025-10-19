@@ -7,8 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
-import { BarChart2, ExternalLink, LogOut } from "lucide-react"
-import { logout } from "@/app/auth/actions"
+import { BarChart2, ExternalLink } from "lucide-react"
 
 interface Survey {
   survey_id: string
@@ -76,22 +75,11 @@ export function ClientSurveyList() {
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <div>
-          <CardTitle>Your Assigned Surveys</CardTitle>
-          <CardDescription>
-            These are the surveys assigned to your company. Select a survey to view its details or to participate.
-          </CardDescription>
-        </div>
-        <Button
-          onClick={async () => {
-            await logout()
-          }}
-          variant="destructive"
-        >
-          <LogOut className="w-4 h-4 mr-2" />
-          Sign Out
-        </Button>
+      <CardHeader>
+        <CardTitle>Your Assigned Surveys</CardTitle>
+        <CardDescription>
+          These are the surveys assigned to your company. Select a survey to view its details or to participate.
+        </CardDescription>
       </CardHeader>
       <CardContent>
         {surveys.length === 0 ? (

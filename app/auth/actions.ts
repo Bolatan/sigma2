@@ -3,7 +3,6 @@
 import { createClient } from "@/lib/supabase/server"
 import { logUserAction } from "@/lib/server/audit-log"
 import { revalidatePath } from "next/cache"
-import { redirect } from "next/navigation"
 
 export async function loginWithPassword(identifier, password) {
   const supabase = await createClient()
@@ -75,18 +74,11 @@ export async function loginWithPassword(identifier, password) {
 }
 
 export async function logout() {
-  try {
     const supabase = await createClient()
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
+    const { data: { user } } = await supabase.auth.getUser()
     if (user) {
-      await logUserAction("logout", { user_id: user.id })
+        await logUserAction("logout", { user_id: user.id })
     }
     await supabase.auth.signOut()
-  } catch (error) {
-    console.error("Error logging out:", error)
-    // Even if there's an error, we still want to try to redirect the user
-  }
-  redirect("/auth/login")
+    revalidatePath("/", "layout")
 }

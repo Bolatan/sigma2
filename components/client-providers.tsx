@@ -14,7 +14,14 @@ export function ClientProviders({ children }: { children: React.ReactNode }) {
       enableSystem
       disableTransitionOnChange
     >
-      <SyncProvider>{children}</SyncProvider>
+      <SyncProvider>
+        {children}
+        <form action={logout}>
+          <Button variant="outline" className="fixed bottom-4 right-4">
+            Sign Out
+          </Button>
+        </form>
+      </SyncProvider>
       <Toaster />
     </ThemeProvider>
   )
