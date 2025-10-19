@@ -618,3 +618,59 @@ export async function shareReport(
   }
 }
 // #endregion --- MAIN EXPORTED ACTION ---
+
+// #region --- LOGO UPLOAD ---
+
+export async function uploadReportLogo(
+  surveyId: string,
+  position: "left" | "right",
+  formData: FormData
+): Promise<{ data?: { path: string; fullPath: string }; error?: string }> {
+  try {
+    const supabase = createServiceRoleClient()
+    if (!supabase) {
+      throw new Error("Failed to create Supabase service client.")
+    }
+
+    const file = formData.get("file") as File
+    if (!file) {
+      throw new Error("No file provided.")
+    }
+
+    // Use a generic name to avoid issues with special characters, but keep the extension
+    const fileExtension = file.name.split('.').pop();
+    const filePath = `report-logos/${surveyId}-${position}-logo.${fileExtension}`
+
+    const { error: uploadError } = await supabase.storage
+      .from("reports") // Using the existing 'reports' bucket
+      .upload(filePath, file, {
+        cacheControl: "3600",
+        upsert: true, // Overwrite if a logo for this position already exists
+      })
+
+    if (uploadError) {
+      throw new Error(`Storage error: ${uploadError.message}`)
+    }
+
+    const { data: publicUrlData } = supabase.storage
+      .from("reports")
+      .getPublicUrl(filePath)
+
+    if (!publicUrlData) {
+        throw new Error("Could not get public URL for the uploaded file.")
+    }
+
+    await logUserAction("upload_report_logo", {
+      survey_id: surveyId,
+      position,
+      file_path: filePath,
+    })
+
+    return { data: { path: filePath, fullPath: publicUrlData.publicUrl } }
+  } catch (error) {
+    console.error("Error uploading report logo:", error)
+    return { error: error instanceof Error ? error.message : "An unexpected error occurred." }
+  }
+}
+
+// #endregion --- LOGO UPLOAD ---
