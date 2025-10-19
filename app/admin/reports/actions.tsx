@@ -597,7 +597,10 @@ export async function shareReport(
     })
 
     if (functionError) {
-      throw new Error(`Failed to send report: ${functionError.message}`);
+      if (functionError.message.includes("Email environment variables are missing")) {
+        throw new Error("Report sharing failed: The server is not configured for sending emails. Please contact support and mention 'Resend environment variables'.");
+      }
+      throw new Error(`Failed to trigger email function: ${functionError.message}`);
     }
 
     await logUserAction("share_report", {
