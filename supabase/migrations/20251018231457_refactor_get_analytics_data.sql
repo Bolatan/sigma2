@@ -123,7 +123,10 @@ BEGIN
       JOIN public.questions q ON qr.question_id = q.id
       JOIN public.survey_responses sr ON qr.survey_response_id = sr.id
       WHERE
-        q.question_type IN ('rating_scale', 'nps') AND
+        -- Explicitly cast the question_type enum to text to avoid a runtime error
+        -- if the input values are not perfectly matching enum values.
+        -- This error would cause the entire function to fail, preventing any analytics from being returned.
+        q.question_type::text IN ('rating_scale', 'nps') AND
         sr.started_at >= v_from_date AND
         sr.started_at <= v_to_date AND
         (selected_survey_ids IS NULL OR sr.survey_id = ANY(selected_survey_ids))
