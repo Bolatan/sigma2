@@ -5,21 +5,84 @@ import { logUserAction } from "@/lib/server/audit-log"
 import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
-import { renderToStream } from "@react-pdf/renderer"
-import ReportPdfDocument from "./components/pdf/ReportPdfDocument" // Updated import
+import { renderToStream } from '@react-pdf/renderer';
+import ReportPdf from './components/pdf/ReportPdf';
+import React from 'react';
 import { htmlToText } from "html-to-text"
-import {
-  ReportData,
-  EditableContent,
-  QuestionData,
-  QuestionAnalysisData,
-} from "./types" // Assuming you might move types to a separate file
+
 
 // #region --- TYPE DEFINITIONS ---
 
-// It's a good practice to move these types to a dedicated `types.ts` file
-// For now, they are kept here for simplicity, but I'll define only the ones not in the `types.ts` assumption.
-// Make sure to create `app/admin/reports/types.ts` and move the interfaces there.
+interface Answer {
+  answer: string
+  count: number
+  percentage: number
+}
+
+interface QuestionData {
+  question: string
+  answers: Answer[]
+}
+
+// Specific type for the new detailed question analysis section
+interface QuestionAnalysisData {
+  id: string
+  question_text: string
+  question_type: string
+  order_index: number
+  responses_count: number
+  answer_data: {
+    answer: string
+    count?: number
+    percentage?: number
+  }[] | null
+  individual_responses: {
+    answer: string
+  }[] | null
+}
+
+
+interface RespondentProfileData {
+  question: string
+  answers: Answer[]
+}
+
+interface StudyOverviewData {
+  project_name: string
+  background: string
+  objectives: string
+  methodology: string
+  total_responses: number
+  company_name: string
+  total_questions: number
+  completed_responses: number
+  completion_rate: number
+  status: string
+}
+
+interface ReportData {
+  study_overview?: StudyOverviewData
+  respondent_profile?: RespondentProfileData[]
+  brand_awareness_perception?: QuestionData[]
+  brand_usage_purchase_behavior?: QuestionData[]
+  customer_satisfaction_loyalty?: QuestionData[]
+  challenges_improvement_opportunities?: QuestionData[]
+  outlet_dynamics?: QuestionData[]
+  product_stocking_restocking?: QuestionData[]
+  supply_methods_barriers?: QuestionData[]
+  trade_margins_pricing?: QuestionData[]
+  trade_customer_lifecycle_support?: QuestionData[]
+  drivers_of_purchase?: QuestionData[]
+  marketing_channels_awareness?: QuestionData[]
+  question_analysis?: QuestionAnalysisData[]
+  executive_summary?: string
+  recommendations?: string
+  [key: string]: any // For dynamic access
+}
+
+interface EditableContent {
+  [key: string]: string | undefined
+}
 
 // #endregion --- TYPE DEFINITIONS ---
 
@@ -100,7 +163,7 @@ async function createPdf(
   reportTitle: string
 ): Promise<Buffer> {
   const stream = await renderToStream(
-    <ReportPdfDocument
+    <ReportPdf
       reportData={reportData}
       sections={sections}
       editableContent={editableContent}
@@ -385,9 +448,6 @@ export async function generateCustomReport(
 
     const reportTitle = survey.title;
     const baseFileName = `${reportTitle.replace(/ /g, "_")}_Report`;
-
-    // The URL for our new page-based report
-    const reportUrl = `${process.env.NEXT_PUBLIC_APP_URL}/report/${surveyId}`;
 
     let fileContent: string | Buffer
     let fileName: string
