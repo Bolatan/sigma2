@@ -86,7 +86,9 @@ export async function uploadFile(
 
   // For smaller files, upload directly from the server
   const filePath = `${userId}/${Date.now()}-${file.name}`
-  const { data, error } = await supabase.storage.from(BUCKET_NAME).upload(filePath, file)
+  const { data, error } = await supabase.storage.from(BUCKET_NAME).upload(filePath, file, {
+    contentType: file.type,
+  })
 
   if (error) {
     console.error("Direct upload error:", error)
