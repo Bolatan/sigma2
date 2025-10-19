@@ -5,10 +5,16 @@ import { logUserAction } from "@/lib/server/audit-log"
 import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
-import { chromium } from "playwright-core"
-const chromiumBrowser = require("@playwright/browser-chromium")
-import { cookies } from "next/headers"
 const { htmlToText } = require("html-to-text")
+import React from "react"
+import {
+  Document,
+  Page,
+  Text,
+  View,
+  StyleSheet,
+  renderToStream,
+} from "@react-pdf/renderer"
 
 
 // #region --- TYPE DEFINITIONS ---
@@ -154,88 +160,259 @@ async function createReportRecord(
 // #endregion --- DATA FETCHING & RECORDING ---
 
 
-// #region --- NEW HTML to FILE CONVERSION ---
+// #region --- PDF GENERATION ---
 
-async function createPdfFromHtml(url: string): Promise<Buffer> {
-  const browser = await chromium.launch({
-    headless: true,
-    executablePath: chromiumBrowser.executablePath()
-  });
-  const page = await browser.newPage();
-  await page.goto(url, { waitUntil: 'networkidle0' });
-  // Wait for recharts animations to finish
-  await page.waitForTimeout(1000);
-  const pdfBuffer = await page.pdf({
-    format: 'A4',
-    printBackground: true,
-    margin: { top: '20px', right: '20px', bottom: '20px', left: '20px' }
-  });
-  await browser.close();
-  return pdfBuffer;
+const styles = StyleSheet.create({
+  page: {
+    fontFamily: "Helvetica",
+    fontSize: 10,
+    padding: 40,
+    backgroundColor: "#ffffff",
+  },
+  section: {
+    marginBottom: 10,
+  },
+  header: {
+    fontSize: 24,
+    textAlign: "center",
+    marginBottom: 20,
+    color: "#1a202c",
+  },
+  h1: {
+    fontSize: 18,
+    marginBottom: 10,
+    fontWeight: "bold",
+    color: "#2d3748",
+  },
+  h2: {
+    fontSize: 14,
+    marginBottom: 8,
+    fontWeight: "bold",
+    color: "#4a5568",
+  },
+  text: {
+    marginBottom: 4,
+    color: "#4a5568",
+  },
+  label: {
+    fontWeight: "bold",
+  },
+  row: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 4,
+  },
+  questionBlock: {
+    borderTopColor: "#e2e8f0",
+    borderTopWidth: 1,
+    paddingTop: 10,
+    marginTop: 10,
+  },
+  answerRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: 2,
+  },
+})
+
+const ReportPdfDocument = ({
+  reportData,
+  sections,
+  editableContent,
+  reportTitle,
+}: {
+  reportData: ReportData
+  sections: string[]
+  editableContent: EditableContent
+  reportTitle: string
+}) => (
+  <Document>
+    <Page style={styles.page}>
+      <Text style={styles.header}>{reportTitle}</Text>
+
+      {reportData.study_overview && sections.includes("study_overview") && (
+        <View style={styles.section}>
+          <Text style={styles.h1}>Study Overview</Text>
+          <View style={styles.row}>
+            <Text>
+              <Text style={styles.label}>Project Name: </Text>
+              {reportData.study_overview.project_name}
+            </Text>
+            <Text>
+              <Text style={styles.label}>Company: </Text>
+              {reportData.study_overview.company_name}
+            </Text>
+          </View>
+          <View style={styles.row}>
+            <Text>
+              <Text style={styles.label}>Responses: </Text>
+              {reportData.study_overview.completed_responses} /{" "}
+              {reportData.study_overview.total_responses}
+            </Text>
+            <Text>
+              <Text style={styles.label}>Completion: </Text>
+              {reportData.study_overview.completion_rate.toFixed(2)}%
+            </Text>
+          </View>
+          <Text style={styles.text}>
+            <Text style={styles.label}>Background: </Text>
+            {reportData.study_overview.background}
+          </Text>
+          <Text style={styles.text}>
+            <Text style={styles.label}>Objectives: </Text>
+            {reportData.study_overview.objectives}
+          </Text>
+        </View>
+      )}
+
+      {sections.includes("executive_summary") &&
+        editableContent.executive_summary && (
+          <View style={styles.section}>
+            <Text style={styles.h1}>Executive Summary</Text>
+            <Text style={styles.text}>
+              {htmlToText(editableContent.executive_summary)}
+            </Text>
+          </View>
+        )}
+
+      {reportData.question_analysis &&
+        sections.includes("question_analysis") && (
+          <View style={styles.section}>
+            <Text style={styles.h1}>Question Analysis</Text>
+            {reportData.question_analysis.map((q) => (
+              <View key={q.id} style={styles.questionBlock}>
+                <Text style={styles.h2}>{q.question_text}</Text>
+                <Text style={styles.text}>
+                  Type: {q.question_type.replace(/_/g, " ")} | Responses:{" "}
+                  {q.responses_count}
+                </Text>
+                {q.answer_data &&
+                  q.answer_data.map((a, index) => (
+                    <View key={index} style={styles.answerRow}>
+                      <Text>{a.answer}</Text>
+                      <Text>
+                        {a.count} ({a.percentage?.toFixed(1)}%)
+                      </Text>
+                    </View>
+                  ))}
+                {q.individual_responses &&
+                  q.individual_responses.map((r, index) => (
+                    <Text key={index} style={styles.text}>
+                      - {r.answer}
+                    </Text>
+                  ))}
+              </View>
+            ))}
+          </View>
+        )}
+    </Page>
+  </Document>
+)
+
+async function createPdf(
+  reportData: ReportData,
+  sections: string[],
+  editableContent: EditableContent,
+  reportTitle: string
+): Promise<Buffer> {
+  const stream = await renderToStream(
+    <ReportPdfDocument
+      reportData={reportData}
+      sections={sections}
+      editableContent={editableContent}
+      reportTitle={reportTitle}
+    />
+  )
+
+  const chunks: Buffer[] = []
+  for await (const chunk of stream) {
+    chunks.push(chunk)
+  }
+
+  return Buffer.concat(chunks)
 }
 
-async function createPptxFromHtml(url: string, surveyTitle: string): Promise<Blob> {
-  const browser = await chromium.launch({
-    headless: true,
-    executablePath: chromiumBrowser.executablePath()
-  });
-  const page = await browser.newPage();
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto(url, { waitUntil: 'networkidle0' });
-  await page.waitForTimeout(1000); // Wait for animations
+// #endregion --- PDF GENERATION ---
 
-  const pptx = new pptxgen();
-  pptx.layout = "LAYOUT_16x9";
+// #region --- PPTX GENERATION ---
 
-  // --- Title Slide ---
-  const titleSlide = pptx.addSlide();
-  titleSlide.addText(surveyTitle, { x: 0.5, y: 2.5, w: '90%', align: 'center', fontSize: 32, bold: true });
-  titleSlide.addText("Survey Results & Analytics", { x: 0.5, y: 3.2, w: '90%', align: 'center', fontSize: 18, color: '666666' });
+async function createPptx(
+  reportData: ReportData,
+  sections: string[],
+  editableContent: EditableContent,
+  reportTitle: string
+): Promise<Blob> {
+  const pptx = new pptxgen()
+  pptx.layout = "LAYOUT_16x9"
 
+  // Title Slide
+  const titleSlide = pptx.addSlide()
+  titleSlide.addText(reportTitle, {
+    x: 0.5,
+    y: 2.5,
+    w: "90%",
+    align: "center",
+    fontSize: 32,
+    bold: true,
+  })
+  titleSlide.addText("Survey Results & Analytics", {
+    x: 0.5,
+    y: 3.2,
+    w: "90%",
+    align: "center",
+    fontSize: 18,
+    color: "666666",
+  })
 
-  // --- Screenshot of the entire report body ---
-  const reportBody = await page.$('#report-content');
-  if (!reportBody) {
-      throw new Error("Could not find report content element for screenshot.");
-  }
-  const overviewImageBuffer = await reportBody.screenshot({ type: 'png' });
-
-
-  // --- Add overview screenshot to a slide ---
-  const overviewSlide = pptx.addSlide();
-  overviewSlide.addText("Complete Report Overview", { x: 0.5, y: 0.2, w: '90%', fontSize: 24, bold: true });
-  overviewSlide.addImage({
-      data: `data:image/png;base64,${overviewImageBuffer.toString('base64')}`,
-      x: 0.5, y: 0.8, w: '90%', h: '80%',
-  });
-
-
-  // --- Add individual question slides ---
-  const questionCards = await page.locator('.question-card').all();
-  for (let i = 0; i < questionCards.length; i++) {
-      const card = questionCards[i];
-      const imageBuffer = await card.screenshot({ type: 'png' });
-      const slide = pptx.addSlide();
-      const questionTitleElement = await card.locator('.text-lg').elementHandle();
-      const questionTitle = questionTitleElement ? await page.evaluate(el => el.textContent, questionTitleElement) : `Question ${i + 1}`;
-
-      slide.addText(questionTitle || `Question ${i + 1}`, { x: 0.5, y: 0.2, w: '90%', fontSize: 18, bold: true });
-      slide.addImage({
-          data: `data:image/png;base64,${imageBuffer.toString('base64')}`,
-          x: 1, y: 1, w: '80%', h: '80%',
-      });
+  // Overview Slide
+  if (reportData.study_overview && sections.includes("study_overview")) {
+    const overview = reportData.study_overview
+    const overviewSlide = pptx.addSlide()
+    overviewSlide.addText("Study Overview", { x: 0.5, y: 0.25, w: "90%", fontSize: 24, bold: true })
+    const overviewTable = [
+      [{ text: "Project Name", options: { bold: true } }, overview.project_name],
+      [{ text: "Company", options: { bold: true } }, overview.company_name],
+      [{ text: "Total Responses", options: { bold: true } }, overview.total_responses.toString()],
+      [{ text: "Completion Rate", options: { bold: true } }, `${overview.completion_rate.toFixed(1)}%`],
+    ]
+    overviewSlide.addTable(overviewTable, { x: 0.5, y: 1.0, w: "90%" })
+    overviewSlide.addText(`Background: ${overview.background}`, { x: 0.5, y: 3.5, w: "90%", h: 1 })
+    overviewSlide.addText(`Objectives: ${overview.objectives}`, { x: 0.5, y: 4.5, w: "90%", h: 1 })
   }
 
+  // Question Analysis Slides
+  if (reportData.question_analysis && sections.includes("question_analysis")) {
+    reportData.question_analysis.forEach(q => {
+      const slide = pptx.addSlide()
+      slide.addText(q.question_text, { x: 0.5, y: 0.25, w: "90%", fontSize: 18, bold: true })
 
-  await browser.close();
-  return pptx.write('blob');
+      if (q.answer_data) {
+        const chartData = q.answer_data.map(a => ({
+          name: a.answer,
+          value: a.count ?? 0,
+        }))
+
+        slide.addChart(pptx.charts.BAR, chartData, {
+          x: 0.5, y: 1.0, w: "90%", h: "80%",
+          barDir: 'bar',
+          catAxisLabelColor: "495057",
+          valAxisLabelColor: "495057",
+          showValue: true,
+        })
+      } else if (q.individual_responses) {
+        let responseText = q.individual_responses.map(r => `- ${r.answer}`).join('\n');
+        slide.addText(responseText, { x: 0.5, y: 1.0, w: "90%", h: "80%", fontSize: 12 });
+      }
+    })
+  }
+
+  return pptx.write("blob")
 }
 
+// #endregion --- PPTX GENERATION ---
 
-// #endregion --- NEW HTML to FILE CONVERSION ---
 
-
-// #region --- EXCEL GENERATION (Largely Unchanged) ---
+// #region --- EXCEL GENERATION ---
 
 function addExcelSheet(workbook: XLSX.WorkBook, sheetName: string, questions: QuestionData[]) {
   let worksheet_data: any[] = [];
@@ -311,125 +488,69 @@ function addExcelQuestionAnalysisSheet(workbook: XLSX.WorkBook, sheetName: strin
 
 
 async function createExcel(
-  surveyId: string,
-  cookie: { name: string; value: string } | undefined
+  reportData: ReportData,
+  sections: string[],
+  editableContent: EditableContent
 ): Promise<string> {
-  let browser;
-  try {
-    browser = await chromium.launch({
-      headless: true,
-      executablePath: chromiumBrowser.executablePath()
-    });
-    const context = await browser.newContext();
-    const page = await context.newPage();
+  const workbook = XLSX.utils.book_new()
 
-    if (cookie) {
-      await context.addCookies([cookie]);
-    }
-
-    const url = `${process.env.NEXT_PUBLIC_APP_URL}/surveys/${surveyId}/results`;
-    await page.goto(url, { waitUntil: "networkidle0" });
-
-    const scrapedData = await page.evaluate(() => {
-      const overview: any = {};
-      const overviewCards = document.querySelectorAll(".max-w-6xl .grid.grid-cols-1.md\\:grid-cols-4.gap-6 .card");
-      overviewCards.forEach(card => {
-        const title = (card.querySelector('.card-title') as HTMLElement)?.innerText;
-        const value = (card.querySelector('.text-2xl') as HTMLElement)?.innerText;
-        if (title) {
-          overview[title.replace(/\s/g, '')] = value;
-        }
-      });
-       const progressElement = document.querySelector('.max-w-6xl .flex.justify-between.text-sm span:last-child');
-        if (progressElement) {
-            overview['CompletionRate'] = (progressElement as HTMLElement).innerText;
-        }
-
-      const questions: any[] = [];
-      document.querySelectorAll('.max-w-6xl .space-y-6 .card').forEach(card => {
-        const questionTitle = (card.querySelector('.card-title.text-lg') as HTMLElement)?.innerText;
-        if (questionTitle) {
-          const question = {
-            title: questionTitle,
-            type: (card.querySelector('.badge.variant-outline') as HTMLElement)?.innerText,
-            responses: (card.querySelector('.badge.variant-secondary') as HTMLElement)?.innerText,
-            data: [] as any[],
-          };
-
-          card.querySelectorAll('.grid.grid-cols-1.lg\\:grid-cols-2 .space-y-3 .flex.items-center.justify-between').forEach(row => {
-            const answer = (row.querySelector('.text-sm.truncate') as HTMLElement)?.innerText;
-            const count = (row.querySelector('.font-medium') as HTMLElement)?.innerText;
-            const percentage = (row.querySelector('.badge.variant-outline') as HTMLElement)?.innerText;
-            question.data.push({ answer, count, percentage });
-          });
-
-          if(question.data.length === 0){
-             card.querySelectorAll('.space-y-3.max-h-96 .p-3.bg-muted\\/50.rounded-lg').forEach(row => {
-                const response = (row.querySelector('p') as HTMLElement)?.innerText || (row.querySelector('img') as HTMLImageElement)?.src;
-                question.data.push({ response });
-             });
-          }
-
-
-          questions.push(question);
-        }
-      });
-
-      return { overview, questions };
-    });
-
-    const workbook = XLSX.utils.book_new();
-
-    // Overview Sheet
+  // 1. Study Overview
+  if (reportData.study_overview && sections.includes("study_overview")) {
+    const overview = reportData.study_overview
     const overview_ws_data = [
-      ["Survey Report"],
+      ["Study Overview"],
       [],
-      ["Overview"],
-      ["Total Responses", scrapedData.overview.TotalResponses],
-      ["Completion Rate", scrapedData.overview.CompletionRate],
-      ["Questions", scrapedData.overview.Questions],
-    ];
-    const overview_ws = XLSX.utils.aoa_to_sheet(overview_ws_data);
-    XLSX.utils.book_append_sheet(workbook, overview_ws, "Overview");
-
-    // Question Analysis Sheet
-    const question_ws_data: any[][] = [
-      ["Question Analysis"],
+      ["Project Name", overview.project_name],
+      ["Company", overview.company_name],
+      ["Status", overview.status],
+      ["Total Responses", overview.total_responses],
+      ["Completed Responses", overview.completed_responses],
+      ["Completion Rate", `${overview.completion_rate}%`],
+      ["Total Questions", overview.total_questions],
       [],
-    ];
+      ["Background", overview.background],
+      ["Objectives", overview.objectives],
+      ["Methodology", overview.methodology],
+    ]
+    const overview_ws = XLSX.utils.aoa_to_sheet(overview_ws_data)
+    XLSX.utils.book_append_sheet(workbook, overview_ws, "Study Overview")
+  }
 
-    scrapedData.questions.forEach(q => {
-      question_ws_data.push([q.title]);
-      question_ws_data.push([`Type: ${q.type}`, `Responses: ${q.responses}`]);
-      if (q.data.length > 0) {
-        if(q.data[0].response){
-            question_ws_data.push(["Response"]);
-            q.data.forEach((d: any) => question_ws_data.push([d.response]));
-        } else {
-            question_ws_data.push(["Answer", "Count", "Percentage"]);
-            q.data.forEach((d: any) => question_ws_data.push([d.answer, d.count, d.percentage]));
-        }
+  // 2. Executive Summary & Recommendations (from editable content)
+  if (sections.includes("executive_summary") && editableContent.executive_summary) {
+    addExcelContentSheet(workbook, "Executive Summary", htmlToText(editableContent.executive_summary))
+  }
+  if (sections.includes("recommendations") && editableContent.recommendations) {
+    addExcelContentSheet(workbook, "Recommendations", htmlToText(editableContent.recommendations))
+  }
+
+  // 3. Data Sections
+  for (const sectionKey in reportData) {
+    if (
+      sectionKey !== "study_overview" &&
+      sectionKey !== "question_analysis" &&
+      sections.includes(sectionKey)
+    ) {
+      const sectionName =
+        sectionTitleMap[sectionKey] ||
+        sectionKey.replace(/_/g, " ").toUpperCase()
+      const questions = reportData[sectionKey] as QuestionData[]
+      if (questions && questions.length > 0) {
+        addExcelSheet(workbook, sectionName, questions)
       }
-      question_ws_data.push([]);
-    });
-
-    const question_ws = XLSX.utils.aoa_to_sheet(question_ws_data);
-    XLSX.utils.book_append_sheet(workbook, question_ws, "Question Analysis");
-
-    return XLSX.write(workbook, { bookType: "xlsx", type: "base64" });
-
-  } catch (error) {
-    console.error("Error generating Excel report with Playwright:", error);
-    throw new Error(
-      `Failed to generate Excel report: ${
-        error instanceof Error ? error.message : "Unknown error"
-      }`
-    );
-  } finally {
-    if (browser) {
-      await browser.close();
     }
   }
+
+  // 4. Detailed Question Analysis
+  if (reportData.question_analysis && sections.includes("question_analysis")) {
+    addExcelQuestionAnalysisSheet(
+      workbook,
+      "Question Analysis",
+      reportData.question_analysis
+    )
+  }
+
+  return XLSX.write(workbook, { bookType: "xlsx", type: "base64" })
 }
 
 // #endregion --- EXCEL GENERATION ---
@@ -490,26 +611,55 @@ export async function generateCustomReport(
 
     switch (format) {
       case "pptx":
-        const pptxBlob = await createPptxFromHtml(reportUrl, reportTitle);
-        fileContent = Buffer.from(await pptxBlob.arrayBuffer());
+        const reportDataForPptx = await getCustomReportData(
+          supabase,
+          surveyId,
+          sections
+        )
+        if (
+          Object.keys(reportDataForPptx).length === 0 &&
+          !editableContent.executive_summary &&
+          !editableContent.recommendations
+        ) {
+          return { error: "No data available to generate a PPTX report." }
+        }
+        const pptxBlob = await createPptx(
+          reportDataForPptx,
+          sections,
+          editableContent,
+          reportTitle
+        )
+        fileContent = Buffer.from(await pptxBlob.arrayBuffer())
         fileName = `${baseFileName}.pptx`
-        mimeType = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        mimeType =
+          "application/vnd.openxmlformats-officedocument.presentationml.presentation"
         break
       case "pdf":
-        fileContent = await createPdfFromHtml(reportUrl);
+        const reportDataForPdf = await getCustomReportData(supabase, surveyId, sections)
+        if (
+          Object.keys(reportDataForPdf).length === 0 &&
+          !editableContent.executive_summary &&
+          !editableContent.recommendations
+        ) {
+          return { error: "No data available to generate a PDF report." }
+        }
+        fileContent = await createPdf(
+          reportDataForPdf,
+          sections,
+          editableContent,
+          reportTitle
+        )
         fileName = `${baseFileName}.pdf`
         mimeType = "application/pdf"
         break
       case "excel":
-        // Excel generation still uses the old data-driven method
-        const reportData = await getCustomReportData(supabase, surveyId, sections);
-        if (Object.keys(reportData).length === 0) {
-            return { error: "No response data available for this Excel report." };
+        const reportData = await getCustomReportData(supabase, surveyId, sections)
+        if (Object.keys(reportData).length === 0 && !editableContent.executive_summary && !editableContent.recommendations) {
+          return { error: "No data available to generate an Excel report." }
         }
-        fileContent = await createExcel(reportData, sections)
+        fileContent = await createExcel(reportData, sections, editableContent)
         fileName = `${baseFileName}.xlsx`
-        mimeType =
-          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         break
       default:
         return { error: "Unsupported report format." }
