@@ -1,0 +1,2 @@
+[functions."update-system-health"]
+  schedule = "* * * * *"
