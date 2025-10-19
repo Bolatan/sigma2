@@ -5,16 +5,9 @@ import { logUserAction } from "@/lib/server/audit-log"
 import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
-const { htmlToText } = require("html-to-text")
-import React from "react"
-import {
-  Document,
-  Page,
-  Text,
-  View,
-  StyleSheet,
-  renderToStream,
-} from "@react-pdf/renderer"
+import { renderToStream } from '@react-pdf/renderer';
+import ReportPdf from './components/pdf/ReportPdf';
+import React from 'react';
 
 
 // #region --- TYPE DEFINITIONS ---
