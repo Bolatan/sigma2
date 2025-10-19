@@ -1,19 +1,50 @@
 "use client"
+import { useEffect, useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Activity, Server, Database, Zap, AlertTriangle, CheckCircle } from "lucide-react"
+import { createClient } from "@/lib/supabase/client"
+
+interface SystemHealth {
+  status: string
+  uptime: string
+  responseTime: string
+  activeUsers: number
+  totalRequests: number
+  errorRate: string
+  cpuUsage: number
+  memoryUsage: number
+  diskUsage: number
+  dbConnections: number
+}
 
 export function SystemMonitoring() {
-  const systemHealth = {
-    status: "healthy",
-    uptime: "99.9%",
-    responseTime: "145ms",
-    activeUsers: 1247,
-    totalRequests: 45678,
-    errorRate: "0.02%",
+  const [systemHealth, setSystemHealth] = useState<SystemHealth | null>(null)
+  const [loading, setLoading] = useState(true)
+  const supabase = createClient()
+
+  const fetchSystemHealth = async () => {
+    const { data, error } = await supabase.rpc("get_system_health")
+    if (error) {
+      console.error("Error fetching system health:", error)
+      setLoading(false)
+    } else {
+      setSystemHealth(data)
+      setLoading(false)
+    }
   }
+
+  useEffect(() => {
+    fetchSystemHealth() // Fetch initial data
+
+    const interval = setInterval(() => {
+      fetchSystemHealth()
+    }, 5000) // Poll every 5 seconds
+
+    return () => clearInterval(interval) // Cleanup on unmount
+  }, [])
 
   const services = [
     { name: "Web Server", status: "healthy", uptime: "99.9%", responseTime: "120ms" },
@@ -47,6 +78,31 @@ export function SystemMonitoring() {
         return <Activity className="w-4 h-4 text-gray-600" />
     }
   }
+
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center h-64">
+        <Activity className="w-8 h-8 animate-spin text-muted-foreground" />
+      </div>
+    )
+  }
+
+  if (!systemHealth) {
+    return (
+      <Card className="bg-destructive/10 border-destructive">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <AlertTriangle className="w-5 h-5 text-destructive" />
+            System Monitoring Unavailable
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-destructive">Could not load system health data. Please try again later.</p>
+        </CardContent>
+      </Card>
+    )
+  }
+
 
   return (
     <div className="space-y-6">
@@ -165,23 +221,23 @@ export function SystemMonitoring() {
                 <div>
                   <div className="flex justify-between text-sm mb-2">
                     <span>CPU Usage</span>
-                    <span>45%</span>
+                    <span>{systemHealth.cpuUsage}%</span>
                   </div>
-                  <Progress value={45} className="h-2" />
+                  <Progress value={systemHealth.cpuUsage} className="h-2" />
                 </div>
                 <div>
                   <div className="flex justify-between text-sm mb-2">
                     <span>Memory Usage</span>
-                    <span>62%</span>
+                    <span>{systemHealth.memoryUsage}%</span>
                   </div>
-                  <Progress value={62} className="h-2" />
+                  <Progress value={systemHealth.memoryUsage} className="h-2" />
                 </div>
                 <div>
                   <div className="flex justify-between text-sm mb-2">
                     <span>Disk Usage</span>
-                    <span>38%</span>
+                    <span>{systemHealth.diskUsage}%</span>
                   </div>
-                  <Progress value={38} className="h-2" />
+                  <Progress value={systemHealth.diskUsage} className="h-2" />
                 </div>
               </CardContent>
             </Card>
@@ -197,9 +253,9 @@ export function SystemMonitoring() {
                 <div>
                   <div className="flex justify-between text-sm mb-2">
                     <span>Connection Pool</span>
-                    <span>23/50</span>
+                    <span>{systemHealth.dbConnections}/50</span>
                   </div>
-                  <Progress value={46} className="h-2" />
+                  <Progress value={(systemHealth.dbConnections / 50) * 100} className="h-2" />
                 </div>
                 <div>
                   <div className="flex justify-between text-sm mb-2">

@@ -24,8 +24,10 @@ BEGIN
             sr.survey_id,
             (SELECT COUNT(*) FROM public.questions q WHERE q.survey_id = sr.survey_id) as total_questions,
             (SELECT COUNT(*) FROM public.question_responses qr WHERE qr.survey_response_id = sr.id) as answered_questions,
-            sr.started_at,
-            sr.completed_at
+            CASE
+                WHEN sr.completed_at IS NOT NULL THEN EXTRACT(EPOCH FROM (sr.completed_at - sr.started_at)) / 60
+                ELSE NULL
+            END as duration_minutes
         FROM
             public.survey_responses sr
         WHERE
@@ -36,8 +38,8 @@ BEGIN
     SELECT
         jsonb_build_object(
             'totalResponses', COUNT(id),
-            'avgCompletionRate', (SUM(answered_questions)::FLOAT / NULLIF(SUM(total_questions), 0)) * 100,
-            'avgResponseTime', AVG(EXTRACT(EPOCH FROM (completed_at - started_at))/60)
+            'avgCompletionRate', COALESCE((SUM(answered_questions)::FLOAT / NULLIF(SUM(total_questions), 0)) * 100, 0),
+            'avgResponseTime', COALESCE(AVG(duration_minutes), 0)
         )
     INTO
         v_metrics
