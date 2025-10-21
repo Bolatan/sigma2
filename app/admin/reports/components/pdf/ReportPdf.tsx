@@ -1,5 +1,5 @@
 import React from 'react';
-import { Page, Text, View, Document, StyleSheet } from '@react-pdf/renderer';
+import { Page, Text, View, Document, StyleSheet, Image } from '@react-pdf/renderer';
 import { htmlToText } from "html-to-text"
 
 // #region --- TYPE DEFINITIONS ---
@@ -19,6 +19,20 @@ interface QuestionAnalysisData {
   individual_responses: {
     answer: string
   }[] | null
+  chart_data?: {
+    type: 'bar' | 'pie' | 'line'
+    labels: string[]
+    datasets: {
+      label: string
+      data: number[]
+    }[]
+  }
+}
+
+interface RawResponseData {
+  respondent_id: string
+  submitted_at: string
+  responses: Record<string, any>
 }
 
 interface StudyOverviewData {
@@ -37,6 +51,7 @@ interface StudyOverviewData {
 interface ReportData {
   study_overview?: StudyOverviewData
   question_analysis?: QuestionAnalysisData[]
+  raw_responses?: RawResponseData[]
   [key: string]: any // For dynamic access
 }
 
@@ -52,7 +67,10 @@ const styles = StyleSheet.create({
     fontFamily: "Helvetica",
     fontSize: 10,
     padding: 40,
+    paddingTop: 60,
+    paddingBottom: 60,
     backgroundColor: "#ffffff",
+    position: 'relative',
   },
   section: {
     marginBottom: 10,
@@ -98,6 +116,52 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingVertical: 2,
   },
+  responseBlock: {
+    backgroundColor: "#f7fafc",
+    padding: 10,
+    marginBottom: 10,
+    borderRadius: 4,
+    borderLeftColor: "#4299e1",
+    borderLeftWidth: 3,
+  },
+  responseHeader: {
+    fontSize: 11,
+    fontWeight: "bold",
+    marginBottom: 4,
+    color: "#2d3748",
+  },
+  responseText: {
+    fontSize: 9,
+    color: "#4a5568",
+    marginBottom: 2,
+  },
+  // Logo styles
+  logoContainer: {
+    position: 'absolute',
+    top: 20,
+    left: 30,
+  },
+  companyLogo: {
+    width: 100,
+    height: 40,
+    objectFit: 'contain',
+  },
+  footerLogoContainer: {
+    position: 'absolute',
+    bottom: 20,
+    right: 30,
+  },
+  agencyLogo: {
+    width: 80,
+    height: 30,
+    objectFit: 'contain',
+  },
+  chartNote: {
+    fontSize: 9,
+    fontStyle: 'italic',
+    color: '#718096',
+    marginTop: 4,
+  }
 })
 
 const ReportPdf = ({
@@ -105,16 +169,35 @@ const ReportPdf = ({
   sections,
   editableContent,
   reportTitle,
+  companyLogoUrl,
+  agencyLogoUrl,
 }: {
   reportData: ReportData
   sections: string[]
   editableContent: EditableContent
   reportTitle: string
+  companyLogoUrl?: string
+  agencyLogoUrl?: string
 }) => (
   <Document>
     <Page style={styles.page}>
+      {/* Company Logo - Header */}
+      {companyLogoUrl && (
+        <View style={styles.logoContainer} fixed>
+          <Image src={companyLogoUrl} style={styles.companyLogo} />
+        </View>
+      )}
+
+      {/* Agency Logo - Footer */}
+      {agencyLogoUrl && (
+        <View style={styles.footerLogoContainer} fixed>
+          <Image src={agencyLogoUrl} style={styles.agencyLogo} />
+        </View>
+      )}
+
       <Text style={styles.header}>{reportTitle}</Text>
 
+      {/* Study Overview */}
       {reportData.study_overview && sections.includes("study_overview") && (
         <View style={styles.section}>
           <Text style={styles.h1}>Study Overview</Text>
@@ -150,6 +233,7 @@ const ReportPdf = ({
         </View>
       )}
 
+      {/* Executive Summary */}
       {sections.includes("executive_summary") &&
         editableContent.executive_summary && (
           <View style={styles.section}>
@@ -160,6 +244,18 @@ const ReportPdf = ({
           </View>
         )}
 
+      {/* Recommendations */}
+      {sections.includes("recommendations") &&
+        editableContent.recommendations && (
+          <View style={styles.section}>
+            <Text style={styles.h1}>Recommendations</Text>
+            <Text style={styles.text}>
+              {htmlToText(editableContent.recommendations)}
+            </Text>
+          </View>
+        )}
+
+      {/* Question Analysis */}
       {reportData.question_analysis &&
         sections.includes("question_analysis") && (
           <View style={styles.section}>
@@ -171,26 +267,92 @@ const ReportPdf = ({
                   Type: {q.question_type.replace(/_/g, " ")} | Responses:{" "}
                   {q.responses_count}
                 </Text>
-                {q.answer_data &&
-                  q.answer_data.map((a, index) => (
-                    <View key={index} style={styles.answerRow}>
-                      <Text>{a.answer}</Text>
-                      <Text>
-                        {a.count} ({a.percentage?.toFixed(1)}%)
+                
+                {/* Quantitative Data */}
+                {q.answer_data && q.answer_data.length > 0 && (
+                  <>
+                    {q.answer_data.map((a, index) => (
+                      <View key={index} style={styles.answerRow}>
+                        <Text>{a.answer}</Text>
+                        <Text>
+                          {a.count} ({a.percentage?.toFixed(1)}%)
+                        </Text>
+                      </View>
+                    ))}
+                    {q.chart_data && (
+                      <Text style={styles.chartNote}>
+                        Note: Visual chart available in PPTX format
                       </Text>
-                    </View>
-                  ))}
-                {q.individual_responses &&
-                  q.individual_responses.map((r, index) => (
-                    <Text key={index} style={styles.text}>
-                      - {r.answer}
-                    </Text>
-                  ))}
+                    )}
+                  </>
+                )}
+                
+                {/* Qualitative Responses */}
+                {q.individual_responses && q.individual_responses.length > 0 && (
+                  <>
+                    {q.individual_responses.slice(0, 20).map((r, index) => (
+                      <Text key={index} style={styles.text}>
+                        - {r.answer}
+                      </Text>
+                    ))}
+                    {q.individual_responses.length > 20 && (
+                      <Text style={styles.chartNote}>
+                        ... and {q.individual_responses.length - 20} more responses
+                      </Text>
+                    )}
+                  </>
+                )}
               </View>
             ))}
           </View>
         )}
     </Page>
+
+    {/* Raw Responses - New Pages */}
+    {reportData.raw_responses &&
+      sections.includes("raw_responses") &&
+      reportData.raw_responses.map((response, idx) => (
+        <Page key={`response-${idx}`} style={styles.page}>
+          {/* Company Logo - Header */}
+          {companyLogoUrl && (
+            <View style={styles.logoContainer} fixed>
+              <Image src={companyLogoUrl} style={styles.companyLogo} />
+            </View>
+          )}
+
+          {/* Agency Logo - Footer */}
+          {agencyLogoUrl && (
+            <View style={styles.footerLogoContainer} fixed>
+              <Image src={agencyLogoUrl} style={styles.agencyLogo} />
+            </View>
+          )}
+
+          <Text style={styles.h1}>
+            Raw Response {idx + 1} of {reportData.raw_responses.length}
+          </Text>
+
+          <View style={styles.responseBlock}>
+            <Text style={styles.responseHeader}>
+              Respondent ID: {response.respondent_id}
+            </Text>
+            <Text style={styles.responseText}>
+              Submitted: {response.submitted_at}
+            </Text>
+          </View>
+
+          <Text style={styles.h2}>Responses:</Text>
+          {Object.entries(response.responses).map(([key, value], entryIdx) => (
+            <View key={entryIdx} style={styles.section}>
+              <Text style={styles.label}>{key}:</Text>
+              <Text style={styles.text}>
+                {typeof value === 'object' 
+                  ? JSON.stringify(value, null, 2) 
+                  : String(value)}
+              </Text>
+            </View>
+          ))}
+        </Page>
+      ))}
   </Document>
 )
 
