@@ -333,7 +333,7 @@ const ReportPdf = ({
 
           <View style={styles.responseBlock}>
             <Text style={styles.responseHeader}>
-              Respondent: {response.respondent_id}
+              Respondent ID: {response.respondent_id}
             </Text>
             <Text style={styles.responseText}>
               Submitted: {response.submitted_at}
