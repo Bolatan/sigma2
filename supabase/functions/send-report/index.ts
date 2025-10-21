@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts"
-import { encode } from "https://deno.land/std@0.224.0/encoding/base64.ts"
+import { encodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts"
 
 // IMPORTANT: This Edge Function now uses SendGrid to send emails.
 // 1. You need a SendGrid account and API key.
@@ -22,7 +22,7 @@ async function fetchAndEncode(url: string): Promise<string> {
     throw new Error(`Failed to fetch attachment from URL: ${url}. Status: ${response.status}`)
   }
   const fileBytes = new Uint8Array(await response.arrayBuffer())
-  return encode(fileBytes)
+  return encodeBase64(fileBytes)
 }
 
 serve(async (req) => {
