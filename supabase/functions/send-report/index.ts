@@ -1,18 +1,17 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts"
 
-// IMPORTANT: This Edge Function uses Resend to send emails.
-// Resend's API is used because it supports URL-based attachments (`path`),
-// which prevents the function from timing out with large files.
+// IMPORTANT: This Edge Function uses SendGrid to send a report download link via email.
+// This approach is used to prevent function timeouts and avoid complex domain verification policies.
 //
 // SETUP:
-// 1. You need a Resend account and API key.
-// 2. You must verify a "Single Sender" in your Resend account. This does NOT require a custom domain.
-// 3. Set RESEND_API_KEY as a secret in your Supabase project dashboard.
-// 4. Set RESEND_FROM_EMAIL as a secret, using the email you verified as a Single Sender.
+// 1. You need a SendGrid account and API key.
+// 2. You should verify a "Single Sender" in your SendGrid account.
+// 3. Set SENDGRID_API_KEY as a secret in your Supabase project dashboard.
+// 4. Set SENDGRID_FROM_EMAIL as a secret, using the email you verified as a Single Sender.
 
-const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY")
-const RESEND_FROM_EMAIL = Deno.env.get("RESEND_FROM_EMAIL")
-const RESEND_API_URL = "https://api.resend.com/emails"
+const SENDGRID_API_KEY = Deno.env.get("SENDGRID_API_KEY")
+const SENDGRID_FROM_EMAIL = Deno.env.get("SENDGRID_FROM_EMAIL")
+const SENDGRID_API_URL = "https://api.sendgrid.com/v3/mail/send"
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -21,34 +20,31 @@ const corsHeaders = {
 }
 
 serve(async (req) => {
-  console.log("send-report function invoked.")
+  console.log("send-report function invoked to send a download link.")
 
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders })
   }
 
   try {
-    // Enhanced logging to help debug configuration issues.
+    // Enhanced logging for debugging.
     console.log("Checking for environment variables...")
-    if (RESEND_API_KEY) {
-      console.log("RESEND_API_KEY secret found.")
+    if (SENDGRID_API_KEY) {
+      console.log("SENDGRID_API_KEY secret found.")
     } else {
-      console.error("CRITICAL: RESEND_API_KEY secret is missing.")
+      console.error("CRITICAL: SENDGRID_API_KEY secret is missing.")
     }
-
-    if (RESEND_FROM_EMAIL) {
-      console.log("RESEND_FROM_EMAIL secret found.")
+    if (SENDGRID_FROM_EMAIL) {
+      console.log("SENDGRID_FROM_EMAIL secret found.")
     } else {
-      console.error("CRITICAL: RESEND_FROM_EMAIL secret is missing.")
+      console.error("CRITICAL: SENDGRID_FROM_EMAIL secret is missing.")
     }
-
-    if (!RESEND_API_KEY || !RESEND_FROM_EMAIL) {
+    if (!SENDGRID_API_KEY || !SENDGRID_FROM_EMAIL) {
       throw new Error("Server configuration error: Required email environment variables are missing.")
     }
 
     const {
       recipients,
-      fileName,
       fileUrl,
       reportTitle,
     } = await req.json()
@@ -60,55 +56,67 @@ serve(async (req) => {
         status: 400,
       })
     }
-    if (!fileName || !fileUrl || !reportTitle) {
-      return new Response(JSON.stringify({ error: "Missing required fields: fileName, fileUrl, and reportTitle are required." }), {
+    if (!fileUrl || !reportTitle) {
+      return new Response(JSON.stringify({ error: "Missing required fields: fileUrl and reportTitle are required." }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 400,
       })
     }
 
+    // Email HTML body with a prominent download button
     const emailHtml = `
-      <div>
-        <h1>Your Scheduled Report is Ready</h1>
+      <div style="font-family: sans-serif; padding: 20px;">
+        <h1 style="color: #333;">Your Scheduled Report is Ready</h1>
         <p>Hello,</p>
-        <p>Please find attached the report: "<strong>${reportTitle}</strong>".</p>
-        <p>This report was generated at: ${new Date().toUTCString()}</p>
-        <p>If you have any questions, please contact our support team.</p>
+        <p>Your report, "<strong>${reportTitle}</strong>," was generated at: ${new Date().toUTCString()}.</p>
+        <p>Please click the button below to download your file:</p>
+        <a href="${fileUrl}" style="background-color: #007bff; color: white; padding: 15px 25px; text-decoration: none; border-radius: 5px; display: inline-block; font-size: 16px;">
+          Download Report
+        </a>
+        <p style="margin-top: 20px; font-size: 12px; color: #888;">
+          If you have any questions, please contact our support team.
+        </p>
       </div>
     `
 
-    console.log(`Attempting to send email from '${RESEND_FROM_EMAIL}' via Resend...`)
-    const resendResponse = await fetch(RESEND_API_URL, {
+    // Construct the SendGrid API payload (no attachment)
+    const sendgridPayload = {
+      personalizations: [{
+        to: recipients.map((email: string) => ({ email })),
+      }],
+      from: {
+        email: SENDGRID_FROM_EMAIL,
+      },
+      subject: `Your Report is Ready for Download: ${reportTitle}`,
+      content: [
+        {
+          type: "text/html",
+          value: emailHtml,
+        },
+      ],
+    }
+
+    console.log(`Attempting to send email from '${SENDGRID_FROM_EMAIL}' via SendGrid...`)
+    const sendgridResponse = await fetch(SENDGRID_API_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${RESEND_API_KEY}`,
+        "Authorization": `Bearer ${SENDGRID_API_KEY}`,
       },
-      body: JSON.stringify({
-        from: RESEND_FROM_EMAIL,
-        to: recipients,
-        subject: `Your Report: ${reportTitle}`,
-        html: emailHtml,
-        attachments: [
-          {
-            filename: fileName,
-            path: fileUrl, // Use 'path' for URL-based attachments to prevent timeouts.
-          },
-        ],
-      }),
+      body: JSON.stringify(sendgridPayload),
     })
 
-    if (!resendResponse.ok) {
-      const responseBodyText = await resendResponse.text()
-      console.error(`Failed to send email via Resend. API returned status: ${resendResponse.status}`)
-      console.error("Resend Response Body:", responseBodyText)
-      throw new Error(`Failed to send email. See function logs for the Resend API response.`)
+    if (!sendgridResponse.ok) {
+      const responseBodyText = await sendgridResponse.text()
+      console.error(`Failed to send email via SendGrid. API returned status: ${sendgridResponse.status}`)
+      console.error("SendGrid Response Body:", responseBodyText)
+      throw new Error(`Failed to send email. See function logs for the SendGrid API response.`)
     }
 
-    console.log("Email sent successfully via Resend.")
-    return new Response(JSON.stringify({ message: "Report sent successfully." }), {
+    console.log("Email with download link sent successfully via SendGrid.")
+    return new Response(JSON.stringify({ message: "Report download link sent successfully." }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 200,
+      status: 202, // SendGrid returns 202 Accepted
     })
   } catch (error) {
     console.error("Fatal error in send-report function:", error.message)
