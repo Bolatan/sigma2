@@ -1,6 +1,7 @@
 import React from 'react';
 import { Page, Text, View, Document, StyleSheet, Image } from '@react-pdf/renderer';
 import { htmlToText } from "html-to-text"
+import he from 'he';
 
 // #region --- TYPE DEFINITIONS ---
 
@@ -167,8 +168,8 @@ const styles = StyleSheet.create({
 // Helper function to format response text
 const formatResponseText = (text: string | null | undefined): string => {
   if (!text) return "N/A"
-  // Remove trailing " &" or just "&"
-  return text.trim().replace(/ &$/, "").trim().replace(/&$/, "").trim()
+  // Decode HTML entities first, then trim any resulting whitespace.
+  return he.decode(text).trim();
 }
 
 const ReportPdf = ({
