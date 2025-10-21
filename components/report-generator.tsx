@@ -7,10 +7,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
-import { Download, Loader2, RefreshCw } from "lucide-react"
-import { generateCustomReport, getReportDataForEditing } from "@/app/admin/reports/actions"
+import { Download, Loader2, RefreshCw, Upload, X, Image as ImageIcon } from "lucide-react"
+import { generateCustomReport, getReportDataForEditing, uploadReportLogo, getReportLogos, deleteReportLogo } from "@/app/admin/reports/actions"
 import { sectionTitleMap } from "@/lib/utils"
 import { RichTextEditor } from "./rich-text-editor"
+import { toast } from "sonner"
 
 interface Survey {
   id: string
@@ -27,6 +28,10 @@ export function ReportGenerator() {
   const [isGenerating, setIsGenerating] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [isFetchingData, startFetchingData] = useTransition();
+  const [companyLogoUrl, setCompanyLogoUrl] = useState<string | null>(null)
+  const [agencyLogoUrl, setAgencyLogoUrl] = useState<string | null>(null)
+  const [isUploadingCompanyLogo, setIsUploadingCompanyLogo] = useState(false)
+  const [isUploadingAgencyLogo, setIsUploadingAgencyLogo] = useState(false)
 
 
   const [editableContent, setEditableContent] = useState<Record<string, string>>(
@@ -46,6 +51,24 @@ export function ReportGenerator() {
     }
     fetchSurveys()
   }, [])
+
+  // Fetch logos when survey changes
+  useEffect(() => {
+    if (!selectedSurvey) {
+      setCompanyLogoUrl(null)
+      setAgencyLogoUrl(null)
+      return
+    }
+
+    const fetchLogos = async () => {
+      const { data, error } = await getReportLogos(selectedSurvey)
+      if (!error && data) {
+        setCompanyLogoUrl(data.companyLogo || null)
+        setAgencyLogoUrl(data.agencyLogo || null)
+      }
+    }
+    fetchLogos()
+  }, [selectedSurvey])
 
   // Fetch data when survey or sections change
   useEffect(() => {
@@ -71,8 +94,22 @@ export function ReportGenerator() {
             if (data[sectionKey]) {
               if (textOnlySections.includes(sectionKey)) {
                 newContent[sectionKey] = data[sectionKey];
+              } else if (sectionKey === "raw_responses") {
+                // Auto-populate raw responses as formatted text
+                const responses = data[sectionKey];
+                if (Array.isArray(responses)) {
+                  newContent[sectionKey] = responses.map((resp, idx) => 
+                    `Response ${idx + 1}:\n${JSON.stringify(resp, null, 2)}`
+                  ).join('\n\n---\n\n');
+                } else {
+                  newContent[sectionKey] = JSON.stringify(responses, null, 2);
+                }
+              } else if (sectionKey === "question_analysis") {
+                // For question analysis, include both text analysis and chart data
+                const analysis = data[sectionKey];
+                newContent[sectionKey] = JSON.stringify(analysis, null, 2);
               } else {
-                // For data-driven sections, stringify the JSON
+                // For other data-driven sections, stringify the JSON
                 newContent[sectionKey] = JSON.stringify(data[sectionKey], null, 2);
               }
             } else {
@@ -107,6 +144,61 @@ export function ReportGenerator() {
     setEditableContent((prev) => ({ ...prev, [section]: content }))
   }
 
+  const handleLogoUpload = async (logoType: "company" | "agency", file: File) => {
+    if (!selectedSurvey) {
+      toast.error("Please select a survey first")
+      return
+    }
+
+    const setLoading = logoType === "company" ? setIsUploadingCompanyLogo : setIsUploadingAgencyLogo
+    setLoading(true)
+
+    try {
+      const formData = new FormData()
+      formData.append("file", file)
+
+      const result = await uploadReportLogo(selectedSurvey, logoType, formData)
+
+      if (result.error) {
+        throw new Error(result.error)
+      }
+
+      if (result.data) {
+        if (logoType === "company") {
+          setCompanyLogoUrl(result.data.fullPath)
+        } else {
+          setAgencyLogoUrl(result.data.fullPath)
+        }
+        toast.success(`${logoType === "company" ? "Company" : "Agency"} logo uploaded successfully`)
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to upload logo")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleLogoDelete = async (logoType: "company" | "agency") => {
+    if (!selectedSurvey) return
+
+    try {
+      const result = await deleteReportLogo(selectedSurvey, logoType)
+
+      if (result.error) {
+        throw new Error(result.error)
+      }
+
+      if (logoType === "company") {
+        setCompanyLogoUrl(null)
+      } else {
+        setAgencyLogoUrl(null)
+      }
+      toast.success(`${logoType === "company" ? "Company" : "Agency"} logo removed`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete logo")
+    }
+  }
+
   const handleGenerateReport = async (format: "pptx" | "pdf" | "excel") => {
     if (!selectedSurvey) {
       setError("Please select a survey.")
@@ -121,7 +213,14 @@ export function ReportGenerator() {
     setError(null)
 
     try {
-      const result = await generateCustomReport(selectedSurvey, selectedSections, format, editableContent)
+      const result = await generateCustomReport(
+        selectedSurvey, 
+        selectedSections, 
+        format, 
+        editableContent,
+        companyLogoUrl || undefined,
+        agencyLogoUrl || undefined
+      )
 
       if (result.error) {
         throw new Error(result.error)
@@ -244,9 +343,125 @@ export function ReportGenerator() {
         {/* Step 4: Generate Report */}
         <div className="space-y-4">
           <div>
-            <Label className="font-bold">Step 4: Generate Report</Label>
-            <p className="text-sm text-muted-foreground">Click to download your customized report.</p>
+            <Label className="font-bold">Step 4: Add Report Branding & Generate</Label>
+            <p className="text-sm text-muted-foreground">
+              Optionally add logos, then download your customized report.
+            </p>
           </div>
+
+          {/* Logo Upload Section - Optional */}
+          {selectedSurvey && (
+            <div className="bg-muted/30 rounded-lg p-4 space-y-4">
+              <div className="flex items-center gap-2">
+                <ImageIcon className="h-5 w-5 text-muted-foreground" />
+                <Label className="font-medium">Report Branding (Optional)</Label>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Company Logo */}
+                <div className="space-y-2">
+                  <Label className="text-sm">Company Logo (Header - Top Left)</Label>
+                  <div className="border-2 border-dashed rounded-lg p-4 text-center bg-background">
+                    {companyLogoUrl ? (
+                      <div className="space-y-2">
+                        <div className="relative inline-block">
+                          <img 
+                            src={companyLogoUrl} 
+                            alt="Company Logo" 
+                            className="max-h-16 mx-auto"
+                          />
+                          <Button
+                            variant="destructive"
+                            size="icon"
+                            className="absolute -top-2 -right-2 h-6 w-6"
+                            onClick={() => handleLogoDelete("company")}
+                          >
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <label className="cursor-pointer">
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/jpg,image/svg+xml"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0]
+                            if (file) handleLogoUpload("company", file)
+                          }}
+                          disabled={isUploadingCompanyLogo}
+                        />
+                        <div className="flex flex-col items-center gap-2">
+                          {isUploadingCompanyLogo ? (
+                            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                          ) : (
+                            <>
+                              <Upload className="h-6 w-6 text-muted-foreground" />
+                              <span className="text-xs text-muted-foreground">
+                                Click to upload (PNG, JPG, SVG)
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </label>
+                    )}
+                  </div>
+                </div>
+
+                {/* Agency Logo */}
+                <div className="space-y-2">
+                  <Label className="text-sm">Agency Logo (Footer - Bottom Right)</Label>
+                  <div className="border-2 border-dashed rounded-lg p-4 text-center bg-background">
+                    {agencyLogoUrl ? (
+                      <div className="space-y-2">
+                        <div className="relative inline-block">
+                          <img 
+                            src={agencyLogoUrl} 
+                            alt="Agency Logo" 
+                            className="max-h-16 mx-auto"
+                          />
+                          <Button
+                            variant="destructive"
+                            size="icon"
+                            className="absolute -top-2 -right-2 h-6 w-6"
+                            onClick={() => handleLogoDelete("agency")}
+                          >
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <label className="cursor-pointer">
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/jpg,image/svg+xml"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0]
+                            if (file) handleLogoUpload("agency", file)
+                          }}
+                          disabled={isUploadingAgencyLogo}
+                        />
+                        <div className="flex flex-col items-center gap-2">
+                          {isUploadingAgencyLogo ? (
+                            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                          ) : (
+                            <>
+                              <Upload className="h-6 w-6 text-muted-foreground" />
+                              <span className="text-xs text-muted-foreground">
+                                Click to upload (PNG, JPG, SVG)
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </label>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {error && <p className="text-sm text-red-500">{error}</p>}
           <div className="flex flex-wrap gap-2">
             <Button
