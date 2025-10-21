@@ -110,7 +110,13 @@ async function getRawResponses(supabase: any, surveyId: string): Promise<RawResp
       id,
       completed_at,
       respondent_email,
-      respondent_data
+      question_responses (
+        answer_text,
+        answer_data,
+        question:questions (
+          question_text
+        )
+      )
     `)
     .eq('survey_id', surveyId)
     .not('completed_at', 'is', null)
@@ -121,11 +127,21 @@ async function getRawResponses(supabase: any, surveyId: string): Promise<RawResp
     return [];
   }
 
-  return data.map((response: any) => ({
-    respondent_id: response.id,
-    submitted_at: new Date(response.completed_at).toLocaleString(),
-    responses: response.respondent_data || {}
-  }));
+  return data.map((response: any) => {
+    const responses = response.question_responses.reduce((acc: Record<string, any>, qr: any) => {
+      if (qr.question && qr.question.question_text) {
+        const answer = qr.answer_text || qr.answer_data;
+        acc[qr.question.question_text] = answer;
+      }
+      return acc;
+    }, {});
+
+    return {
+      respondent_id: response.respondent_email || `Response ID: ${response.id.substring(0, 8)}`,
+      submitted_at: new Date(response.completed_at).toLocaleString(),
+      responses: responses
+    };
+  });
 }
 
 async function enrichQuestionAnalysisWithCharts(
