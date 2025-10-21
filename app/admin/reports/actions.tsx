@@ -113,7 +113,7 @@ async function getRawResponses(supabase: any, surveyId: string): Promise<RawResp
       respondent_data
     `)
     .eq('survey_id', surveyId)
-    .eq('is_complete', true)
+    .not('completed_at', 'is', null)
     .order('completed_at', { ascending: false });
 
   if (error) {
