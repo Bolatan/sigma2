@@ -110,6 +110,9 @@ async function getRawResponses(supabase: any, surveyId: string): Promise<RawResp
       id,
       completed_at,
       respondent_email,
+      user:profiles (
+        email
+      ),
       question_responses (
         answer_text,
         answer_data,
@@ -136,8 +139,10 @@ async function getRawResponses(supabase: any, surveyId: string): Promise<RawResp
       return acc;
     }, {});
 
+    const respondentId = response.user?.email || response.respondent_email || `Response ID: ${response.id.substring(0, 8)}`;
+
     return {
-      respondent_id: response.respondent_email || `Response ID: ${response.id.substring(0, 8)}`,
+      respondent_id: respondentId,
       submitted_at: new Date(response.completed_at).toLocaleString(),
       responses: responses
     };
