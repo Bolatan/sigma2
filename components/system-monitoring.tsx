@@ -22,30 +22,51 @@ interface SystemHealth {
   updated_at: string
 }
 
+interface ServiceHealth {
+  id: number
+  name: string
+  status: string
+  uptime: string
+  responseTime: string
+  updated_at: string
+}
+
 export function SystemMonitoring() {
   const [systemHealth, setSystemHealth] = useState<SystemHealth | null>(null)
+  const [serviceHealth, setServiceHealth] = useState<ServiceHealth[]>([])
   const [loading, setLoading] = useState(true)
   const supabase = createClient()
 
   useEffect(() => {
     const fetchInitialData = async () => {
-      const { data, error } = await supabase
-        .from("system_health_metrics")
-        .select("*")
-        .single()
+      setLoading(true)
+      try {
+        const [systemHealthRes, serviceHealthRes] = await Promise.all([
+          supabase.from("system_health_metrics").select("*").single(),
+          supabase.from("service_health_metrics").select("*"),
+        ])
 
-      if (error) {
-        console.error("Error fetching initial system health:", error)
-        setLoading(false)
-      } else if (data) {
-        setSystemHealth(data as SystemHealth)
+        if (systemHealthRes.error) {
+          console.error("Error fetching initial system health:", systemHealthRes.error)
+        } else if (systemHealthRes.data) {
+          setSystemHealth(systemHealthRes.data as SystemHealth)
+        }
+
+        if (serviceHealthRes.error) {
+          console.error("Error fetching initial service health:", serviceHealthRes.error)
+        } else if (serviceHealthRes.data) {
+          setServiceHealth(serviceHealthRes.data as ServiceHealth[])
+        }
+      } catch (error) {
+        console.error("Error fetching initial data:", error)
+      } finally {
         setLoading(false)
       }
     }
 
     fetchInitialData()
 
-    const channel = supabase
+    const systemHealthChannel = supabase
       .channel("system-health-metrics-realtime")
       .on(
         "postgres_changes",
@@ -53,7 +74,6 @@ export function SystemMonitoring() {
           event: "UPDATE",
           schema: "public",
           table: "system_health_metrics",
-          filter: "id=eq.1",
         },
         (payload) => {
           setSystemHealth(payload.new as SystemHealth)
@@ -61,17 +81,30 @@ export function SystemMonitoring() {
       )
       .subscribe()
 
+    const serviceHealthChannel = supabase
+      .channel("service-health-metrics-realtime")
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "service_health_metrics",
+        },
+        (payload) => {
+          setServiceHealth((prevServices) =>
+            prevServices.map((service) =>
+              service.id === payload.new.id ? (payload.new as ServiceHealth) : service,
+            ),
+          )
+        },
+      )
+      .subscribe()
+
     return () => {
-      supabase.removeChannel(channel)
+      supabase.removeChannel(systemHealthChannel)
+      supabase.removeChannel(serviceHealthChannel)
     }
   }, [supabase])
-
-  const services = [
-    { name: "Web Server", status: "healthy", uptime: "99.9%", responseTime: "120ms" },
-    { name: "Database", status: "healthy", uptime: "99.8%", responseTime: "45ms" },
-    { name: "Email Service", status: "warning", uptime: "98.5%", responseTime: "230ms" },
-    { name: "File Storage", status: "healthy", uptime: "99.9%", responseTime: "89ms" },
-  ]
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -183,8 +216,8 @@ export function SystemMonitoring() {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {services.map((service, index) => (
-                  <div key={index} className="flex items-center justify-between p-4 border rounded-lg">
+                {serviceHealth.map((service) => (
+                  <div key={service.id} className="flex items-center justify-between p-4 border rounded-lg">
                     <div className="flex items-center gap-3">
                       {getStatusIcon(service.status)}
                       <div>

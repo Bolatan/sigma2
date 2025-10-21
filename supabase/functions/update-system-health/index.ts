@@ -27,16 +27,46 @@ Deno.serve(async (req) => {
       updated_at: new Date().toISOString(),
     };
 
-    const { error } = await supabaseClient
+    const { error: systemHealthError } = await supabaseClient
       .from("system_health_metrics")
       .update(newMetrics)
       .eq("id", 1);
 
-    if (error) {
-      throw error;
+    if (systemHealthError) {
+      throw systemHealthError;
     }
 
-    return new Response(JSON.stringify({ message: "System health updated successfully" }), {
+    const services = ["Web Server", "Database", "Email Service", "File Storage"];
+    const serviceHealthUpdates = services.map(name => {
+      const statuses = ["healthy", "warning", "error"];
+      const randomStatus = statuses[Math.floor(Math.random() * statuses.length)];
+      return {
+        name,
+        status: randomStatus,
+        uptime: `${(100 - Math.random() * 2).toFixed(2)}%`,
+        responseTime: `${Math.floor(Math.random() * 400) + 20}ms`,
+        updated_at: new Date().toISOString(),
+      };
+    });
+
+    for (const service of serviceHealthUpdates) {
+      const { error: serviceError } = await supabaseClient
+        .from("service_health_metrics")
+        .update({
+          status: service.status,
+          uptime: service.uptime,
+          responseTime: service.responseTime,
+          updated_at: service.updated_at,
+        })
+        .eq("name", service.name);
+
+      if (serviceError) {
+        console.error(`Error updating service ${service.name}:`, serviceError);
+        throw serviceError;
+      }
+    }
+
+    return new Response(JSON.stringify({ message: "System and service health updated successfully" }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 200,
     });
