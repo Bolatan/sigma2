@@ -1,24 +1,24 @@
-import { serve } from "https-deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https-esm.sh/@supabase/supabase-js@2";
+import { serve } from "std/http/server.ts"
+import { createClient } from "@supabase/supabase-js"
 
-const supabaseUrl = Deno.env.get("SUPABASE_URL");
-const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+const supabaseUrl = Deno.env.get("SUPABASE_URL")
+const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")
 
 if (!supabaseUrl || !serviceRoleKey) {
-  console.error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
-  Deno.exit(1);
+  console.error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY")
+  Deno.exit(1)
 }
 
-const supabase = createClient(supabaseUrl, serviceRoleKey);
+const supabase = createClient(supabaseUrl, serviceRoleKey)
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response("ok", { headers: corsHeaders })
   }
 
   try {
@@ -36,15 +36,15 @@ serve(async (req) => {
       diskUsage: 70, // Assuming disk usage is stable
       dbConnections: Math.floor(25 + Math.random() * 10),
       updated_at: new Date().toISOString(),
-    };
+    }
 
     const { error: systemHealthError } = await supabase
       .from("system_health_metrics")
       .update(updatedSystemHealth)
-      .eq("id", 1);
+      .eq("id", 1)
 
     if (systemHealthError) {
-      throw new Error(`Error updating system health: ${systemHealthError.message}`);
+      throw new Error(`Error updating system health: ${systemHealthError.message}`)
     }
 
     // Generate realistic-looking service health data
@@ -53,7 +53,7 @@ serve(async (req) => {
       { id: 2, name: "Database" },
       { id: 3, name: "Email Service" },
       { id: 4, name: "File Storage" },
-    ];
+    ]
 
     for (const service of services) {
       const updatedServiceHealth = {
@@ -61,22 +61,22 @@ serve(async (req) => {
         uptime: `${(99.9 - Math.random() * 0.2).toFixed(2)}%`,
         responseTime: `${Math.floor(80 + Math.random() * 70)}ms`,
         updated_at: new Date().toISOString(),
-      };
+      }
       const { error: serviceHealthError } = await supabase
         .from("service_health_metrics")
         .update(updatedServiceHealth)
-        .eq("id", service.id);
+        .eq("id", service.id)
 
       if (serviceHealthError) {
-        console.error(`Error updating service ${service.name}:`, serviceHealthError.message);
+        console.error(`Error updating service ${service.name}:`, serviceHealthError.message)
       }
     }
 
     return new Response(JSON.stringify({ message: "System health updated successfully" }), {
       headers: { "Content-Type": "application/json", ...corsHeaders },
       status: 200,
-    });
+    })
   } catch (err) {
-    return new Response(String(err?.message ?? err), { status: 500, headers: corsHeaders });
+    return new Response(String(err?.message ?? err), { status: 500, headers: corsHeaders })
   }
-});
+})
