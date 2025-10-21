@@ -441,7 +441,7 @@ async function createPptx(
       let yPos = 1.5;
 
       slideResponses.forEach((resp) => {
-        const responseText = `Respondent: ${resp.respondent_id}\nSubmitted: ${resp.submitted_at}\n\n${JSON.stringify(resp.responses, null, 2).substring(0, 300)}...`;
+        const responseText = `Respondent: ${resp.respondent_id.substring(0, 12)}...\nSubmitted: ${resp.submitted_at}\n\n${JSON.stringify(resp.responses, null, 2).substring(0, 300)}...`;
         slide.addText(responseText, {
           x: 0.5,
           y: yPos,
@@ -482,7 +482,7 @@ function addExcelSheet(workbook: XLSX.WorkBook, sheetName: string, questions: Qu
       q.answers.forEach((a) => worksheet_data.push([a.answer, a.count, a.percentage]));
     } else {
       worksheet_data.push(["Respondent ID", "Response"]);
-      q.answers.forEach((a: any) => worksheet_data.push([a.respondent_id || 'N/A', a.answer || 'No Answer']));
+      q.answers.forEach((a: any) => worksheet_data.push([(a.respondent_id || 'N/A').substring(0, 8), a.answer || 'No Answer']));
     }
   });
 
