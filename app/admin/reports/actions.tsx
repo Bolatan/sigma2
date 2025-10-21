@@ -109,7 +109,7 @@ async function getRawResponses(supabase: any, surveyId: string): Promise<RawResp
     .select(`
       id,
       completed_at,
-      respondent_id,
+      respondent_email,
       response_data
     `)
     .eq('survey_id', surveyId)
@@ -122,7 +122,7 @@ async function getRawResponses(supabase: any, surveyId: string): Promise<RawResp
   }
 
   return data.map((response: any) => ({
-    respondent_id: response.respondent_id,
+    respondent_id: response.id,
     submitted_at: new Date(response.completed_at).toLocaleString(),
     responses: response.response_data || {}
   }));
