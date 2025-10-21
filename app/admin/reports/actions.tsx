@@ -104,15 +104,14 @@ interface EditableContent {
 // #region --- DATA FETCHING & RECORDING ---
 
 async function getRawResponses(supabase: any, surveyId: string): Promise<RawResponseData[]> {
-  const { data, error } = await supabase
+  // Step 1: Fetch survey responses along with question responses
+  const { data: surveyResponses, error: surveyResponsesError } = await supabase
     .from('survey_responses')
     .select(`
       id,
+      user_id,
       completed_at,
       respondent_email,
-      user:profiles (
-        email
-      ),
       question_responses (
         answer_text,
         answer_data,
@@ -125,12 +124,33 @@ async function getRawResponses(supabase: any, surveyId: string): Promise<RawResp
     .not('completed_at', 'is', null)
     .order('completed_at', { ascending: false });
 
-  if (error) {
-    console.error('Error fetching raw responses:', error);
+  if (surveyResponsesError) {
+    console.error('Error fetching raw responses:', surveyResponsesError);
     return [];
   }
 
-  return data.map((response: any) => {
+  // Step 2: Extract user IDs and fetch corresponding user emails in a separate query
+  const userIds = surveyResponses
+    .map((response: any) => response.user_id)
+    .filter((id: string | null) => id !== null);
+
+  let userEmailMap = new Map<string, string>();
+  if (userIds.length > 0) {
+    const { data: users, error: usersError } = await supabase
+      .from('profiles')
+      .select('id, email')
+      .in('id', userIds);
+
+    if (usersError) {
+      console.error('Error fetching user profiles:', usersError);
+      // Continue without user emails if this fails
+    } else {
+      userEmailMap = new Map(users.map((user: any) => [user.id, user.email]));
+    }
+  }
+
+  // Step 3: Map the data, combining results from both queries
+  return surveyResponses.map((response: any) => {
     const responses = response.question_responses.reduce((acc: Record<string, any>, qr: any) => {
       if (qr.question && qr.question.question_text) {
         const answer = qr.answer_text || qr.answer_data;
@@ -139,7 +159,7 @@ async function getRawResponses(supabase: any, surveyId: string): Promise<RawResp
       return acc;
     }, {});
 
-    const respondentId = response.user?.email || response.respondent_email || `Response ID: ${response.id.substring(0, 8)}`;
+    const respondentId = userEmailMap.get(response.user_id) || response.respondent_email || `Response ID: ${response.id.substring(0, 8)}`;
 
     return {
       respondent_id: respondentId,
