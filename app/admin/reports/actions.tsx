@@ -9,7 +9,6 @@ import { renderToStream } from '@react-pdf/renderer';
 import ReportPdf from './components/pdf/ReportPdf';
 import React from 'react';
 import { htmlToText } from "html-to-text"
-import { ChartJSNodeCanvas } from 'chartjs-node-canvas';
 
 // #region --- TYPE DEFINITIONS ---
 
@@ -101,71 +100,6 @@ interface EditableContent {
 }
 
 // #endregion --- TYPE DEFINITIONS ---
-
-// #region --- CHART GENERATION ---
-
-const chartJSNodeCanvas = new ChartJSNodeCanvas({ 
-  width: 800, 
-  height: 600,
-  backgroundColour: 'white'
-});
-
-async function generateChartImage(chartData: QuestionAnalysisData['chart_data']): Promise<Buffer | null> {
-  if (!chartData) return null;
-
-  const configuration = {
-    type: chartData.type,
-    data: {
-      labels: chartData.labels,
-      datasets: chartData.datasets.map(dataset => ({
-        ...dataset,
-        backgroundColor: dataset.backgroundColor || [
-          'rgba(54, 162, 235, 0.8)',
-          'rgba(255, 99, 132, 0.8)',
-          'rgba(255, 206, 86, 0.8)',
-          'rgba(75, 192, 192, 0.8)',
-          'rgba(153, 102, 255, 0.8)',
-          'rgba(255, 159, 64, 0.8)',
-        ],
-        borderColor: dataset.borderColor || [
-          'rgba(54, 162, 235, 1)',
-          'rgba(255, 99, 132, 1)',
-          'rgba(255, 206, 86, 1)',
-          'rgba(75, 192, 192, 1)',
-          'rgba(153, 102, 255, 1)',
-          'rgba(255, 159, 64, 1)',
-        ],
-        borderWidth: 1
-      }))
-    },
-    options: {
-      responsive: true,
-      plugins: {
-        legend: {
-          display: chartData.type === 'pie',
-          position: 'bottom'
-        },
-        title: {
-          display: false
-        }
-      },
-      scales: chartData.type !== 'pie' ? {
-        y: {
-          beginAtZero: true
-        }
-      } : undefined
-    }
-  };
-
-  try {
-    return await chartJSNodeCanvas.renderToBuffer(configuration as any);
-  } catch (error) {
-    console.error('Error generating chart:', error);
-    return null;
-  }
-}
-
-// #endregion --- CHART GENERATION ---
 
 // #region --- DATA FETCHING & RECORDING ---
 
@@ -347,24 +281,32 @@ async function createPptx(
   // Helper function to add logos to a slide
   const addLogosToSlide = (slide: any) => {
     if (companyLogoUrl) {
-      slide.addImage({
-        path: companyLogoUrl,
-        x: 0.3,
-        y: 0.2,
-        w: 1.5,
-        h: 0.5,
-        sizing: { type: 'contain', w: 1.5, h: 0.5 }
-      })
+      try {
+        slide.addImage({
+          path: companyLogoUrl,
+          x: 0.3,
+          y: 0.2,
+          w: 1.5,
+          h: 0.5,
+          sizing: { type: 'contain', w: 1.5, h: 0.5 }
+        })
+      } catch (error) {
+        console.error('Error adding company logo:', error)
+      }
     }
     if (agencyLogoUrl) {
-      slide.addImage({
-        path: agencyLogoUrl,
-        x: 8.5,
-        y: 5.1,
-        w: 1.2,
-        h: 0.4,
-        sizing: { type: 'contain', w: 1.2, h: 0.4 }
-      })
+      try {
+        slide.addImage({
+          path: agencyLogoUrl,
+          x: 8.5,
+          y: 5.1,
+          w: 1.2,
+          h: 0.4,
+          sizing: { type: 'contain', w: 1.2, h: 0.4 }
+        })
+      } catch (error) {
+        console.error('Error adding agency logo:', error)
+      }
     }
   }
 
@@ -400,59 +342,51 @@ async function createPptx(
       [{ text: "Total Responses", options: { bold: true } }, overview.total_responses.toString()],
       [{ text: "Completion Rate", options: { bold: true } }, `${overview.completion_rate.toFixed(1)}%`],
     ]
-    overviewSlide.addTable(overviewTable, { x: 0.5, y: 1.0, w: "90%" })
-    overviewSlide.addText(`Background: ${overview.background}`, { x: 0.5, y: 3.5, w: "90%", h: 1 })
-    overviewSlide.addText(`Objectives: ${overview.objectives}`, { x: 0.5, y: 4.5, w: "90%", h: 1 })
+    overviewSlide.addTable(overviewTable, { x: 0.5, y: 1.5, w: "90%" })
+    overviewSlide.addText(`Background: ${overview.background}`, { x: 0.5, y: 3.5, w: "90%", h: 1, fontSize: 12 })
+    overviewSlide.addText(`Objectives: ${overview.objectives}`, { x: 0.5, y: 4.5, w: "90%", h: 1, fontSize: 12 })
   }
 
-  // Question Analysis Slides with Charts
+  // Question Analysis Slides with Built-in Charts
   if (reportData.question_analysis && sections.includes("question_analysis")) {
     for (const q of reportData.question_analysis) {
       const slide = pptx.addSlide()
       addLogosToSlide(slide)
       slide.addText(q.question_text, { x: 0.5, y: 0.8, w: "90%", fontSize: 18, bold: true })
 
-      if (q.answer_data && q.chart_data) {
-        // Generate chart image
-        const chartBuffer = await generateChartImage(q.chart_data);
-        
-        if (chartBuffer) {
-          const chartBase64 = chartBuffer.toString('base64');
-          slide.addImage({
-            data: `data:image/png;base64,${chartBase64}`,
-            x: 0.5,
-            y: 1.0,
-            w: 9,
-            h: 4.5
-          });
-        } else {
-          // Fallback to table if chart generation fails
-          const chartData = q.answer_data.map(a => ({
-            name: a.answer,
-            value: a.count ?? 0,
-          }))
+      if (q.answer_data && q.answer_data.length > 0) {
+        // Use pptxgenjs built-in chart (no canvas needed)
+        const chartData = q.answer_data.map(a => ({
+          name: a.answer,
+          labels: [a.answer],
+          values: [a.count ?? 0],
+        }))
 
-          slide.addChart(pptx.charts.BAR, chartData, {
-            x: 0.5, y: 1.0, w: "90%", h: "80%",
-            barDir: 'bar',
-            catAxisLabelColor: "495057",
-            valAxisLabelColor: "495057",
-            showValue: true,
-          })
-        }
-      } else if (q.individual_responses) {
-        let responseText = q.individual_responses.slice(0, 10).map(r => `- ${r.answer}`).join('\n');
+        slide.addChart(pptx.charts.BAR, chartData, {
+          x: 1.0,
+          y: 1.5,
+          w: 8,
+          h: 3.5,
+          barDir: 'bar',
+          catAxisLabelColor: "495057",
+          valAxisLabelColor: "495057",
+          showValue: true,
+          showTitle: false,
+          chartColors: ['4472C4', 'ED7D31', 'A5A5A5', 'FFC000', '5B9BD5', '70AD47']
+        })
+      } else if (q.individual_responses && q.individual_responses.length > 0) {
+        let responseText = q.individual_responses.slice(0, 10).map(r => `• ${r.answer}`).join('\n');
         if (q.individual_responses.length > 10) {
           responseText += `\n... and ${q.individual_responses.length - 10} more responses`;
         }
-        slide.addText(responseText, { x: 0.5, y: 1.0, w: "90%", h: "80%", fontSize: 12 });
+        slide.addText(responseText, { x: 0.5, y: 1.5, w: "90%", fontSize: 11, valign: 'top' });
       }
     }
   }
 
   // Raw Responses Slides
   if (reportData.raw_responses && sections.includes("raw_responses")) {
-    const responsesPerSlide = 3;
+    const responsesPerSlide = 2;
     const responses = reportData.raw_responses;
     
     for (let i = 0; i < responses.length; i += responsesPerSlide) {
@@ -463,19 +397,20 @@ async function createPptx(
       });
 
       const slideResponses = responses.slice(i, i + responsesPerSlide);
-      let yPos = 1.0;
+      let yPos = 1.5;
 
-      slideResponses.forEach((resp, idx) => {
-        const responseText = `Respondent: ${resp.respondent_id.substring(0, 8)}...\nSubmitted: ${resp.submitted_at}\n${JSON.stringify(resp.responses, null, 2).substring(0, 200)}...`;
+      slideResponses.forEach((resp) => {
+        const responseText = `Respondent: ${resp.respondent_id.substring(0, 12)}...\nSubmitted: ${resp.submitted_at}\n\n${JSON.stringify(resp.responses, null, 2).substring(0, 300)}...`;
         slide.addText(responseText, {
           x: 0.5,
           y: yPos,
           w: "90%",
-          h: 1.5,
-          fontSize: 10,
-          color: "333333"
+          h: 2,
+          fontSize: 9,
+          color: "333333",
+          fontFace: "Courier New"
         });
-        yPos += 1.7;
+        yPos += 2.2;
       });
     }
   }
@@ -546,7 +481,7 @@ function addExcelQuestionAnalysisSheet(workbook: XLSX.WorkBook, sheetName: strin
   let worksheet_data: any[] = [
     ["Question Analysis"]
   ]
-  questions.forEach((q, i) => {
+  questions.forEach((q) => {
     worksheet_data.push([]) // Spacer
     worksheet_data.push([`Q${q.order_index + 1}: ${q.question_text}`])
     worksheet_data.push([`Type: ${q.question_type.replace(/_/g, " ")}`, `Responses: ${q.responses_count}`])
