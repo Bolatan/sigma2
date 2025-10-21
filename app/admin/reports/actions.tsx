@@ -9,7 +9,7 @@ import { renderToStream } from '@react-pdf/renderer';
 import ReportPdf from './components/pdf/ReportPdf';
 import React from 'react';
 import { htmlToText } from "html-to-text"
-
+import { ChartJSNodeCanvas } from 'chartjs-node-canvas';
 
 // #region --- TYPE DEFINITIONS ---
 
@@ -39,8 +39,23 @@ interface QuestionAnalysisData {
   individual_responses: {
     answer: string
   }[] | null
+  chart_data?: {
+    type: 'bar' | 'pie' | 'line'
+    labels: string[]
+    datasets: {
+      label: string
+      data: number[]
+      backgroundColor?: string[]
+      borderColor?: string[]
+    }[]
+  }
 }
 
+interface RawResponseData {
+  respondent_id: string
+  submitted_at: string
+  responses: Record<string, any>
+}
 
 interface RespondentProfileData {
   question: string
@@ -75,6 +90,7 @@ interface ReportData {
   drivers_of_purchase?: QuestionData[]
   marketing_channels_awareness?: QuestionData[]
   question_analysis?: QuestionAnalysisData[]
+  raw_responses?: RawResponseData[]
   executive_summary?: string
   recommendations?: string
   [key: string]: any // For dynamic access
@@ -86,18 +102,148 @@ interface EditableContent {
 
 // #endregion --- TYPE DEFINITIONS ---
 
+// #region --- CHART GENERATION ---
+
+const chartJSNodeCanvas = new ChartJSNodeCanvas({ 
+  width: 800, 
+  height: 600,
+  backgroundColour: 'white'
+});
+
+async function generateChartImage(chartData: QuestionAnalysisData['chart_data']): Promise<Buffer | null> {
+  if (!chartData) return null;
+
+  const configuration = {
+    type: chartData.type,
+    data: {
+      labels: chartData.labels,
+      datasets: chartData.datasets.map(dataset => ({
+        ...dataset,
+        backgroundColor: dataset.backgroundColor || [
+          'rgba(54, 162, 235, 0.8)',
+          'rgba(255, 99, 132, 0.8)',
+          'rgba(255, 206, 86, 0.8)',
+          'rgba(75, 192, 192, 0.8)',
+          'rgba(153, 102, 255, 0.8)',
+          'rgba(255, 159, 64, 0.8)',
+        ],
+        borderColor: dataset.borderColor || [
+          'rgba(54, 162, 235, 1)',
+          'rgba(255, 99, 132, 1)',
+          'rgba(255, 206, 86, 1)',
+          'rgba(75, 192, 192, 1)',
+          'rgba(153, 102, 255, 1)',
+          'rgba(255, 159, 64, 1)',
+        ],
+        borderWidth: 1
+      }))
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: {
+          display: chartData.type === 'pie',
+          position: 'bottom'
+        },
+        title: {
+          display: false
+        }
+      },
+      scales: chartData.type !== 'pie' ? {
+        y: {
+          beginAtZero: true
+        }
+      } : undefined
+    }
+  };
+
+  try {
+    return await chartJSNodeCanvas.renderToBuffer(configuration as any);
+  } catch (error) {
+    console.error('Error generating chart:', error);
+    return null;
+  }
+}
+
+// #endregion --- CHART GENERATION ---
+
 // #region --- DATA FETCHING & RECORDING ---
 
-async function getCustomReportData(supabase: any, surveyId: string, sections: string[]): Promise<ReportData> {
-  const dataSections = sections.filter((s) => s !== "executive_summary" && s !== "recommendations")
-  if (dataSections.length === 0) return {}
+async function getRawResponses(supabase: any, surveyId: string): Promise<RawResponseData[]> {
+  const { data, error } = await supabase
+    .from('survey_responses')
+    .select(`
+      id,
+      submitted_at,
+      respondent_id,
+      response_data
+    `)
+    .eq('survey_id', surveyId)
+    .eq('is_complete', true)
+    .order('submitted_at', { ascending: false });
 
-  const { data, error } = await supabase.rpc("get_custom_report_data", {
-    p_survey_id: surveyId,
-    p_sections: dataSections,
-  })
-  if (error) throw new Error(`Failed to fetch custom report data: ${error.message}`)
-  return data || {}
+  if (error) {
+    console.error('Error fetching raw responses:', error);
+    return [];
+  }
+
+  return data.map((response: any) => ({
+    respondent_id: response.respondent_id,
+    submitted_at: new Date(response.submitted_at).toLocaleString(),
+    responses: response.response_data || {}
+  }));
+}
+
+async function enrichQuestionAnalysisWithCharts(
+  questionAnalysis: QuestionAnalysisData[]
+): Promise<QuestionAnalysisData[]> {
+  return questionAnalysis.map(question => {
+    // Only generate chart data for quantitative questions
+    if (question.answer_data && question.answer_data.length > 0) {
+      const chartData = {
+        type: 'bar' as const,
+        labels: question.answer_data.map(a => a.answer),
+        datasets: [{
+          label: 'Response Count',
+          data: question.answer_data.map(a => a.count || 0),
+        }]
+      };
+
+      return {
+        ...question,
+        chart_data: chartData
+      };
+    }
+    
+    return question;
+  });
+}
+
+async function getCustomReportData(supabase: any, surveyId: string, sections: string[]): Promise<ReportData> {
+  const dataSections = sections.filter((s) => s !== "executive_summary" && s !== "recommendations" && s !== "raw_responses")
+  
+  let reportData: ReportData = {};
+
+  if (dataSections.length > 0) {
+    const { data, error } = await supabase.rpc("get_custom_report_data", {
+      p_survey_id: surveyId,
+      p_sections: dataSections,
+    })
+    if (error) throw new Error(`Failed to fetch custom report data: ${error.message}`)
+    reportData = data || {}
+  }
+
+  // Fetch raw responses if requested
+  if (sections.includes("raw_responses")) {
+    reportData.raw_responses = await getRawResponses(supabase, surveyId);
+  }
+
+  // Enrich question analysis with chart data
+  if (reportData.question_analysis && sections.includes("question_analysis")) {
+    reportData.question_analysis = await enrichQuestionAnalysisWithCharts(reportData.question_analysis);
+  }
+
+  return reportData;
 }
 
 
@@ -160,7 +306,9 @@ async function createPdf(
   reportData: ReportData,
   sections: string[],
   editableContent: EditableContent,
-  reportTitle: string
+  reportTitle: string,
+  companyLogoUrl?: string,
+  agencyLogoUrl?: string
 ): Promise<Buffer> {
   const stream = await renderToStream(
     <ReportPdf
@@ -168,6 +316,8 @@ async function createPdf(
       sections={sections}
       editableContent={editableContent}
       reportTitle={reportTitle}
+      companyLogoUrl={companyLogoUrl}
+      agencyLogoUrl={agencyLogoUrl}
     />
   )
 
@@ -187,13 +337,40 @@ async function createPptx(
   reportData: ReportData,
   sections: string[],
   editableContent: EditableContent,
-  reportTitle: string
+  reportTitle: string,
+  companyLogoUrl?: string,
+  agencyLogoUrl?: string
 ): Promise<Blob> {
   const pptx = new pptxgen()
   pptx.layout = "LAYOUT_16x9"
 
+  // Helper function to add logos to a slide
+  const addLogosToSlide = (slide: any) => {
+    if (companyLogoUrl) {
+      slide.addImage({
+        path: companyLogoUrl,
+        x: 0.3,
+        y: 0.2,
+        w: 1.5,
+        h: 0.5,
+        sizing: { type: 'contain', w: 1.5, h: 0.5 }
+      })
+    }
+    if (agencyLogoUrl) {
+      slide.addImage({
+        path: agencyLogoUrl,
+        x: 8.5,
+        y: 5.1,
+        w: 1.2,
+        h: 0.4,
+        sizing: { type: 'contain', w: 1.2, h: 0.4 }
+      })
+    }
+  }
+
   // Title Slide
   const titleSlide = pptx.addSlide()
+  addLogosToSlide(titleSlide)
   titleSlide.addText(reportTitle, {
     x: 0.5,
     y: 2.5,
@@ -215,7 +392,8 @@ async function createPptx(
   if (reportData.study_overview && sections.includes("study_overview")) {
     const overview = reportData.study_overview
     const overviewSlide = pptx.addSlide()
-    overviewSlide.addText("Study Overview", { x: 0.5, y: 0.25, w: "90%", fontSize: 24, bold: true })
+    addLogosToSlide(overviewSlide)
+    overviewSlide.addText("Study Overview", { x: 0.5, y: 0.8, w: "90%", fontSize: 24, bold: true })
     const overviewTable = [
       [{ text: "Project Name", options: { bold: true } }, overview.project_name],
       [{ text: "Company", options: { bold: true } }, overview.company_name],
@@ -227,30 +405,79 @@ async function createPptx(
     overviewSlide.addText(`Objectives: ${overview.objectives}`, { x: 0.5, y: 4.5, w: "90%", h: 1 })
   }
 
-  // Question Analysis Slides
+  // Question Analysis Slides with Charts
   if (reportData.question_analysis && sections.includes("question_analysis")) {
-    reportData.question_analysis.forEach(q => {
+    for (const q of reportData.question_analysis) {
       const slide = pptx.addSlide()
-      slide.addText(q.question_text, { x: 0.5, y: 0.25, w: "90%", fontSize: 18, bold: true })
+      addLogosToSlide(slide)
+      slide.addText(q.question_text, { x: 0.5, y: 0.8, w: "90%", fontSize: 18, bold: true })
 
-      if (q.answer_data) {
-        const chartData = q.answer_data.map(a => ({
-          name: a.answer,
-          value: a.count ?? 0,
-        }))
+      if (q.answer_data && q.chart_data) {
+        // Generate chart image
+        const chartBuffer = await generateChartImage(q.chart_data);
+        
+        if (chartBuffer) {
+          const chartBase64 = chartBuffer.toString('base64');
+          slide.addImage({
+            data: `data:image/png;base64,${chartBase64}`,
+            x: 0.5,
+            y: 1.0,
+            w: 9,
+            h: 4.5
+          });
+        } else {
+          // Fallback to table if chart generation fails
+          const chartData = q.answer_data.map(a => ({
+            name: a.answer,
+            value: a.count ?? 0,
+          }))
 
-        slide.addChart(pptx.charts.BAR, chartData, {
-          x: 0.5, y: 1.0, w: "90%", h: "80%",
-          barDir: 'bar',
-          catAxisLabelColor: "495057",
-          valAxisLabelColor: "495057",
-          showValue: true,
-        })
+          slide.addChart(pptx.charts.BAR, chartData, {
+            x: 0.5, y: 1.0, w: "90%", h: "80%",
+            barDir: 'bar',
+            catAxisLabelColor: "495057",
+            valAxisLabelColor: "495057",
+            showValue: true,
+          })
+        }
       } else if (q.individual_responses) {
-        let responseText = q.individual_responses.map(r => `- ${r.answer}`).join('\n');
+        let responseText = q.individual_responses.slice(0, 10).map(r => `- ${r.answer}`).join('\n');
+        if (q.individual_responses.length > 10) {
+          responseText += `\n... and ${q.individual_responses.length - 10} more responses`;
+        }
         slide.addText(responseText, { x: 0.5, y: 1.0, w: "90%", h: "80%", fontSize: 12 });
       }
-    })
+    }
+  }
+
+  // Raw Responses Slides
+  if (reportData.raw_responses && sections.includes("raw_responses")) {
+    const responsesPerSlide = 3;
+    const responses = reportData.raw_responses;
+    
+    for (let i = 0; i < responses.length; i += responsesPerSlide) {
+      const slide = pptx.addSlide();
+      addLogosToSlide(slide);
+      slide.addText(`Raw Responses (${i + 1}-${Math.min(i + responsesPerSlide, responses.length)} of ${responses.length})`, {
+        x: 0.5, y: 0.8, w: "90%", fontSize: 20, bold: true
+      });
+
+      const slideResponses = responses.slice(i, i + responsesPerSlide);
+      let yPos = 1.0;
+
+      slideResponses.forEach((resp, idx) => {
+        const responseText = `Respondent: ${resp.respondent_id.substring(0, 8)}...\nSubmitted: ${resp.submitted_at}\n${JSON.stringify(resp.responses, null, 2).substring(0, 200)}...`;
+        slide.addText(responseText, {
+          x: 0.5,
+          y: yPos,
+          w: "90%",
+          h: 1.5,
+          fontSize: 10,
+          color: "333333"
+        });
+        yPos += 1.7;
+      });
+    }
   }
 
   return pptx.write("blob")
@@ -292,6 +519,29 @@ function addExcelContentSheet(workbook: XLSX.WorkBook, sheetName: string, conten
   XLSX.utils.book_append_sheet(workbook, worksheet, sheetName.substring(0, 31))
 }
 
+function addExcelRawResponsesSheet(workbook: XLSX.WorkBook, responses: RawResponseData[]) {
+  let worksheet_data: any[] = [
+    ["Raw Survey Responses"],
+    []
+  ];
+
+  responses.forEach((resp, idx) => {
+    worksheet_data.push([`Response ${idx + 1}`]);
+    worksheet_data.push(["Respondent ID", resp.respondent_id]);
+    worksheet_data.push(["Submitted At", resp.submitted_at]);
+    worksheet_data.push(["Responses"]);
+    
+    Object.entries(resp.responses).forEach(([key, value]) => {
+      worksheet_data.push([key, JSON.stringify(value)]);
+    });
+    
+    worksheet_data.push([]); // Spacer between responses
+  });
+
+  const worksheet = XLSX.utils.aoa_to_sheet(worksheet_data);
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Raw Responses");
+}
+
 function addExcelQuestionAnalysisSheet(workbook: XLSX.WorkBook, sheetName: string, questions: QuestionAnalysisData[]) {
   let worksheet_data: any[] = [
     ["Question Analysis"]
@@ -326,6 +576,12 @@ function addExcelQuestionAnalysisSheet(workbook: XLSX.WorkBook, sheetName: strin
         worksheet_data.push(["Response Breakdown"])
         worksheet_data.push(["Answer", "Count", "Percentage"])
         q.answer_data.forEach((a) => worksheet_data.push([a.answer, a.count, `${a.percentage}%`]))
+        
+        // Add note about chart availability
+        if (q.chart_data) {
+          worksheet_data.push([]);
+          worksheet_data.push(["Note: Chart visualization available in PPTX/PDF formats"]);
+        }
       }
     }
   })
@@ -376,6 +632,7 @@ async function createExcel(
     if (
       sectionKey !== "study_overview" &&
       sectionKey !== "question_analysis" &&
+      sectionKey !== "raw_responses" &&
       sections.includes(sectionKey)
     ) {
       const sectionName =
@@ -395,6 +652,11 @@ async function createExcel(
       "Question Analysis",
       reportData.question_analysis
     )
+  }
+
+  // 5. Raw Responses
+  if (reportData.raw_responses && sections.includes("raw_responses")) {
+    addExcelRawResponsesSheet(workbook, reportData.raw_responses);
   }
 
   return XLSX.write(workbook, { bookType: "xlsx", type: "base64" })
@@ -419,11 +681,14 @@ export async function getReportDataForEditing(
     return { error: error instanceof Error ? error.message : "An unexpected error occurred." };
   }
 }
+
 export async function generateCustomReport(
   surveyId: string,
   sections: string[],
   format: "pptx" | "pdf" | "excel",
   editableContent: EditableContent,
+  companyLogoUrl?: string,
+  agencyLogoUrl?: string
 ): Promise<{
   fileContent?: string
   fileName?: string
@@ -471,7 +736,9 @@ export async function generateCustomReport(
           reportDataForPptx,
           sections,
           editableContent,
-          reportTitle
+          reportTitle,
+          companyLogoUrl,
+          agencyLogoUrl
         )
         fileContent = Buffer.from(await pptxBlob.arrayBuffer())
         fileName = `${baseFileName}.pptx`
@@ -491,7 +758,9 @@ export async function generateCustomReport(
           reportDataForPdf,
           sections,
           editableContent,
-          reportTitle
+          reportTitle,
+          companyLogoUrl,
+          agencyLogoUrl
         )
         fileName = `${baseFileName}.pdf`
         mimeType = "application/pdf"
@@ -546,7 +815,9 @@ export async function shareReport(
   format: "pptx" | "pdf" | "excel",
   editableContent: EditableContent,
   recipients: string[],
-  reportTitle: string
+  reportTitle: string,
+  companyLogoUrl?: string,
+  agencyLogoUrl?: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
     // 1. Generate the report content
@@ -554,7 +825,9 @@ export async function shareReport(
       surveyId,
       sections,
       format,
-      editableContent
+      editableContent,
+      companyLogoUrl,
+      agencyLogoUrl
     );
 
     if (report.error || !report.fileContent || !report.fileName || !report.mimeType) {
@@ -620,11 +893,11 @@ export async function shareReport(
 }
 // #endregion --- MAIN EXPORTED ACTION ---
 
-// #region --- LOGO UPLOAD ---
+// #region --- LOGO MANAGEMENT ---
 
 export async function uploadReportLogo(
   surveyId: string,
-  position: "left" | "right",
+  logoType: "company" | "agency",
   formData: FormData
 ): Promise<{ data?: { path: string; fullPath: string }; error?: string }> {
   try {
@@ -638,15 +911,21 @@ export async function uploadReportLogo(
       throw new Error("No file provided.")
     }
 
+    // Validate file type
+    const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/svg+xml'];
+    if (!validTypes.includes(file.type)) {
+      throw new Error("Invalid file type. Please upload PNG, JPG, or SVG files only.");
+    }
+
     // Use a generic name to avoid issues with special characters, but keep the extension
     const fileExtension = file.name.split('.').pop();
-    const filePath = `report-logos/${surveyId}-${position}-logo.${fileExtension}`
+    const filePath = `report-logos/${surveyId}-${logoType}-logo.${fileExtension}`
 
     const { error: uploadError } = await supabase.storage
       .from("reports") // Using the existing 'reports' bucket
       .upload(filePath, file, {
         cacheControl: "3600",
-        upsert: true, // Overwrite if a logo for this position already exists
+        upsert: true, // Overwrite if a logo for this type already exists
       })
 
     if (uploadError) {
@@ -663,7 +942,7 @@ export async function uploadReportLogo(
 
     await logUserAction("upload_report_logo", {
       survey_id: surveyId,
-      position,
+      logo_type: logoType,
       file_path: filePath,
     })
 
@@ -674,4 +953,99 @@ export async function uploadReportLogo(
   }
 }
 
-// #endregion --- LOGO UPLOAD ---
+export async function getReportLogos(
+  surveyId: string
+): Promise<{ data?: { companyLogo?: string; agencyLogo?: string }; error?: string }> {
+  try {
+    const supabase = createServiceRoleClient()
+    if (!supabase) {
+      throw new Error("Failed to create Supabase service client.")
+    }
+
+    const { data: files, error: listError } = await supabase.storage
+      .from("reports")
+      .list(`report-logos`, {
+        search: surveyId
+      })
+
+    if (listError) {
+      throw new Error(`Failed to list logos: ${listError.message}`)
+    }
+
+    const logos: { companyLogo?: string; agencyLogo?: string } = {}
+
+    if (files && files.length > 0) {
+      for (const file of files) {
+        const { data: publicUrlData } = supabase.storage
+          .from("reports")
+          .getPublicUrl(`report-logos/${file.name}`)
+
+        if (publicUrlData) {
+          if (file.name.includes('-company-logo')) {
+            logos.companyLogo = publicUrlData.publicUrl
+          } else if (file.name.includes('-agency-logo')) {
+            logos.agencyLogo = publicUrlData.publicUrl
+          }
+        }
+      }
+    }
+
+    return { data: logos }
+  } catch (error) {
+    console.error("Error getting report logos:", error)
+    return { error: error instanceof Error ? error.message : "An unexpected error occurred." }
+  }
+}
+
+export async function deleteReportLogo(
+  surveyId: string,
+  logoType: "company" | "agency"
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const supabase = createServiceRoleClient()
+    if (!supabase) {
+      throw new Error("Failed to create Supabase service client.")
+    }
+
+    // List files to find the exact filename with extension
+    const { data: files, error: listError } = await supabase.storage
+      .from("reports")
+      .list(`report-logos`, {
+        search: `${surveyId}-${logoType}-logo`
+      })
+
+    if (listError) {
+      throw new Error(`Failed to list logos: ${listError.message}`)
+    }
+
+    if (!files || files.length === 0) {
+      return { success: true } // No file to delete
+    }
+
+    // Delete the found file
+    const filePath = `report-logos/${files[0].name}`
+    const { error: deleteError } = await supabase.storage
+      .from("reports")
+      .remove([filePath])
+
+    if (deleteError) {
+      throw new Error(`Failed to delete logo: ${deleteError.message}`)
+    }
+
+    await logUserAction("delete_report_logo", {
+      survey_id: surveyId,
+      logo_type: logoType,
+      file_path: filePath,
+    })
+
+    return { success: true }
+  } catch (error) {
+    console.error("Error deleting report logo:", error)
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "An unexpected error occurred."
+    }
+  }
+}
+
+// #endregion --- LOGO MANAGEMENT ---
