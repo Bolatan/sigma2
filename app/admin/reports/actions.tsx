@@ -108,13 +108,13 @@ async function getRawResponses(supabase: any, surveyId: string): Promise<RawResp
     .from('survey_responses')
     .select(`
       id,
-      submitted_at,
+      completed_at,
       respondent_id,
       response_data
     `)
     .eq('survey_id', surveyId)
     .eq('is_complete', true)
-    .order('submitted_at', { ascending: false });
+    .order('completed_at', { ascending: false });
 
   if (error) {
     console.error('Error fetching raw responses:', error);
@@ -123,7 +123,7 @@ async function getRawResponses(supabase: any, surveyId: string): Promise<RawResp
 
   return data.map((response: any) => ({
     respondent_id: response.respondent_id,
-    submitted_at: new Date(response.submitted_at).toLocaleString(),
+    submitted_at: new Date(response.completed_at).toLocaleString(),
     responses: response.response_data || {}
   }));
 }
@@ -689,13 +689,15 @@ export async function generateCustomReport(
         ) {
           return { error: "No data available to generate a PDF report." }
         }
+        const pdfCompanyLogoUrl = companyLogoUrl?.split("?")[0]
+        const pdfAgencyLogoUrl = agencyLogoUrl?.split("?")[0]
         fileContent = await createPdf(
           reportDataForPdf,
           sections,
           editableContent,
           reportTitle,
-          companyLogoUrl,
-          agencyLogoUrl
+          pdfCompanyLogoUrl,
+          pdfAgencyLogoUrl
         )
         fileName = `${baseFileName}.pdf`
         mimeType = "application/pdf"
@@ -864,6 +866,9 @@ export async function uploadReportLogo(
       })
 
     if (uploadError) {
+      if (uploadError.message.includes("Bucket not found")) {
+        throw new Error("Cannot upload logo: The 'reports' storage bucket has not been configured. Please contact your system administrator.");
+      }
       throw new Error(`Storage error: ${uploadError.message}`)
     }
 
