@@ -397,11 +397,13 @@ async function createPptx(
 
       if (q.answer_data && q.answer_data.length > 0) {
         // Use pptxgenjs built-in chart (no canvas needed)
-        const chartData = q.answer_data.map(a => ({
-          name: a.answer,
-          labels: [a.answer],
-          values: [a.count ?? 0],
-        }))
+        const chartData = [
+          {
+            name: "Responses", // Series name
+            labels: q.answer_data.map(a => a.answer),
+            values: q.answer_data.map(a => a.count ?? 0),
+          },
+        ]
 
         slide.addChart(pptx.charts.BAR, chartData, {
           x: 1.0,
