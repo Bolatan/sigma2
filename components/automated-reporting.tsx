@@ -21,7 +21,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { ReportGenerator } from "@/components/report-generator"
 import MultipleSelector, { Option } from "@/components/ui/multiple-selector"
 import { sendScheduledReportNow } from "@/app/admin/analytics/actions"
 
@@ -281,7 +280,6 @@ export function AutomatedReporting() {
 
   return (
     <div className="space-y-6">
-      <ReportGenerator />
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
