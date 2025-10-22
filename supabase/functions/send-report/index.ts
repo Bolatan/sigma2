@@ -49,7 +49,7 @@ serve(async (req) => {
       recipients,
       fileUrl,
       reportTitle,
-    } = await req.json()
+    } = JSON.parse(await req.text())
 
     // Validate incoming request body
     if (!recipients || !Array.isArray(recipients) || recipients.length === 0) {

@@ -100,7 +100,6 @@ export async function sendScheduledReportNow(
 
     // 5. Trigger email sending via Edge Function with the URL
     const functionUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/send-report`
-    console.log(`Attempting to invoke Edge Function at: ${functionUrl}`)
     const functionResponse = await fetch(functionUrl, {
       method: "POST",
       headers: {
