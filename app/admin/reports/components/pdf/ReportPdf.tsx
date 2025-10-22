@@ -198,37 +198,37 @@ const ReportPdf = ({
       <Text style={styles.header}>{reportTitle}</Text>
 
       {/* Study Overview */}
-      {reportData.study_overview && sections.includes("study_overview") && (
+      {reportData?.study_overview && sections.includes("study_overview") && (
         <View style={styles.section}>
           <Text style={styles.h1}>Study Overview</Text>
           <View style={styles.row}>
             <Text>
               <Text style={styles.label}>Project Name: </Text>
-              {reportData.study_overview.project_name || "N/A"}
+              {reportData.study_overview?.project_name ?? "N/A"}
             </Text>
             <Text>
               <Text style={styles.label}>Company: </Text>
-              {reportData.study_overview.company_name || "N/A"}
+              {reportData.study_overview?.company_name ?? "N/A"}
             </Text>
           </View>
           <View style={styles.row}>
             <Text>
               <Text style={styles.label}>Responses: </Text>
-              {reportData.study_overview.completed_responses ?? 0} /{" "}
-              {reportData.study_overview.total_responses ?? 0}
+              {reportData.study_overview?.completed_responses ?? 0} /{" "}
+              {reportData.study_overview?.total_responses ?? 0}
             </Text>
             <Text>
               <Text style={styles.label}>Completion: </Text>
-              {reportData.study_overview.completion_rate?.toFixed(2) ?? "0.00"}%
+              {reportData.study_overview?.completion_rate?.toFixed(2) ?? "0.00"}%
             </Text>
           </View>
           <Text style={styles.text}>
             <Text style={styles.label}>Background: </Text>
-            {reportData.study_overview.background || "N/A"}
+            {reportData.study_overview?.background ?? "N/A"}
           </Text>
           <Text style={styles.text}>
             <Text style={styles.label}>Objectives: </Text>
-            {reportData.study_overview.objectives || "N/A"}
+            {reportData.study_overview?.objectives ?? "N/A"}
           </Text>
         </View>
       )}
@@ -256,7 +256,7 @@ const ReportPdf = ({
         )}
 
       {/* Question Analysis */}
-      {reportData.question_analysis &&
+      {reportData?.question_analysis &&
         sections.includes("question_analysis") && (
           <View style={styles.section}>
             <Text style={styles.h1}>Question Analysis</Text>
@@ -309,7 +309,7 @@ const ReportPdf = ({
     </Page>
 
     {/* Raw Responses - New Pages */}
-    {reportData.raw_responses &&
+    {reportData?.raw_responses &&
       sections.includes("raw_responses") &&
       reportData.raw_responses.map((response, idx) => (
         <Page key={`response-${idx}`} style={styles.page}>
@@ -328,7 +328,7 @@ const ReportPdf = ({
           )}
 
           <Text style={styles.h1}>
-            Raw Response {idx + 1} of {reportData.raw_responses.length}
+            Raw Response {idx + 1} of {reportData.raw_responses?.length ?? 0}
           </Text>
 
           <View style={styles.responseBlock}>
