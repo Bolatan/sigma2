@@ -177,9 +177,9 @@ export function SurveyResultsContent({
                                 alt={`Response ${idx + 1}`}
                                 className="max-w-full h-auto rounded-md"
                               />
-                            ) : question.question_type === "audio_recording" && response.startsWith("http") ? (
+                            ) : (question.question_type === "audio_recording" || question.question_type === "video_upload") && response.startsWith("http") ? (
                               <div className="flex items-center justify-between">
-                                <p className="text-sm truncate">Audio response {idx + 1}</p>
+                                <p className="text-sm truncate">{question.question_type === "audio_recording" ? "Audio" : "Video"} response {idx + 1}</p>
                                 <Button asChild variant="outline" size="sm">
                                   <a href={response} download target="_blank" rel="noopener noreferrer">
                                     <Download className="w-4 h-4 mr-2" />
