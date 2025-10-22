@@ -40,7 +40,11 @@ serve(async (req) => {
       console.error("CRITICAL: SENDGRID_FROM_EMAIL secret is missing.")
     }
     if (!SENDGRID_API_KEY || !SENDGRID_FROM_EMAIL) {
-      throw new Error("Server configuration error: Required email environment variables are missing.")
+      const error = { error: "Server configuration error: Required email environment variables are missing." }
+      return new Response(JSON.stringify(error), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 500,
+      })
     }
 
     const {
@@ -110,7 +114,9 @@ serve(async (req) => {
       const responseBodyText = await sendgridResponse.text()
       console.error(`Failed to send email via SendGrid. API returned status: ${sendgridResponse.status}`)
       console.error("SendGrid Response Body:", responseBodyText)
-      throw new Error(`Failed to send email. See function logs for the SendGrid API response.`)
+      throw new Error(
+        `SendGrid API Error (${sendgridResponse.status}): ${responseBodyText}`,
+      )
     }
 
     console.log("Email with download link sent successfully via SendGrid.")

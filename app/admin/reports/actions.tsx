@@ -226,40 +226,48 @@ async function createReportRecord(
   surveyId: string,
   reportType: "PDF" | "PPTX" | "Excel"
 ) {
+  // Use the standard client to get the user from the session
   const supabase = createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
 
   if (!user) {
-    // This function is called in a fire-and-forget manner, so we just log and exit.
-    console.warn("Could not create report record: User not authenticated.");
-    return;
+    console.warn(
+      "Could not create report record: User not authenticated. This might happen during automated processes."
+    )
+    return // Exit gracefully
   }
 
+  // Use the service role client for inserting the record
   const supabaseAdmin = createServiceRoleClient()
   if (!supabaseAdmin) {
-    console.error("Failed to create report record: Service role client is not available.");
-    return;
+    console.error(
+      "Failed to create report record: Service role client is not available."
+    )
+    return
   }
 
-  const format = reportType.toLowerCase().replace("excel", "xlsx") as "pdf" | "xlsx" | "pptx";
+  // Get company_id from the user's profile
+  const { data: profile } = await supabaseAdmin
+    .from("profiles")
+    .select("company_id")
+    .eq("id", user.id)
+    .single()
 
-  // This record is for an on-demand report, so it should go into the `reports` table.
-  // The schema for `reports` is simpler and doesn't include scheduling fields.
   const reportRecord = {
+    report_type: `On-Demand ${reportType}`,
     survey_id: surveyId,
-    file_format: format,
-    status: 'completed',
     generated_by: user.id,
-  };
+    company_id: profile?.company_id || null,
+  }
 
   const { error } = await supabaseAdmin
-    .from("reports") // Corrected table from 'scheduled_reports' to 'reports'
-    .insert(reportRecord);
+    .from("reports")
+    .insert(reportRecord)
 
   if (error) {
-    console.error("Failed to create on-demand report record:", error);
-  } else {
-    console.log("Successfully created on-demand report record for survey:", surveyId);
+    console.error("Failed to create report record:", error)
   }
 }
 
