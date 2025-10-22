@@ -248,22 +248,23 @@ async function createReportRecord(
     return
   }
 
-  // Get company_id from the user's profile
-  const { data: profile } = await supabaseAdmin
-    .from("profiles")
-    .select("company_id")
-    .eq("id", user.id)
-    .single()
+  const format = reportType
+    .toLowerCase()
+    .replace("excel", "xlsx") as "pdf" | "xlsx" | "pptx"
 
   const reportRecord = {
-    report_type: `On-Demand ${reportType}`,
-    survey_id: surveyId,
-    generated_by: user.id,
-    company_id: profile?.company_id || null,
+    title: `On-Demand ${reportType} Report`,
+    report_type: "detailed",
+    format: format,
+    schedule: "once",
+    recipients: [user.email],
+    is_active: true,
+    survey_ids: [surveyId],
+    created_by: user.id,
   }
 
   const { error } = await supabaseAdmin
-    .from("reports")
+    .from("scheduled_reports")
     .insert(reportRecord)
 
   if (error) {
@@ -756,12 +757,6 @@ export async function generateCustomReport(
       default:
         return { error: "Unsupported report format." }
     }
-
-    // Asynchronously log the report generation without blocking the response
-    createReportRecord(
-      surveyId,
-      format.toUpperCase() as "PPTX" | "PDF" | "EXCEL"
-    ).catch(console.error)
 
     await logUserAction("generate_custom_report", {
       survey_id: surveyId,
