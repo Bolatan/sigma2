@@ -27,35 +27,58 @@ serve(async (req) => {
   }
 
   try {
-    // Enhanced logging for debugging.
     console.log("Checking for environment variables...")
     if (SENDGRID_API_KEY) {
       console.log("SENDGRID_API_KEY secret found.")
     } else {
       console.error("CRITICAL: SENDGRID_API_KEY secret is missing.")
     }
+
     if (SENDGRID_FROM_EMAIL) {
       console.log("SENDGRID_FROM_EMAIL secret found.")
     } else {
       console.error("CRITICAL: SENDGRID_FROM_EMAIL secret is missing.")
     }
+
     if (!SENDGRID_API_KEY || !SENDGRID_FROM_EMAIL) {
-      throw new Error("Server configuration error: Required email environment variables are missing.")
+      const error = { error: "Server configuration error: Required email environment variables are missing." }
+      return new Response(JSON.stringify(error), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 500,
+      })
     }
 
-    const {
-      recipients,
-      fileUrl,
-      reportTitle,
-    } = await req.json()
+    // ✅ Safe JSON parsing
+    const rawBody = await req.text()
+    if (!rawBody) {
+      console.error("Empty request body received.")
+      return new Response(JSON.stringify({ error: "Empty request body. Expected JSON payload." }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 400,
+      })
+    }
 
-    // Validate incoming request body
+    let data
+    try {
+      data = JSON.parse(rawBody)
+    } catch {
+      console.error("Malformed JSON body.")
+      return new Response(JSON.stringify({ error: "Malformed JSON in request body." }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 400,
+      })
+    }
+
+    const { recipients, fileUrl, reportTitle } = data
+
+    // Validate incoming request fields
     if (!recipients || !Array.isArray(recipients) || recipients.length === 0) {
       return new Response(JSON.stringify({ error: "Recipients array is required." }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 400,
       })
     }
+
     if (!fileUrl || !reportTitle) {
       return new Response(JSON.stringify({ error: "Missing required fields: fileUrl and reportTitle are required." }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -63,7 +86,7 @@ serve(async (req) => {
       })
     }
 
-    // Email HTML body with a prominent download button
+    // Email HTML body
     const emailHtml = `
       <div style="font-family: sans-serif; padding: 20px;">
         <h1 style="color: #333;">Your Scheduled Report is Ready</h1>
@@ -79,24 +102,20 @@ serve(async (req) => {
       </div>
     `
 
-    // Construct the SendGrid API payload (no attachment)
+    // Construct the SendGrid payload
     const sendgridPayload = {
-      personalizations: [{
-        to: recipients.map((email: string) => ({ email })),
-      }],
-      from: {
-        email: SENDGRID_FROM_EMAIL,
-      },
-      subject: `Your Report is Ready for Download: ${reportTitle}`,
-      content: [
+      personalizations: [
         {
-          type: "text/html",
-          value: emailHtml,
+          to: recipients.map((email: string) => ({ email })),
         },
       ],
+      from: { email: SENDGRID_FROM_EMAIL },
+      subject: `Your Report is Ready for Download: ${reportTitle}`,
+      content: [{ type: "text/html", value: emailHtml }],
     }
 
     console.log(`Attempting to send email from '${SENDGRID_FROM_EMAIL}' via SendGrid...`)
+
     const sendgridResponse = await fetch(SENDGRID_API_URL, {
       method: "POST",
       headers: {
@@ -110,9 +129,7 @@ serve(async (req) => {
       const responseBodyText = await sendgridResponse.text()
       console.error(`Failed to send email via SendGrid. API returned status: ${sendgridResponse.status}`)
       console.error("SendGrid Response Body:", responseBodyText)
-      throw new Error(
-        `SendGrid API Error (${sendgridResponse.status}): ${responseBodyText}`,
-      )
+      throw new Error(`SendGrid API Error (${sendgridResponse.status}): ${responseBodyText}`)
     }
 
     console.log("Email with download link sent successfully via SendGrid.")
