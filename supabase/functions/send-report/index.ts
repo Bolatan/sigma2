@@ -20,8 +20,6 @@ const corsHeaders = {
 }
 
 serve(async (req) => {
-  console.log("--- SEND-REPORT FUNCTION INVOCATION DETECTED ---")
-
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders })
   }
