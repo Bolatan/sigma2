@@ -20,8 +20,6 @@ const corsHeaders = {
 }
 
 serve(async (req) => {
-  console.log("send-report function invoked to send a download link.")
-
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders })
   }
