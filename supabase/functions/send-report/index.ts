@@ -110,7 +110,9 @@ serve(async (req) => {
       const responseBodyText = await sendgridResponse.text()
       console.error(`Failed to send email via SendGrid. API returned status: ${sendgridResponse.status}`)
       console.error("SendGrid Response Body:", responseBodyText)
-      throw new Error(`Failed to send email. See function logs for the SendGrid API response.`)
+      throw new Error(
+        `SendGrid API Error (${sendgridResponse.status}): ${responseBodyText}`,
+      )
     }
 
     console.log("Email with download link sent successfully via SendGrid.")
