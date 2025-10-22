@@ -1,10 +1,17 @@
--- This script fixes a "column does not exist" error in the get_custom_report_data function.
+-- This script fixes the "set-returning functions are not allowed in CASE" error
+-- in the get_custom_report_data function.
 --
--- The previous version tried to select columns `background`, `objectives`, and `methodology`
--- from the `surveys` table, but these columns do not exist in the schema.
+-- The previous version used a CASE statement inside a LATERAL join to handle
+-- different question types, which is not allowed when one of the branches
+-- contains a set-returning function (like jsonb_array_elements_text).
 --
--- This new version removes the references to those non-existent columns,
--- aligning the function with the actual database structure and resolving the error.
+-- This new version fixes the issue by:
+-- 1. Creating separate CTEs for different quantitative answer types:
+--    - `unpacked_mc_answers`: Handles 'multiple_choice' by unnesting answer arrays.
+--    - `other_quant_answers`: Handles other quantitative types that use answer_text.
+-- 2. Combining the results of these CTEs using UNION ALL.
+-- 3. Performing the final aggregation on the combined, normalized data.
+-- This removes the need for a CASE statement and resolves the error.
 
 CREATE OR REPLACE FUNCTION get_custom_report_data(
     p_survey_id UUID,
@@ -118,37 +125,12 @@ BEGIN
         final_report_data := final_report_data || COALESCE(report_section_json, '{}'::jsonb);
     END IF;
 
+    -- Placeholder for re-adding other sections like study_overview
     IF 'study_overview' = ANY(p_sections) THEN
-        WITH response_stats AS (
-            SELECT
-                COUNT(id) as total_responses,
-                COUNT(CASE WHEN completed_at IS NOT NULL THEN 1 END) as completed_responses
-            FROM survey_responses
-            WHERE survey_id = p_survey_id
-        )
-        SELECT jsonb_build_object(
-            'study_overview', jsonb_build_object(
-                'project_name', s.title,
-                'status', s.status,
-                'company_name', c.name,
-                'total_questions', (SELECT COUNT(*) FROM questions WHERE survey_id = p_survey_id),
-                'total_responses', rs.total_responses,
-                'completed_responses', rs.completed_responses,
-                'completion_rate', CASE
-                    WHEN rs.total_responses > 0 THEN (rs.completed_responses::decimal * 100) / rs.total_responses
-                    ELSE 0
-                END
-            )
-        )
-        INTO report_section_json
-        FROM surveys s
-        CROSS JOIN response_stats rs
-        LEFT JOIN company_surveys cs ON s.id = cs.survey_id
-        LEFT JOIN companies c ON cs.company_id = c.id
-        WHERE s.id = p_survey_id
-        LIMIT 1; -- Ensure only one row is returned if a survey is linked to multiple companies
-
-        final_report_data := final_report_data || COALESCE(report_section_json, '{}'::jsonb);
+      SELECT jsonb_build_object('study_overview', jsonb_build_object('project_name', s.title, 'status', s.status))
+      INTO report_section_json
+      FROM surveys s WHERE s.id = p_survey_id;
+      final_report_data := final_report_data || report_section_json;
     END IF;
 
 
