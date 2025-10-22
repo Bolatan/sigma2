@@ -247,7 +247,7 @@ const ReportPdf = ({
           <View style={styles.section}>
             <Text style={styles.h1}>Executive Summary</Text>
             <Text style={styles.text}>
-              {htmlToText(editableContent.executive_summary)}
+              {htmlToText(editableContent.executive_summary ?? "")}
             </Text>
           </View>
         )}
@@ -258,7 +258,7 @@ const ReportPdf = ({
           <View style={styles.section}>
             <Text style={styles.h1}>Recommendations</Text>
             <Text style={styles.text}>
-              {htmlToText(editableContent.recommendations)}
+              {htmlToText(editableContent.recommendations ?? "")}
             </Text>
           </View>
         )}
@@ -270,9 +270,9 @@ const ReportPdf = ({
             <Text style={styles.h1}>Question Analysis</Text>
             {reportData.question_analysis.map((q) => (
               <View key={q.id} style={styles.questionBlock}>
-                <Text style={styles.h2}>{q.question_text}</Text>
+                <Text style={styles.h2}>{q.question_text ?? "Question text not available"}</Text>
                 <Text style={styles.text}>
-                  Type: {q.question_type.replace(/_/g, " ")} | Responses:{" "}
+                  Type: {(q.question_type ?? "").replace(/_/g, " ")} | Responses:{" "}
                   {q.responses_count}
                 </Text>
                 
