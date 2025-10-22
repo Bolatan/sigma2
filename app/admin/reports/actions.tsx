@@ -6,7 +6,7 @@ import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
 import { htmlToText } from "html-to-text"
-import { createPdf } from "./lib/pdf-generator"
+import { createPdf } from "./lib/pdf-generator.tsx"
 
 // #region --- TYPE DEFINITIONS ---
 
