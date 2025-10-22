@@ -5,10 +5,8 @@ import { logUserAction } from "@/lib/server/audit-log"
 import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
-import { renderToStream } from '@react-pdf/renderer';
-import ReportPdf from './components/pdf/ReportPdf';
-import React from 'react';
 import { htmlToText } from "html-to-text"
+import { createPdf } from "./lib/pdf-generator"
 
 // #region --- TYPE DEFINITIONS ---
 
@@ -264,38 +262,6 @@ async function createReportRecord(
 }
 
 // #endregion --- DATA FETCHING & RECORDING ---
-
-
-// #region --- PDF GENERATION ---
-
-async function createPdf(
-  reportData: ReportData,
-  sections: string[],
-  editableContent: EditableContent,
-  reportTitle: string,
-  companyLogoUrl?: string,
-  agencyLogoUrl?: string
-): Promise<Buffer> {
-  const stream = await renderToStream(
-    <ReportPdf
-      reportData={reportData}
-      sections={sections}
-      editableContent={editableContent}
-      reportTitle={reportTitle}
-      companyLogoUrl={companyLogoUrl}
-      agencyLogoUrl={agencyLogoUrl}
-    />
-  )
-
-  const chunks: Buffer[] = []
-  for await (const chunk of stream) {
-    chunks.push(chunk)
-  }
-
-  return Buffer.concat(chunks)
-}
-
-// #endregion --- PDF GENERATION ---
 
 // #region --- PPTX GENERATION ---
 
