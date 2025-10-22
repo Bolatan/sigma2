@@ -9,6 +9,11 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
-}
+  experimental: {
+    serverActions: {
+      bodySizeLimit: '10mb', // ⬅️ increase body limit to prevent 1MB error
+    },
+  },
+};
 
-export default nextConfig
+export default nextConfig;

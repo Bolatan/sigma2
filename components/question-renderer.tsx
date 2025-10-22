@@ -30,6 +30,7 @@ interface QuestionRendererProps {
 
 export function QuestionRenderer({ question, value, onChange, error }: QuestionRendererProps) {
   const [imagePreview, setImagePreview] = useState<string | null>(null)
+  const [videoPreview, setVideoPreview] = useState<string | null>(null)
 
   useEffect(() => {
     if (question.question_type === "picture_upload") {
@@ -41,6 +42,17 @@ export function QuestionRenderer({ question, value, onChange, error }: QuestionR
         return () => URL.revokeObjectURL(objectUrl)
       } else {
         setImagePreview(null)
+      }
+    }
+    if (question.question_type === "video_upload") {
+      if (typeof value === "string") {
+        setVideoPreview(value)
+      } else if (value instanceof File) {
+        const objectUrl = URL.createObjectURL(value)
+        setVideoPreview(objectUrl)
+        return () => URL.revokeObjectURL(objectUrl)
+      } else {
+        setVideoPreview(null)
       }
     }
   }, [value, question.question_type])
@@ -206,12 +218,27 @@ export function QuestionRenderer({ question, value, onChange, error }: QuestionR
 
       case "video_upload":
         return (
-          <Input
-            type="file"
-            accept="video/*"
-            onChange={(e) => onChange(e.target.files ? e.target.files[0] : null)}
-            className="w-full"
-          />
+          <div className="space-y-4">
+            <Input
+              type="file"
+              accept="video/*"
+              onChange={(e) => {
+                const file = e.target.files ? e.target.files[0] : null
+                if (file && file.size > 10 * 1024 * 1024) {
+                  alert("File size exceeds 10MB limit.")
+                  return
+                }
+                onChange(file)
+              }}
+              className="w-full"
+            />
+            <p className="text-sm text-muted-foreground">Max file size: 10MB</p>
+            {videoPreview && (
+              <div className="mt-4">
+                <video controls src={videoPreview} className="rounded-md w-full max-w-md" />
+              </div>
+            )}
+          </div>
         )
 
       case "audio_recording":

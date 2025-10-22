@@ -35,11 +35,13 @@ export function SystemMonitoring() {
   const [systemHealth, setSystemHealth] = useState<SystemHealth | null>(null)
   const [serviceHealth, setServiceHealth] = useState<ServiceHealth[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const supabase = createClient()
 
   useEffect(() => {
     const fetchInitialData = async () => {
       setLoading(true)
+      setError(null)
       try {
         const [systemHealthRes, serviceHealthRes] = await Promise.all([
           supabase.from("system_health_metrics").select("*").single(),
@@ -47,18 +49,17 @@ export function SystemMonitoring() {
         ])
 
         if (systemHealthRes.error) {
-          console.error("Error fetching initial system health:", systemHealthRes.error)
-        } else if (systemHealthRes.data) {
-          setSystemHealth(systemHealthRes.data as SystemHealth)
+          throw new Error(`System Health: ${systemHealthRes.error.message}`)
+        }
+        if (serviceHealthRes.error) {
+          throw new Error(`Service Health: ${serviceHealthRes.error.message}`)
         }
 
-        if (serviceHealthRes.error) {
-          console.error("Error fetching initial service health:", serviceHealthRes.error)
-        } else if (serviceHealthRes.data) {
-          setServiceHealth(serviceHealthRes.data as ServiceHealth[])
-        }
-      } catch (error) {
+        setSystemHealth(systemHealthRes.data as SystemHealth)
+        setServiceHealth(serviceHealthRes.data as ServiceHealth[])
+      } catch (error: any) {
         console.error("Error fetching initial data:", error)
+        setError(error.message)
       } finally {
         setLoading(false)
       }
@@ -140,7 +141,7 @@ export function SystemMonitoring() {
     )
   }
 
-  if (!systemHealth) {
+  if (error || !systemHealth) {
     return (
       <Card className="bg-destructive/10 border-destructive">
         <CardHeader>
@@ -150,7 +151,14 @@ export function SystemMonitoring() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-destructive">Could not load system health data. Please try again later.</p>
+          <p className="text-destructive font-semibold">
+            Could not load system health data. Please try again later.
+          </p>
+          {error && (
+            <div className="mt-4 p-3 bg-destructive/20 rounded-md">
+              <p className="text-xs font-mono text-destructive">{error}</p>
+            </div>
+          )}
         </CardContent>
       </Card>
     )
