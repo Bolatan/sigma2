@@ -125,12 +125,40 @@ BEGIN
         final_report_data := final_report_data || COALESCE(report_section_json, '{}'::jsonb);
     END IF;
 
-    -- Placeholder for re-adding other sections like study_overview
     IF 'study_overview' = ANY(p_sections) THEN
-      SELECT jsonb_build_object('study_overview', jsonb_build_object('project_name', s.title, 'status', s.status))
-      INTO report_section_json
-      FROM surveys s WHERE s.id = p_survey_id;
-      final_report_data := final_report_data || report_section_json;
+        WITH response_stats AS (
+            SELECT
+                COUNT(id) as total_responses,
+                COUNT(CASE WHEN completed_at IS NOT NULL THEN 1 END) as completed_responses
+            FROM survey_responses
+            WHERE survey_id = p_survey_id
+        )
+        SELECT jsonb_build_object(
+            'study_overview', jsonb_build_object(
+                'project_name', s.title,
+                'status', s.status,
+                'background', s.background,
+                'objectives', s.objectives,
+                'methodology', s.methodology,
+                'company_name', c.name,
+                'total_questions', (SELECT COUNT(*) FROM questions WHERE survey_id = p_survey_id),
+                'total_responses', rs.total_responses,
+                'completed_responses', rs.completed_responses,
+                'completion_rate', CASE
+                    WHEN rs.total_responses > 0 THEN (rs.completed_responses::decimal * 100) / rs.total_responses
+                    ELSE 0
+                END
+            )
+        )
+        INTO report_section_json
+        FROM surveys s
+        CROSS JOIN response_stats rs
+        LEFT JOIN company_surveys cs ON s.id = cs.survey_id
+        LEFT JOIN companies c ON cs.company_id = c.id
+        WHERE s.id = p_survey_id
+        LIMIT 1; -- Ensure only one row is returned if a survey is linked to multiple companies
+
+        final_report_data := final_report_data || COALESCE(report_section_json, '{}'::jsonb);
     END IF;
 
 
