@@ -40,31 +40,36 @@ serve(async (req) => {
       console.error("CRITICAL: SENDGRID_FROM_EMAIL secret is missing.")
     }
     if (!SENDGRID_API_KEY || !SENDGRID_FROM_EMAIL) {
-      throw new Error("Server configuration error: Required email environment variables are missing.")
+      const error = { error: "Server configuration error: Required email environment variables are missing." }
+      return new Response(JSON.stringify(error), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 500,
+      })
     }
 
-    const {
+    try {
+      const {
       recipients,
       fileUrl,
       reportTitle,
     } = await req.json()
 
-    // Validate incoming request body
-    if (!recipients || !Array.isArray(recipients) || recipients.length === 0) {
-      return new Response(JSON.stringify({ error: "Recipients array is required." }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 400,
-      })
-    }
-    if (!fileUrl || !reportTitle) {
-      return new Response(JSON.stringify({ error: "Missing required fields: fileUrl and reportTitle are required." }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 400,
-      })
-    }
+      // Validate incoming request body
+      if (!recipients || !Array.isArray(recipients) || recipients.length === 0) {
+        return new Response(JSON.stringify({ error: "Recipients array is required." }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: 400,
+        })
+      }
+      if (!fileUrl || !reportTitle) {
+        return new Response(JSON.stringify({ error: "Missing required fields: fileUrl and reportTitle are required." }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: 400,
+        })
+      }
 
-    // Email HTML body with a prominent download button
-    const emailHtml = `
+      // Email HTML body with a prominent download button
+      const emailHtml = `
       <div style="font-family: sans-serif; padding: 20px;">
         <h1 style="color: #333;">Your Scheduled Report is Ready</h1>
         <p>Hello,</p>
@@ -79,52 +84,52 @@ serve(async (req) => {
       </div>
     `
 
-    // Construct the SendGrid API payload (no attachment)
-    const sendgridPayload = {
-      personalizations: [{
-        to: recipients.map((email: string) => ({ email })),
-      }],
-      from: {
-        email: SENDGRID_FROM_EMAIL,
-      },
-      subject: `Your Report is Ready for Download: ${reportTitle}`,
-      content: [
-        {
-          type: "text/html",
-          value: emailHtml,
+      // Construct the SendGrid API payload (no attachment)
+      const sendgridPayload = {
+        personalizations: [{
+          to: recipients.map((email: string) => ({ email })),
+        }],
+        from: {
+          email: SENDGRID_FROM_EMAIL,
         },
-      ],
+        subject: `Your Report is Ready for Download: ${reportTitle}`,
+        content: [
+          {
+            type: "text/html",
+            value: emailHtml,
+          },
+        ],
+      }
+
+      console.log(`Attempting to send email from '${SENDGRID_FROM_EMAIL}' via SendGrid...`)
+      const sendgridResponse = await fetch(SENDGRID_API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${SENDGRID_API_KEY}`,
+        },
+        body: JSON.stringify(sendgridPayload),
+      })
+
+      if (!sendgridResponse.ok) {
+        const responseBodyText = await sendgridResponse.text()
+        console.error(`Failed to send email via SendGrid. API returned status: ${sendgridResponse.status}`)
+        console.error("SendGrid Response Body:", responseBodyText)
+        throw new Error(
+          `SendGrid API Error (${sendgridResponse.status}): ${responseBodyText}`,
+        )
+      }
+
+      console.log("Email with download link sent successfully via SendGrid.")
+      return new Response(JSON.stringify({ message: "Report download link sent successfully." }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 202, // SendGrid returns 202 Accepted
+      })
+    } catch (error) {
+      console.error("Fatal error in send-report function:", error.message)
+      return new Response(JSON.stringify({ error: error.message }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 500,
+      })
     }
-
-    console.log(`Attempting to send email from '${SENDGRID_FROM_EMAIL}' via SendGrid...`)
-    const sendgridResponse = await fetch(SENDGRID_API_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${SENDGRID_API_KEY}`,
-      },
-      body: JSON.stringify(sendgridPayload),
-    })
-
-    if (!sendgridResponse.ok) {
-      const responseBodyText = await sendgridResponse.text()
-      console.error(`Failed to send email via SendGrid. API returned status: ${sendgridResponse.status}`)
-      console.error("SendGrid Response Body:", responseBodyText)
-      throw new Error(
-        `SendGrid API Error (${sendgridResponse.status}): ${responseBodyText}`,
-      )
-    }
-
-    console.log("Email with download link sent successfully via SendGrid.")
-    return new Response(JSON.stringify({ message: "Report download link sent successfully." }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 202, // SendGrid returns 202 Accepted
-    })
-  } catch (error) {
-    console.error("Fatal error in send-report function:", error.message)
-    return new Response(JSON.stringify({ error: error.message }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 500,
-    })
-  }
 })
