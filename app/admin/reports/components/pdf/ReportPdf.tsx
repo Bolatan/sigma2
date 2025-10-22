@@ -1,6 +1,7 @@
 import React from 'react';
 import { Page, Text, View, Document, StyleSheet, Image } from '@react-pdf/renderer';
 import { htmlToText } from "html-to-text"
+import he from 'he';
 
 // #region --- TYPE DEFINITIONS ---
 
@@ -164,6 +165,13 @@ const styles = StyleSheet.create({
   }
 })
 
+// Helper function to format response text
+const formatResponseText = (text: string | null | undefined): string => {
+  if (!text) return "N/A"
+  // Decode HTML entities first, then trim any resulting whitespace.
+  return he.decode(text).trim();
+}
+
 const ReportPdf = ({
   reportData,
   sections,
@@ -273,7 +281,7 @@ const ReportPdf = ({
                   <>
                     {q.answer_data.map((a, index) => (
                       <View key={index} style={styles.answerRow}>
-                        <Text>{a.answer}</Text>
+                        <Text>{formatResponseText(a.answer)}</Text>
                         <Text>
                           {a.count} ({a.percentage?.toFixed(1)}%)
                         </Text>
@@ -292,7 +300,7 @@ const ReportPdf = ({
                   <>
                     {q.individual_responses.slice(0, 20).map((r, index) => (
                       <Text key={index} style={styles.text}>
-                        - {r.answer}
+                        - {formatResponseText(r.answer)}
                       </Text>
                     ))}
                     {q.individual_responses.length > 20 && (
@@ -347,7 +355,7 @@ const ReportPdf = ({
               <Text style={styles.text}>
                 {typeof value === 'object' 
                   ? JSON.stringify(value, null, 2) 
-                  : String(value)}
+                  : formatResponseText(String(value))}
               </Text>
             </View>
           ))}
