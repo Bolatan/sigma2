@@ -1,17 +1,10 @@
--- This script fixes the "set-returning functions are not allowed in CASE" error
--- in the get_custom_report_data function.
+-- This script fixes a "column does not exist" error in the get_custom_report_data function.
 --
--- The previous version used a CASE statement inside a LATERAL join to handle
--- different question types, which is not allowed when one of the branches
--- contains a set-returning function (like jsonb_array_elements_text).
+-- The previous version tried to select columns `background`, `objectives`, and `methodology`
+-- from the `surveys` table, but these columns do not exist in the schema.
 --
--- This new version fixes the issue by:
--- 1. Creating separate CTEs for different quantitative answer types:
---    - `unpacked_mc_answers`: Handles 'multiple_choice' by unnesting answer arrays.
---    - `other_quant_answers`: Handles other quantitative types that use answer_text.
--- 2. Combining the results of these CTEs using UNION ALL.
--- 3. Performing the final aggregation on the combined, normalized data.
--- This removes the need for a CASE statement and resolves the error.
+-- This new version removes the references to those non-existent columns,
+-- aligning the function with the actual database structure and resolving the error.
 
 CREATE OR REPLACE FUNCTION get_custom_report_data(
     p_survey_id UUID,
@@ -137,9 +130,6 @@ BEGIN
             'study_overview', jsonb_build_object(
                 'project_name', s.title,
                 'status', s.status,
-                'background', s.background,
-                'objectives', s.objectives,
-                'methodology', s.methodology,
                 'company_name', c.name,
                 'total_questions', (SELECT COUNT(*) FROM questions WHERE survey_id = p_survey_id),
                 'total_responses', rs.total_responses,

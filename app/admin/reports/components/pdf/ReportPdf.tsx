@@ -37,9 +37,6 @@ interface RawResponseData {
 
 interface StudyOverviewData {
   project_name: string
-  background: string
-  objectives: string
-  methodology: string
   total_responses: number
   company_name: string
   total_questions: number
@@ -222,14 +219,6 @@ const ReportPdf = ({
               {reportData.study_overview?.completion_rate?.toFixed(2) ?? "0.00"}%
             </Text>
           </View>
-          <Text style={styles.text}>
-            <Text style={styles.label}>Background: </Text>
-            {reportData.study_overview?.background ?? "N/A"}
-          </Text>
-          <Text style={styles.text}>
-            <Text style={styles.label}>Objectives: </Text>
-            {reportData.study_overview?.objectives ?? "N/A"}
-          </Text>
         </View>
       )}
 
