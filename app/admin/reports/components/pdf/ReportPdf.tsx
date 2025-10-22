@@ -5,6 +5,7 @@ import he from 'he';
 
 // #region --- TYPE DEFINITIONS ---
 
+// Specific type for the new detailed question analysis section
 interface QuestionAnalysisData {
   id: string
   question_text: string
@@ -52,7 +53,7 @@ interface ReportData {
   study_overview?: StudyOverviewData
   question_analysis?: QuestionAnalysisData[]
   raw_responses?: RawResponseData[]
-  [key: string]: any
+  [key: string]: any // For dynamic access
 }
 
 interface EditableContent {
@@ -60,6 +61,7 @@ interface EditableContent {
 }
 
 // #endregion --- TYPE DEFINITIONS ---
+
 
 const styles = StyleSheet.create({
   page: {
@@ -134,6 +136,7 @@ const styles = StyleSheet.create({
     color: "#4a5568",
     marginBottom: 2,
   },
+  // Logo styles
   logoContainer: {
     position: 'absolute',
     top: 20,
@@ -165,23 +168,8 @@ const styles = StyleSheet.create({
 // Helper function to format response text
 const formatResponseText = (text: string | null | undefined): string => {
   if (!text) return "N/A"
-  // Ensure text is a string before processing
-  const textStr = typeof text === 'string' ? text : String(text)
-  // Decode HTML entities first, then trim any resulting whitespace
-  return he.decode(textStr).trim()
-}
-
-// NEW: Helper function to safely convert HTML to text
-const safeHtmlToText = (html: string | undefined | null): string => {
-  if (!html) return "N/A"
-  // Ensure html is a string before processing
-  const htmlStr = typeof html === 'string' ? html : String(html)
-  try {
-    return htmlToText(htmlStr)
-  } catch (error) {
-    console.error('Error converting HTML to text:', error)
-    return htmlStr // Return original string if conversion fails
-  }
+  // Decode HTML entities first, then trim any resulting whitespace.
+  return he.decode(text).trim();
 }
 
 const ReportPdf = ({
@@ -253,24 +241,24 @@ const ReportPdf = ({
         </View>
       )}
 
-      {/* Executive Summary - FIXED */}
+      {/* Executive Summary */}
       {sections.includes("executive_summary") &&
         editableContent.executive_summary && (
           <View style={styles.section}>
             <Text style={styles.h1}>Executive Summary</Text>
             <Text style={styles.text}>
-              {safeHtmlToText(editableContent.executive_summary)}
+              {htmlToText(editableContent.executive_summary)}
             </Text>
           </View>
         )}
 
-      {/* Recommendations - FIXED */}
+      {/* Recommendations */}
       {sections.includes("recommendations") &&
         editableContent.recommendations && (
           <View style={styles.section}>
             <Text style={styles.h1}>Recommendations</Text>
             <Text style={styles.text}>
-              {safeHtmlToText(editableContent.recommendations)}
+              {htmlToText(editableContent.recommendations)}
             </Text>
           </View>
         )}
