@@ -27,18 +27,19 @@ serve(async (req) => {
   }
 
   try {
-    // Enhanced logging for debugging.
     console.log("Checking for environment variables...")
     if (SENDGRID_API_KEY) {
       console.log("SENDGRID_API_KEY secret found.")
     } else {
       console.error("CRITICAL: SENDGRID_API_KEY secret is missing.")
     }
+
     if (SENDGRID_FROM_EMAIL) {
       console.log("SENDGRID_FROM_EMAIL secret found.")
     } else {
       console.error("CRITICAL: SENDGRID_FROM_EMAIL secret is missing.")
     }
+
     if (!SENDGRID_API_KEY || !SENDGRID_FROM_EMAIL) {
       const error = { error: "Server configuration error: Required email environment variables are missing." }
       return new Response(JSON.stringify(error), {
