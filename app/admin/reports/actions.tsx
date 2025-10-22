@@ -248,23 +248,22 @@ async function createReportRecord(
     return
   }
 
-  const format = reportType
-    .toLowerCase()
-    .replace("excel", "xlsx") as "pdf" | "xlsx" | "pptx"
+  // Get company_id from the user's profile
+  const { data: profile } = await supabaseAdmin
+    .from("profiles")
+    .select("company_id")
+    .eq("id", user.id)
+    .single()
 
   const reportRecord = {
-    title: `On-Demand ${reportType} Report`,
-    report_type: "detailed",
-    format: format,
-    schedule: "once",
-    recipients: [user.email],
-    is_active: true,
-    survey_ids: [surveyId],
-    created_by: user.id,
+    report_type: `On-Demand ${reportType}`,
+    survey_id: surveyId,
+    generated_by: user.id,
+    company_id: profile?.company_id || null,
   }
 
   const { error } = await supabaseAdmin
-    .from("scheduled_reports")
+    .from("reports")
     .insert(reportRecord)
 
   if (error) {
