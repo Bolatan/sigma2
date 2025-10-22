@@ -839,14 +839,18 @@ export async function shareReport(
       throw new Error(`Failed to create signed URL: ${urlError.message}`);
     }
 
-    // 4. Invoke the Edge Function with the file URL (FIXED: body now properly stringified)
+    // 4. Invoke the Edge Function with the file URL
+    const payload = {
+      recipients,
+      fileName: report.fileName,
+      fileUrl: urlData.signedUrl,
+      reportTitle,
+    };
+
+    console.log("Invoking 'send-report' Edge Function with payload:", JSON.stringify(payload, null, 2));
+
     const { error: functionError } = await supabase.functions.invoke("send-report", {
-      body: JSON.stringify({
-        recipients,
-        fileName: report.fileName,
-        fileUrl: urlData.signedUrl,
-        reportTitle,
-      }),
+      body: JSON.stringify(payload),
     })
 
     if (functionError) {
