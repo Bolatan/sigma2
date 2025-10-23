@@ -259,14 +259,6 @@ const ReportPdf = ({
                 {studyOverview.completion_rate?.toFixed(2) ?? '0.00'}%
               </Text>
             </View>
-            <Text style={styles.text}>
-              <Text style={styles.label}>Background: </Text>
-              {studyOverview.background ?? 'N/A'}
-            </Text>
-            <Text style={styles.text}>
-              <Text style={styles.label}>Objectives: </Text>
-              {studyOverview.objectives ?? 'N/A'}
-            </Text>
           </View>
         )}
 
