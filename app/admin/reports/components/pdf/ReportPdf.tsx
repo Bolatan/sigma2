@@ -289,7 +289,7 @@ const ReportPdf = ({
         sections.includes("question_analysis") && (
           <View style={styles.section}>
             <Text style={styles.h1}>Question Analysis</Text>
-            {reportData.question_analysis.map((q) => (
+            {reportData.question_analysis.filter(Boolean).map((q) => (
               <View key={q.id} style={styles.questionBlock}>
                 <Text style={styles.h2}>
                   {formatResponseText(q.question_text) || "Question text not available"}
