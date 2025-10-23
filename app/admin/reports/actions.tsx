@@ -435,7 +435,7 @@ function addExcelSheet(workbook: XLSX.WorkBook, sheetName: string, questions: Qu
   let worksheet_data: any[] = [];
   questions.forEach((q, i) => {
     if (i > 0) worksheet_data.push([]); // Add space between questions
-    worksheet_data.push([q.question]);
+    worksheet_data.push([q.question ? q.question.trim() : q.question]);
 
     if (q.answers.length === 0) {
       worksheet_data.push(["No responses"]);
@@ -446,10 +446,10 @@ function addExcelSheet(workbook: XLSX.WorkBook, sheetName: string, questions: Qu
 
     if (isQuantitative) {
       worksheet_data.push(["Answer", "Count", "Percentage"]);
-      q.answers.forEach((a) => worksheet_data.push([a.answer, a.count, a.percentage]));
+      q.answers.forEach((a) => worksheet_data.push([a.answer ? a.answer.trim() : a.answer, a.count, a.percentage]));
     } else {
       worksheet_data.push(["Respondent ID", "Response"]);
-      q.answers.forEach((a: any) => worksheet_data.push([a.respondent_id || 'N/A', a.answer || 'No Answer']));
+      q.answers.forEach((a: any) => worksheet_data.push([a.respondent_id || 'N/A', (a.answer ? a.answer.trim() : a.answer) || 'No Answer']));
     }
   });
 
@@ -458,7 +458,7 @@ function addExcelSheet(workbook: XLSX.WorkBook, sheetName: string, questions: Qu
 }
 
 function addExcelContentSheet(workbook: XLSX.WorkBook, sheetName: string, content: string) {
-  const worksheet = XLSX.utils.aoa_to_sheet([[content]])
+  const worksheet = XLSX.utils.aoa_to_sheet([[content.trim()]])
   XLSX.utils.book_append_sheet(workbook, worksheet, sheetName.substring(0, 31))
 }
 
@@ -512,13 +512,13 @@ function addExcelQuestionAnalysisSheet(workbook: XLSX.WorkBook, sheetName: strin
     if (isQualitative) {
       if (q.individual_responses && q.individual_responses.length > 0) {
         worksheet_data.push(["Response"])
-        q.individual_responses.forEach((res) => worksheet_data.push([res.answer || "No response"]))
+        q.individual_responses.forEach((res) => worksheet_data.push([(res.answer ? res.answer.trim() : res.answer) || "No response"]))
       }
     } else {
       if (q.answer_data && q.answer_data.length > 0) {
         worksheet_data.push(["Response Breakdown"])
         worksheet_data.push(["Answer", "Count", "Percentage"])
-        q.answer_data.forEach((a) => worksheet_data.push([a.answer, a.count, `${a.percentage}%`]))
+        q.answer_data.forEach((a) => worksheet_data.push([a.answer ? a.answer.trim() : a.answer, a.count, `${a.percentage}%`]))
         
         // Add note about chart availability
         if (q.chart_data) {
