@@ -385,6 +385,7 @@ const ReportPdf = ({
         </Page>
       ))}
   </Document>
-)
+  );
+}
 
 export default ReportPdf;
