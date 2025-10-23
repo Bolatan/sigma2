@@ -383,10 +383,7 @@ async function createPptx(
           chartColors: ['4472C4', 'ED7D31', 'A5A5A5', 'FFC000', '5B9BD5', '70AD47']
         })
       } else if (q.individual_responses && q.individual_responses.length > 0) {
-        let responseText = q.individual_responses.slice(0, 10).map(r => `• ${r.answer}`).join('\n');
-        if (q.individual_responses.length > 10) {
-          responseText += `\n... and ${q.individual_responses.length - 10} more responses`;
-        }
+        let responseText = q.individual_responses.map(r => `• ${r.answer.replace(/\t/g, " ")}`).join('\n');
         slide.addText(responseText, { x: 0.5, y: 1.5, w: "90%", fontSize: 11, valign: 'top' });
       }
     }
