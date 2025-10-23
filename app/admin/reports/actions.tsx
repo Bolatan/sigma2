@@ -386,42 +386,42 @@ async function createPptx(
           chartColors: ['4472C4', 'ED7D31', 'A5A5A5', 'FFC000', '5B9BD5', '70AD47']
         })
       } else if (q.individual_responses && q.individual_responses.length > 0) {
-        let responseText = q.individual_responses.map(r => `• ${r.answer.replace(/\t/g, " ")}`).join('\n');
+        let responseText = q.individual_responses.map(r => `• ${r.answer}`).join('\n');
         slide.addText(responseText, { x: 0.5, y: 1.5, w: "90%", fontSize: 11, valign: 'top' });
       }
     }
   }
 
-  // Raw Responses Slides
+  // Raw Responses Slides - One response per slide for better readability
   if (cleanedReportData.raw_responses && sections.includes("raw_responses")) {
-    const responsesPerSlide = 2;
-    const responses = cleanedReportData.raw_responses;
-    
-    for (let i = 0; i < responses.length; i += responsesPerSlide) {
-      const slide = pptx.addSlide();
-      addLogosToSlide(slide);
-      slide.addText(`Raw Responses (${i + 1}-${Math.min(i + responsesPerSlide, responses.length)} of ${responses.length})`, {
-        x: 0.5, y: 0.8, w: "90%", fontSize: 20, bold: true
-      });
+    const responses = cleanedReportData.raw_responses
 
-      const slideResponses = responses.slice(i, i + responsesPerSlide);
-      let yPos = 1.5;
+    responses.forEach((resp, i) => {
+      const slide = pptx.addSlide()
+      addLogosToSlide(slide)
+      slide.addText(`Raw Response (${i + 1} of ${responses.length})`, {
+        x: 0.5,
+        y: 0.8,
+        w: "90%",
+        fontSize: 20,
+        bold: true,
+      })
 
-      slideResponses.forEach((resp) => {
-        const rawJson = JSON.stringify(resp.responses, null, 2);
-        const responseText = `Respondent: ${resp.respondent_id}\nSubmitted: ${resp.submitted_at}\n\n${rawJson.replace(/\\t/g, ' ')}`;
-        slide.addText(responseText, {
-          x: 0.5,
-          y: yPos,
-          w: "90%",
-          h: 2,
-          fontSize: 9,
-          color: "333333",
-          fontFace: "Courier New"
-        });
-        yPos += 2.2;
-      });
-    }
+      const rawJson = JSON.stringify(resp.responses, null, 2)
+      const responseText = `Respondent: ${resp.respondent_id}\nSubmitted: ${
+        resp.submitted_at
+      }\n\n${rawJson}`
+
+      // Use auto-height (remove h property) to prevent truncation
+      slide.addText(responseText, {
+        x: 0.5,
+        y: 1.5,
+        w: "90%",
+        fontSize: 9,
+        color: "333333",
+        fontFace: "Courier New",
+      })
+    })
   }
 
   return pptx.write("blob")
@@ -534,21 +534,21 @@ function addExcelQuestionAnalysisSheet(workbook: XLSX.WorkBook, sheetName: strin
 }
 
 
-// Helper function to recursively trim whitespace from all string values in an object/array.
 function trimAllStrings<T>(data: T): T {
-  if (typeof data === 'string') {
-    return data.trim() as any;
+  if (typeof data === "string") {
+    // Trim whitespace and replace tab characters with a space
+    return data.trim().replace(/\t/g, " ") as any
   }
   if (Array.isArray(data)) {
-    return data.map(item => trimAllStrings(item)) as any;
+    return data.map((item) => trimAllStrings(item)) as any
   }
-  if (data !== null && typeof data === 'object') {
+  if (data !== null && typeof data === "object") {
     return Object.keys(data).reduce((acc, key) => {
-      acc[key as keyof T] = trimAllStrings((data as any)[key]);
-      return acc;
-    }, {} as T);
+      acc[key as keyof T] = trimAllStrings((data as any)[key])
+      return acc
+    }, {} as T)
   }
-  return data;
+  return data
 }
 
 
