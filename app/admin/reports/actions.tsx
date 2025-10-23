@@ -531,16 +531,36 @@ function addExcelQuestionAnalysisSheet(workbook: XLSX.WorkBook, sheetName: strin
 }
 
 
+// Helper function to recursively trim whitespace from all string values in an object/array.
+function trimAllStrings<T>(data: T): T {
+  if (typeof data === 'string') {
+    return data.trim() as any;
+  }
+  if (Array.isArray(data)) {
+    return data.map(item => trimAllStrings(item)) as any;
+  }
+  if (data !== null && typeof data === 'object') {
+    return Object.keys(data).reduce((acc, key) => {
+      acc[key as keyof T] = trimAllStrings((data as any)[key]);
+      return acc;
+    }, {} as T);
+  }
+  return data;
+}
+
+
 async function createExcel(
   reportData: ReportData,
   sections: string[],
   editableContent: EditableContent
 ): Promise<string> {
+  // Deep trim all string data to prevent formatting issues like trailing tabs.
+  const cleanedReportData = trimAllStrings(reportData);
   const workbook = XLSX.utils.book_new()
 
   // 1. Study Overview
-  if (reportData.study_overview && sections.includes("study_overview")) {
-    const overview = reportData.study_overview
+  if (cleanedReportData.study_overview && sections.includes("study_overview")) {
+    const overview = cleanedReportData.study_overview
     const overview_ws_data = [
       ["Study Overview"],
       [],
@@ -569,7 +589,7 @@ async function createExcel(
   }
 
   // 3. Data Sections
-  for (const sectionKey in reportData) {
+  for (const sectionKey in cleanedReportData) {
     if (
       sectionKey !== "study_overview" &&
       sectionKey !== "question_analysis" &&
@@ -579,7 +599,7 @@ async function createExcel(
       const sectionName =
         sectionTitleMap[sectionKey] ||
         sectionKey.replace(/_/g, " ").toUpperCase()
-      const questions = reportData[sectionKey] as QuestionData[]
+      const questions = cleanedReportData[sectionKey] as QuestionData[]
       if (questions && questions.length > 0) {
         addExcelSheet(workbook, sectionName, questions)
       }
@@ -587,17 +607,17 @@ async function createExcel(
   }
 
   // 4. Detailed Question Analysis
-  if (reportData.question_analysis && sections.includes("question_analysis")) {
+  if (cleanedReportData.question_analysis && sections.includes("question_analysis")) {
     addExcelQuestionAnalysisSheet(
       workbook,
       "Question Analysis",
-      reportData.question_analysis
+      cleanedReportData.question_analysis
     )
   }
 
   // 5. Raw Responses
-  if (reportData.raw_responses && sections.includes("raw_responses")) {
-    addExcelRawResponsesSheet(workbook, reportData.raw_responses);
+  if (cleanedReportData.raw_responses && sections.includes("raw_responses")) {
+    addExcelRawResponsesSheet(workbook, cleanedReportData.raw_responses);
   }
 
   return XLSX.write(workbook, { bookType: "xlsx", type: "base64" })
