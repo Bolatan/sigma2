@@ -146,9 +146,7 @@ BEGIN
                     WHEN rc.total_responses > 0
                     THEN ROUND((rc.completed_responses::decimal * 100) / rc.total_responses, 2)
                     ELSE 0
-                END,
-                'background', 'Default background text', -- Placeholder
-                'objectives', 'Default objectives text'  -- Placeholder
+                END
             )
         )
         INTO report_section_json
