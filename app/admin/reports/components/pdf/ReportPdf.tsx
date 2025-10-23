@@ -211,60 +211,63 @@ const ReportPdf = ({
   reportTitle: string
   companyLogoUrl?: string
   agencyLogoUrl?: string
-}) => (
-  <Document>
-    <Page style={styles.page}>
-      {/* Company Logo - Header */}
-      {companyLogoUrl && (
-        <View style={styles.logoContainer} fixed>
-          <Image src={companyLogoUrl} style={styles.companyLogo} />
-        </View>
-      )}
+}) => {
+  // Null-safe access to study_overview
+  const studyOverview = reportData?.study_overview
 
-      {/* Agency Logo - Footer */}
-      {agencyLogoUrl && (
-        <View style={styles.footerLogoContainer} fixed>
-          <Image src={agencyLogoUrl} style={styles.agencyLogo} />
-        </View>
-      )}
+  return (
+    <Document>
+      <Page style={styles.page}>
+        {/* Company Logo - Header */}
+        {companyLogoUrl && (
+          <View style={styles.logoContainer} fixed>
+            <Image src={companyLogoUrl} style={styles.companyLogo} />
+          </View>
+        )}
 
-      <Text style={styles.header}>{reportTitle || "Report"}</Text>
+        {/* Agency Logo - Footer */}
+        {agencyLogoUrl && (
+          <View style={styles.footerLogoContainer} fixed>
+            <Image src={agencyLogoUrl} style={styles.agencyLogo} />
+          </View>
+        )}
 
-      {/* Study Overview */}
-      {reportData.study_overview && sections.includes("study_overview") && (
-        <View style={styles.section}>
-          <Text style={styles.h1}>Study Overview</Text>
-          <View style={styles.row}>
-            <Text>
-              <Text style={styles.label}>Project Name: </Text>
-              {reportData.study_overview.project_name || "N/A"}
+        <Text style={styles.header}>{reportTitle || 'Report'}</Text>
+
+        {/* Study Overview */}
+        {studyOverview && sections.includes('study_overview') && (
+          <View style={styles.section}>
+            <Text style={styles.h1}>Study Overview</Text>
+            <View style={styles.row}>
+              <Text>
+                <Text style={styles.label}>Project Name: </Text>
+                {studyOverview.project_name ?? 'N/A'}
+              </Text>
+              <Text>
+                <Text style={styles.label}>Company: </Text>
+                {studyOverview.company_name ?? 'N/A'}
+              </Text>
+            </View>
+            <View style={styles.row}>
+              <Text>
+                <Text style={styles.label}>Responses: </Text>
+                {studyOverview.completed_responses ?? 0} / {studyOverview.total_responses ?? 0}
+              </Text>
+              <Text>
+                <Text style={styles.label}>Completion: </Text>
+                {studyOverview.completion_rate?.toFixed(2) ?? '0.00'}%
+              </Text>
+            </View>
+            <Text style={styles.text}>
+              <Text style={styles.label}>Background: </Text>
+              {studyOverview.background ?? 'N/A'}
             </Text>
-            <Text>
-              <Text style={styles.label}>Company: </Text>
-              {reportData.study_overview.company_name || "N/A"}
+            <Text style={styles.text}>
+              <Text style={styles.label}>Objectives: </Text>
+              {studyOverview.objectives ?? 'N/A'}
             </Text>
           </View>
-          <View style={styles.row}>
-            <Text>
-              <Text style={styles.label}>Responses: </Text>
-              {reportData.study_overview.completed_responses ?? 0} /{" "}
-              {reportData.study_overview.total_responses ?? 0}
-            </Text>
-            <Text>
-              <Text style={styles.label}>Completion: </Text>
-              {reportData.study_overview.completion_rate?.toFixed(2) ?? "0.00"}%
-            </Text>
-          </View>
-          <Text style={styles.text}>
-            <Text style={styles.label}>Background: </Text>
-            {reportData.study_overview.background || "N/A"}
-          </Text>
-          <Text style={styles.text}>
-            <Text style={styles.label}>Objectives: </Text>
-            {reportData.study_overview.objectives || "N/A"}
-          </Text>
-        </View>
-      )}
+        )}
 
       {/* Executive Summary */}
       {sections.includes("executive_summary") &&
