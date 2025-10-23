@@ -1,3 +1,4 @@
+"use client"
 import React from 'react';
 import { Page, Text, View, Document, StyleSheet, Image } from '@react-pdf/renderer';
 import { htmlToText } from "html-to-text"
@@ -258,14 +259,6 @@ const ReportPdf = ({
                 {studyOverview.completion_rate?.toFixed(2) ?? '0.00'}%
               </Text>
             </View>
-            <Text style={styles.text}>
-              <Text style={styles.label}>Background: </Text>
-              {studyOverview.background ?? 'N/A'}
-            </Text>
-            <Text style={styles.text}>
-              <Text style={styles.label}>Objectives: </Text>
-              {studyOverview.objectives ?? 'N/A'}
-            </Text>
           </View>
         )}
 
@@ -392,6 +385,7 @@ const ReportPdf = ({
         </Page>
       ))}
   </Document>
-)
+  );
+}
 
 export default ReportPdf;
