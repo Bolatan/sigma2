@@ -1,3 +1,4 @@
+"use client"
 import React from 'react';
 import { Page, Text, View, Document, StyleSheet, Image } from '@react-pdf/renderer';
 import { htmlToText } from "html-to-text"
@@ -5,7 +6,6 @@ import he from 'he';
 
 // #region --- TYPE DEFINITIONS ---
 
-// Specific type for the new detailed question analysis section
 interface QuestionAnalysisData {
   id: string
   question_text: string
@@ -53,7 +53,7 @@ interface ReportData {
   study_overview?: StudyOverviewData
   question_analysis?: QuestionAnalysisData[]
   raw_responses?: RawResponseData[]
-  [key: string]: any // For dynamic access
+  [key: string]: any
 }
 
 interface EditableContent {
@@ -61,7 +61,6 @@ interface EditableContent {
 }
 
 // #endregion --- TYPE DEFINITIONS ---
-
 
 const styles = StyleSheet.create({
   page: {
@@ -136,7 +135,6 @@ const styles = StyleSheet.create({
     color: "#4a5568",
     marginBottom: 2,
   },
-  // Logo styles
   logoContainer: {
     position: 'absolute',
     top: 20,
@@ -165,11 +163,39 @@ const styles = StyleSheet.create({
   }
 })
 
-// Helper function to format response text
+// Helper function to safely format response text
 const formatResponseText = (text: string | null | undefined): string => {
   if (!text) return "N/A"
-  // Decode HTML entities first, then trim any resulting whitespace.
-  return he.decode(text).trim();
+  try {
+    // Decode HTML entities first, then trim any resulting whitespace
+    const decoded = he.decode(String(text));
+    return decoded.trim() || "N/A";
+  } catch (error) {
+    console.error("Error formatting response text:", error);
+    return String(text).trim() || "N/A";
+  }
+}
+
+// Helper function to safely format question type
+const formatQuestionType = (type: string | null | undefined): string => {
+  if (!type) return "Unknown";
+  try {
+    return String(type).replace(/_/g, " ");
+  } catch (error) {
+    console.error("Error formatting question type:", error);
+    return "Unknown";
+  }
+}
+
+// Helper function to safely convert HTML to text
+const safeHtmlToText = (html: string | null | undefined): string => {
+  if (!html) return "N/A";
+  try {
+    return htmlToText(String(html)) || "N/A";
+  } catch (error) {
+    console.error("Error converting HTML to text:", error);
+    return String(html) || "N/A";
+  }
 }
 
 const ReportPdf = ({
@@ -186,60 +212,55 @@ const ReportPdf = ({
   reportTitle: string
   companyLogoUrl?: string
   agencyLogoUrl?: string
-}) => (
-  <Document>
-    <Page style={styles.page}>
-      {/* Company Logo - Header */}
-      {companyLogoUrl && (
-        <View style={styles.logoContainer} fixed>
-          <Image src={companyLogoUrl} style={styles.companyLogo} />
-        </View>
-      )}
+}) => {
+  // Null-safe access to study_overview
+  const studyOverview = reportData?.study_overview
 
-      {/* Agency Logo - Footer */}
-      {agencyLogoUrl && (
-        <View style={styles.footerLogoContainer} fixed>
-          <Image src={agencyLogoUrl} style={styles.agencyLogo} />
-        </View>
-      )}
-
-      <Text style={styles.header}>{reportTitle}</Text>
-
-      {/* Study Overview */}
-      {reportData.study_overview && sections.includes("study_overview") && (
-        <View style={styles.section}>
-          <Text style={styles.h1}>Study Overview</Text>
-          <View style={styles.row}>
-            <Text>
-              <Text style={styles.label}>Project Name: </Text>
-              {reportData.study_overview.project_name || "N/A"}
-            </Text>
-            <Text>
-              <Text style={styles.label}>Company: </Text>
-              {reportData.study_overview.company_name || "N/A"}
-            </Text>
+  return (
+    <Document>
+      <Page style={styles.page}>
+        {/* Company Logo - Header */}
+        {companyLogoUrl && (
+          <View style={styles.logoContainer} fixed>
+            <Image src={companyLogoUrl} style={styles.companyLogo} />
           </View>
-          <View style={styles.row}>
-            <Text>
-              <Text style={styles.label}>Responses: </Text>
-              {reportData.study_overview.completed_responses ?? 0} /{" "}
-              {reportData.study_overview.total_responses ?? 0}
-            </Text>
-            <Text>
-              <Text style={styles.label}>Completion: </Text>
-              {reportData.study_overview.completion_rate?.toFixed(2) ?? "0.00"}%
-            </Text>
+        )}
+
+        {/* Agency Logo - Footer */}
+        {agencyLogoUrl && (
+          <View style={styles.footerLogoContainer} fixed>
+            <Image src={agencyLogoUrl} style={styles.agencyLogo} />
           </View>
-          <Text style={styles.text}>
-            <Text style={styles.label}>Background: </Text>
-            {reportData.study_overview.background || "N/A"}
-          </Text>
-          <Text style={styles.text}>
-            <Text style={styles.label}>Objectives: </Text>
-            {reportData.study_overview.objectives || "N/A"}
-          </Text>
-        </View>
-      )}
+        )}
+
+        <Text style={styles.header}>{reportTitle || 'Report'}</Text>
+
+        {/* Study Overview */}
+        {studyOverview && sections.includes('study_overview') && (
+          <View style={styles.section}>
+            <Text style={styles.h1}>Study Overview</Text>
+            <View style={styles.row}>
+              <Text>
+                <Text style={styles.label}>Project Name: </Text>
+                {studyOverview.project_name ?? 'N/A'}
+              </Text>
+              <Text>
+                <Text style={styles.label}>Company: </Text>
+                {studyOverview.company_name ?? 'N/A'}
+              </Text>
+            </View>
+            <View style={styles.row}>
+              <Text>
+                <Text style={styles.label}>Responses: </Text>
+                {studyOverview.completed_responses ?? 0} / {studyOverview.total_responses ?? 0}
+              </Text>
+              <Text>
+                <Text style={styles.label}>Completion: </Text>
+                {studyOverview.completion_rate?.toFixed(2) ?? '0.00'}%
+              </Text>
+            </View>
+          </View>
+        )}
 
       {/* Executive Summary */}
       {sections.includes("executive_summary") &&
@@ -247,7 +268,7 @@ const ReportPdf = ({
           <View style={styles.section}>
             <Text style={styles.h1}>Executive Summary</Text>
             <Text style={styles.text}>
-              {htmlToText(editableContent.executive_summary ?? "")}
+              {safeHtmlToText(editableContent.executive_summary)}
             </Text>
           </View>
         )}
@@ -258,7 +279,7 @@ const ReportPdf = ({
           <View style={styles.section}>
             <Text style={styles.h1}>Recommendations</Text>
             <Text style={styles.text}>
-              {htmlToText(editableContent.recommendations ?? "")}
+              {safeHtmlToText(editableContent.recommendations)}
             </Text>
           </View>
         )}
@@ -270,10 +291,12 @@ const ReportPdf = ({
             <Text style={styles.h1}>Question Analysis</Text>
             {reportData.question_analysis.map((q) => (
               <View key={q.id} style={styles.questionBlock}>
-                <Text style={styles.h2}>{q.question_text ?? "Question text not available"}</Text>
+                <Text style={styles.h2}>
+                  {formatResponseText(q.question_text) || "Question text not available"}
+                </Text>
                 <Text style={styles.text}>
-                  Type: {(q.question_type ?? "").replace(/_/g, " ")} | Responses:{" "}
-                  {q.responses_count}
+                  Type: {formatQuestionType(q.question_type)} | Responses:{" "}
+                  {q.responses_count ?? 0}
                 </Text>
                 
                 {/* Quantitative Data */}
@@ -283,7 +306,7 @@ const ReportPdf = ({
                       <View key={index} style={styles.answerRow}>
                         <Text>{formatResponseText(a.answer)}</Text>
                         <Text>
-                          {a.count} ({a.percentage?.toFixed(1)}%)
+                          {a.count ?? 0} ({(a.percentage ?? 0).toFixed(1)}%)
                         </Text>
                       </View>
                     ))}
@@ -336,22 +359,22 @@ const ReportPdf = ({
           )}
 
           <Text style={styles.h1}>
-            Raw Response {idx + 1} of {reportData.raw_responses.length}
+            Raw Response {idx + 1} of {reportData.raw_responses?.length ?? 0}
           </Text>
 
           <View style={styles.responseBlock}>
             <Text style={styles.responseHeader}>
-              Respondent: {response.respondent_id}
+              Respondent: {response.respondent_id || "Unknown"}
             </Text>
             <Text style={styles.responseText}>
-              Submitted: {response.submitted_at}
+              Submitted: {response.submitted_at || "N/A"}
             </Text>
           </View>
 
           <Text style={styles.h2}>Responses:</Text>
-          {Object.entries(response.responses).map(([key, value], entryIdx) => (
+          {Object.entries(response.responses || {}).map(([key, value], entryIdx) => (
             <View key={entryIdx} style={styles.section}>
-              <Text style={styles.label}>{key}:</Text>
+              <Text style={styles.label}>{formatResponseText(key)}:</Text>
               <Text style={styles.text}>
                 {typeof value === 'object' 
                   ? JSON.stringify(value, null, 2) 
@@ -362,6 +385,7 @@ const ReportPdf = ({
         </Page>
       ))}
   </Document>
-)
+  );
+}
 
 export default ReportPdf;

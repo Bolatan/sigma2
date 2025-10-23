@@ -49,6 +49,37 @@ export async function sendScheduledReportNow(
     if (!report) {
       throw new Error(`Scheduled report with ID ${reportId} not found.`)
     }
+    
+    // Validate and parse recipients early
+    console.log('Raw recipients from DB:', report.recipients)
+    console.log('Recipients type:', typeof report.recipients)
+    
+    if (!report.recipients) {
+      throw new Error("Scheduled report has no recipients configured.")
+    }
+    
+    // Parse recipients if it's a string
+    let recipients = report.recipients
+    if (typeof recipients === 'string') {
+      try {
+        recipients = JSON.parse(recipients)
+        console.log('Parsed recipients:', recipients)
+      } catch (e) {
+        throw new Error('Invalid recipients format - could not parse JSON')
+      }
+    }
+    
+    // Ensure it's an array
+    if (!Array.isArray(recipients)) {
+      throw new Error('Recipients must be an array')
+    }
+    
+    if (recipients.length === 0) {
+      throw new Error('Recipients array is empty')
+    }
+    
+    console.log('Validated recipients:', recipients)
+    
     if (!report.survey_ids || report.survey_ids.length === 0) {
       throw new Error("Scheduled report has no associated surveys.")
     }
@@ -100,6 +131,14 @@ export async function sendScheduledReportNow(
 
     // 5. Trigger email sending via Edge Function with the URL
     const functionUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/send-report`
+    
+    console.log('Calling Edge Function:', functionUrl)
+    console.log('Payload being sent:', {
+      recipients,
+      fileUrl: signedUrlData.signedUrl,
+      reportTitle: report.title,
+    })
+    
     const functionResponse = await fetch(functionUrl, {
       method: "POST",
       headers: {
@@ -107,19 +146,24 @@ export async function sendScheduledReportNow(
         Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
       },
       body: JSON.stringify({
-        recipients: report.recipients,
-        fileName: reportResult.fileName,
+        recipients: recipients,
         fileUrl: signedUrlData.signedUrl,
         reportTitle: report.title,
       }),
     })
 
+    console.log('Edge Function response status:', functionResponse.status)
+    
     if (!functionResponse.ok) {
       const errorText = await functionResponse.text()
+      console.error('Edge Function error response:', errorText)
       throw new Error(
         `Failed to trigger email function (${functionResponse.status}): ${errorText}`,
       )
     }
+
+    const responseData = await functionResponse.json()
+    console.log('Edge Function success response:', responseData)
 
     // 6. Update the 'last_sent' timestamp
     const { error: updateError } = await supabase

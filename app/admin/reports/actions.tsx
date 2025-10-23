@@ -5,10 +5,8 @@ import { logUserAction } from "@/lib/server/audit-log"
 import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
 import { sectionTitleMap } from "@/lib/utils"
-import { renderToStream } from '@react-pdf/renderer';
-import ReportPdf from './components/pdf/ReportPdf';
-import React from 'react';
 import { htmlToText } from "html-to-text"
+import { createPdf } from "./lib/pdf-generator.tsx"
 
 // #region --- TYPE DEFINITIONS ---
 
@@ -274,38 +272,6 @@ async function createReportRecord(
 
 // #endregion --- DATA FETCHING & RECORDING ---
 
-
-// #region --- PDF GENERATION ---
-
-async function createPdf(
-  reportData: ReportData,
-  sections: string[],
-  editableContent: EditableContent,
-  reportTitle: string,
-  companyLogoUrl?: string,
-  agencyLogoUrl?: string
-): Promise<Buffer> {
-  const stream = await renderToStream(
-    <ReportPdf
-      reportData={reportData}
-      sections={sections}
-      editableContent={editableContent}
-      reportTitle={reportTitle}
-      companyLogoUrl={companyLogoUrl}
-      agencyLogoUrl={agencyLogoUrl}
-    />
-  )
-
-  const chunks: Buffer[] = []
-  for await (const chunk of stream) {
-    chunks.push(chunk)
-  }
-
-  return Buffer.concat(chunks)
-}
-
-// #endregion --- PDF GENERATION ---
-
 // #region --- PPTX GENERATION ---
 
 async function createPptx(
@@ -316,6 +282,8 @@ async function createPptx(
   companyLogoUrl?: string,
   agencyLogoUrl?: string
 ): Promise<Blob> {
+  // Deep trim all string data to prevent formatting issues like trailing tabs.
+  const cleanedReportData = trimAllStrings(reportData)
   const pptx = new pptxgen()
   pptx.layout = "LAYOUT_16x9"
 
@@ -372,8 +340,8 @@ async function createPptx(
   })
 
   // Overview Slide
-  if (reportData.study_overview && sections.includes("study_overview")) {
-    const overview = reportData.study_overview
+  if (cleanedReportData.study_overview && sections.includes("study_overview")) {
+    const overview = cleanedReportData.study_overview
     const overviewSlide = pptx.addSlide()
     addLogosToSlide(overviewSlide)
     overviewSlide.addText("Study Overview", { x: 0.5, y: 0.8, w: "90%", fontSize: 24, bold: true })
@@ -389,8 +357,8 @@ async function createPptx(
   }
 
   // Question Analysis Slides with Built-in Charts
-  if (reportData.question_analysis && sections.includes("question_analysis")) {
-    for (const q of reportData.question_analysis) {
+  if (cleanedReportData.question_analysis && sections.includes("question_analysis")) {
+    for (const q of cleanedReportData.question_analysis) {
       const slide = pptx.addSlide()
       addLogosToSlide(slide)
       slide.addText(q.question_text, { x: 0.5, y: 0.8, w: "90%", fontSize: 18, bold: true })
@@ -418,19 +386,16 @@ async function createPptx(
           chartColors: ['4472C4', 'ED7D31', 'A5A5A5', 'FFC000', '5B9BD5', '70AD47']
         })
       } else if (q.individual_responses && q.individual_responses.length > 0) {
-        let responseText = q.individual_responses.slice(0, 10).map(r => `• ${r.answer}`).join('\n');
-        if (q.individual_responses.length > 10) {
-          responseText += `\n... and ${q.individual_responses.length - 10} more responses`;
-        }
+        let responseText = q.individual_responses.map(r => `• ${r.answer.replace(/\t/g, " ")}`).join('\n');
         slide.addText(responseText, { x: 0.5, y: 1.5, w: "90%", fontSize: 11, valign: 'top' });
       }
     }
   }
 
   // Raw Responses Slides
-  if (reportData.raw_responses && sections.includes("raw_responses")) {
+  if (cleanedReportData.raw_responses && sections.includes("raw_responses")) {
     const responsesPerSlide = 2;
-    const responses = reportData.raw_responses;
+    const responses = cleanedReportData.raw_responses;
     
     for (let i = 0; i < responses.length; i += responsesPerSlide) {
       const slide = pptx.addSlide();
@@ -443,7 +408,8 @@ async function createPptx(
       let yPos = 1.5;
 
       slideResponses.forEach((resp) => {
-        const responseText = `Respondent: ${resp.respondent_id}\nSubmitted: ${resp.submitted_at}\n\n${JSON.stringify(resp.responses, null, 2).substring(0, 300)}...`;
+        const rawJson = JSON.stringify(resp.responses, null, 2);
+        const responseText = `Respondent: ${resp.respondent_id}\nSubmitted: ${resp.submitted_at}\n\n${rawJson.replace(/\\t/g, ' ')}`;
         slide.addText(responseText, {
           x: 0.5,
           y: yPos,
@@ -470,7 +436,7 @@ function addExcelSheet(workbook: XLSX.WorkBook, sheetName: string, questions: Qu
   let worksheet_data: any[] = [];
   questions.forEach((q, i) => {
     if (i > 0) worksheet_data.push([]); // Add space between questions
-    worksheet_data.push([q.question]);
+    worksheet_data.push([q.question ? q.question.trim() : q.question]);
 
     if (q.answers.length === 0) {
       worksheet_data.push(["No responses"]);
@@ -481,10 +447,10 @@ function addExcelSheet(workbook: XLSX.WorkBook, sheetName: string, questions: Qu
 
     if (isQuantitative) {
       worksheet_data.push(["Answer", "Count", "Percentage"]);
-      q.answers.forEach((a) => worksheet_data.push([a.answer, a.count, a.percentage]));
+      q.answers.forEach((a) => worksheet_data.push([a.answer ? a.answer.trim() : a.answer, a.count, a.percentage]));
     } else {
       worksheet_data.push(["Respondent ID", "Response"]);
-      q.answers.forEach((a: any) => worksheet_data.push([a.respondent_id || 'N/A', a.answer || 'No Answer']));
+      q.answers.forEach((a: any) => worksheet_data.push([a.respondent_id || 'N/A', (a.answer ? a.answer.trim() : a.answer) || 'No Answer']));
     }
   });
 
@@ -493,7 +459,7 @@ function addExcelSheet(workbook: XLSX.WorkBook, sheetName: string, questions: Qu
 }
 
 function addExcelContentSheet(workbook: XLSX.WorkBook, sheetName: string, content: string) {
-  const worksheet = XLSX.utils.aoa_to_sheet([[content]])
+  const worksheet = XLSX.utils.aoa_to_sheet([[content.trim()]])
   XLSX.utils.book_append_sheet(workbook, worksheet, sheetName.substring(0, 31))
 }
 
@@ -547,13 +513,13 @@ function addExcelQuestionAnalysisSheet(workbook: XLSX.WorkBook, sheetName: strin
     if (isQualitative) {
       if (q.individual_responses && q.individual_responses.length > 0) {
         worksheet_data.push(["Response"])
-        q.individual_responses.forEach((res) => worksheet_data.push([res.answer || "No response"]))
+        q.individual_responses.forEach((res) => worksheet_data.push([(res.answer ? res.answer.trim() : res.answer) || "No response"]))
       }
     } else {
       if (q.answer_data && q.answer_data.length > 0) {
         worksheet_data.push(["Response Breakdown"])
         worksheet_data.push(["Answer", "Count", "Percentage"])
-        q.answer_data.forEach((a) => worksheet_data.push([a.answer, a.count, `${a.percentage}%`]))
+        q.answer_data.forEach((a) => worksheet_data.push([a.answer ? a.answer.trim() : a.answer, a.count, `${a.percentage}%`]))
         
         // Add note about chart availability
         if (q.chart_data) {
@@ -568,16 +534,36 @@ function addExcelQuestionAnalysisSheet(workbook: XLSX.WorkBook, sheetName: strin
 }
 
 
+// Helper function to recursively trim whitespace from all string values in an object/array.
+function trimAllStrings<T>(data: T): T {
+  if (typeof data === 'string') {
+    return data.trim() as any;
+  }
+  if (Array.isArray(data)) {
+    return data.map(item => trimAllStrings(item)) as any;
+  }
+  if (data !== null && typeof data === 'object') {
+    return Object.keys(data).reduce((acc, key) => {
+      acc[key as keyof T] = trimAllStrings((data as any)[key]);
+      return acc;
+    }, {} as T);
+  }
+  return data;
+}
+
+
 async function createExcel(
   reportData: ReportData,
   sections: string[],
   editableContent: EditableContent
 ): Promise<string> {
+  // Deep trim all string data to prevent formatting issues like trailing tabs.
+  const cleanedReportData = trimAllStrings(reportData);
   const workbook = XLSX.utils.book_new()
 
   // 1. Study Overview
-  if (reportData.study_overview && sections.includes("study_overview")) {
-    const overview = reportData.study_overview
+  if (cleanedReportData.study_overview && sections.includes("study_overview")) {
+    const overview = cleanedReportData.study_overview
     const overview_ws_data = [
       ["Study Overview"],
       [],
@@ -606,7 +592,7 @@ async function createExcel(
   }
 
   // 3. Data Sections
-  for (const sectionKey in reportData) {
+  for (const sectionKey in cleanedReportData) {
     if (
       sectionKey !== "study_overview" &&
       sectionKey !== "question_analysis" &&
@@ -616,7 +602,7 @@ async function createExcel(
       const sectionName =
         sectionTitleMap[sectionKey] ||
         sectionKey.replace(/_/g, " ").toUpperCase()
-      const questions = reportData[sectionKey] as QuestionData[]
+      const questions = cleanedReportData[sectionKey] as QuestionData[]
       if (questions && questions.length > 0) {
         addExcelSheet(workbook, sectionName, questions)
       }
@@ -624,17 +610,17 @@ async function createExcel(
   }
 
   // 4. Detailed Question Analysis
-  if (reportData.question_analysis && sections.includes("question_analysis")) {
+  if (cleanedReportData.question_analysis && sections.includes("question_analysis")) {
     addExcelQuestionAnalysisSheet(
       workbook,
       "Question Analysis",
-      reportData.question_analysis
+      cleanedReportData.question_analysis
     )
   }
 
   // 5. Raw Responses
-  if (reportData.raw_responses && sections.includes("raw_responses")) {
-    addExcelRawResponsesSheet(workbook, reportData.raw_responses);
+  if (cleanedReportData.raw_responses && sections.includes("raw_responses")) {
+    addExcelRawResponsesSheet(workbook, cleanedReportData.raw_responses);
   }
 
   return XLSX.write(workbook, { bookType: "xlsx", type: "base64" })
