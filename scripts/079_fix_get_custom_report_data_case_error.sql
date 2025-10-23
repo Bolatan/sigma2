@@ -137,6 +137,9 @@ BEGIN
         SELECT jsonb_build_object(
             'study_overview', jsonb_build_object(
                 'project_name', s.title,
+                'background', 'N/A',
+                'objectives', 'N/A',
+                'methodology', 'N/A',
                 'status', s.status,
                 'total_questions', (SELECT COUNT(*) FROM questions WHERE survey_id = p_survey_id),
                 'company_name', COALESCE(c.name, 'N/A'),
