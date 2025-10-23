@@ -282,6 +282,8 @@ async function createPptx(
   companyLogoUrl?: string,
   agencyLogoUrl?: string
 ): Promise<Blob> {
+  // Deep trim all string data to prevent formatting issues like trailing tabs.
+  const cleanedReportData = trimAllStrings(reportData)
   const pptx = new pptxgen()
   pptx.layout = "LAYOUT_16x9"
 
@@ -338,8 +340,8 @@ async function createPptx(
   })
 
   // Overview Slide
-  if (reportData.study_overview && sections.includes("study_overview")) {
-    const overview = reportData.study_overview
+  if (cleanedReportData.study_overview && sections.includes("study_overview")) {
+    const overview = cleanedReportData.study_overview
     const overviewSlide = pptx.addSlide()
     addLogosToSlide(overviewSlide)
     overviewSlide.addText("Study Overview", { x: 0.5, y: 0.8, w: "90%", fontSize: 24, bold: true })
@@ -355,8 +357,8 @@ async function createPptx(
   }
 
   // Question Analysis Slides with Built-in Charts
-  if (reportData.question_analysis && sections.includes("question_analysis")) {
-    for (const q of reportData.question_analysis) {
+  if (cleanedReportData.question_analysis && sections.includes("question_analysis")) {
+    for (const q of cleanedReportData.question_analysis) {
       const slide = pptx.addSlide()
       addLogosToSlide(slide)
       slide.addText(q.question_text, { x: 0.5, y: 0.8, w: "90%", fontSize: 18, bold: true })
@@ -391,9 +393,9 @@ async function createPptx(
   }
 
   // Raw Responses Slides
-  if (reportData.raw_responses && sections.includes("raw_responses")) {
+  if (cleanedReportData.raw_responses && sections.includes("raw_responses")) {
     const responsesPerSlide = 2;
-    const responses = reportData.raw_responses;
+    const responses = cleanedReportData.raw_responses;
     
     for (let i = 0; i < responses.length; i += responsesPerSlide) {
       const slide = pptx.addSlide();
@@ -406,7 +408,8 @@ async function createPptx(
       let yPos = 1.5;
 
       slideResponses.forEach((resp) => {
-        const responseText = `Respondent: ${resp.respondent_id}\nSubmitted: ${resp.submitted_at}\n\n${JSON.stringify(resp.responses, null, 2).substring(0, 300)}...`;
+        const rawJson = JSON.stringify(resp.responses, null, 2);
+        const responseText = `Respondent: ${resp.respondent_id}\nSubmitted: ${resp.submitted_at}\n\n${rawJson.replace(/\\t/g, ' ')}`;
         slide.addText(responseText, {
           x: 0.5,
           y: yPos,
