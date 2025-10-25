@@ -32,8 +32,11 @@ export async function sendReportEmail(payload: SendReportPayload) {
     await logUserAction("send_report_email", { reportTitle, recipients })
 
     const { data, error } = await supabase.functions.invoke("send-report", {
-      body: JSON.stringify({ recipients, fileUrl, reportTitle }), // ensure proper JSON
-      headers: { "Content-Type": "application/json" },
+      body: {
+        recipients,
+        fileUrl,
+        reportTitle,
+      },
     })
 
     if (error) {
@@ -50,12 +53,9 @@ export async function sendReportEmail(payload: SendReportPayload) {
 }
 
 // =====================================================
-// 📄 GENERATE CUSTOM REPORT (PDF / XLSX / PPTX)
+// 📄 GENERATE CUSTOM REPORT (PDF/XLSX/PPTX)
+// + Automatically Upload to Supabase Storage
 // =====================================================
-
-function safeReplace(value: any, pattern: string | RegExp, replacement: string) {
-  return typeof value === "string" ? value.replace(pattern, replacement) : ""
-}
 
 export async function generateCustomReport(
   reportData: any,
@@ -64,65 +64,79 @@ export async function generateCustomReport(
 ) {
   console.log("🧾 Generating custom report:", reportTitle)
 
+  const supabase = createServiceRoleClient()
+
   try {
-    // Validate inputs
-    if (!reportData || typeof reportData !== "object") {
-      throw new Error("Invalid or missing report data.")
-    }
+    let buffer: Uint8Array | Buffer
+    let fileExt: string
 
-    if (!format || typeof format !== "string") {
-      throw new Error("Invalid or missing report format.")
-    }
-
-    if (typeof reportTitle !== "string" || !reportTitle.trim()) {
-      throw new Error("Invalid or missing report title.")
-    }
-
-    // Clean report title to avoid .replace errors downstream
-    const cleanTitle = safeReplace(reportTitle, /[^a-zA-Z0-9\s\-_.]/g, "").trim() || "Untitled Report"
-
-    // ===== PDF GENERATION =====
+    // ----- PDF -----
     if (format === "pdf") {
-      const pdfResult = await createPdf(reportData, cleanTitle)
-      if (!pdfResult) throw new Error("PDF generation returned empty content.")
-      return pdfResult
+      buffer = await createPdf(reportData, reportTitle)
+      fileExt = "pdf"
     }
 
-    // ===== EXCEL GENERATION =====
-    if (format === "xlsx") {
-      const worksheet = XLSX.utils.json_to_sheet(
-        Array.isArray(reportData) ? reportData : [reportData]
-      )
+    // ----- XLSX -----
+    else if (format === "xlsx") {
+      const worksheet = XLSX.utils.json_to_sheet(reportData)
       const workbook = XLSX.utils.book_new()
       XLSX.utils.book_append_sheet(workbook, worksheet, "Report")
-      const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" })
-      return buffer
+      buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" })
+      fileExt = "xlsx"
     }
 
-    // ===== PPTX GENERATION =====
-    if (format === "pptx") {
+    // ----- PPTX -----
+    else if (format === "pptx") {
       const pptx = new pptxgen()
       const slide = pptx.addSlide()
-      slide.addText(cleanTitle, { x: 1, y: 0.5, fontSize: 24, bold: true })
+      slide.addText(reportTitle, { x: 1, y: 0.5, fontSize: 24, bold: true })
       slide.addText("Report generated successfully.", { x: 1, y: 1.5, fontSize: 14 })
-
-      // Defensive check for missing report data
-      if (reportData && typeof reportData === "object") {
-        slide.addText(`Sections: ${Object.keys(reportData).length}`, {
-          x: 1,
-          y: 2.2,
-          fontSize: 12,
-        })
-      }
-
-      const arrayBuffer = await pptx.write("arraybuffer")
-      return arrayBuffer
+      buffer = await pptx.write("arraybuffer")
+      buffer = new Uint8Array(buffer)
+      fileExt = "pptx"
     }
 
-    throw new Error(`Unsupported report format: ${format}`)
+    else {
+      throw new Error("Unsupported report format.")
+    }
+
+    // ----- Upload to Supabase -----
+    const fileName = `${reportTitle.replace(/\s+/g, "_")}_${Date.now()}.${fileExt}`
+    const filePath = `reports/generated/${fileName}`
+
+    console.log("⬆️ Uploading generated report to Supabase:", filePath)
+
+    const { error: uploadError } = await supabase.storage
+      .from("reports")
+      .upload(filePath, buffer, {
+        contentType:
+          fileExt === "pdf"
+            ? "application/pdf"
+            : fileExt === "xlsx"
+            ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            : "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        upsert: true,
+      })
+
+    if (uploadError) {
+      console.error("❌ Upload failed:", uploadError)
+      throw new Error(`Upload failed: ${uploadError.message}`)
+    }
+
+    const { data: publicUrlData } = supabase.storage.from("reports").getPublicUrl(filePath)
+    const fileUrl = publicUrlData.publicUrl
+
+    await logUserAction("generate_custom_report", {
+      title: reportTitle,
+      format,
+      storage_path: filePath,
+    })
+
+    console.log("✅ Report generated and uploaded:", fileUrl)
+    return { success: true, fileUrl, format, reportTitle }
   } catch (error: any) {
-    console.error("❌ Error generating report:", error.message, error.stack)
-    throw new Error(`Failed to generate report: ${error.message}`)
+    console.error("Error generating report:", error.message)
+    return { success: false, message: `Failed to generate report: ${error.message}` }
   }
 }
 
@@ -145,9 +159,7 @@ export async function uploadReportLogo(
       .from("reports")
       .upload(filePath, file, { upsert: true })
 
-    if (uploadError) {
-      throw new Error(`Upload failed: ${uploadError.message}`)
-    }
+    if (uploadError) throw new Error(`Upload failed: ${uploadError.message}`)
 
     const { data } = supabase.storage.from("reports").getPublicUrl(filePath)
     const fileUrl = data.publicUrl
@@ -160,7 +172,7 @@ export async function uploadReportLogo(
 
     return { success: true, fileUrl }
   } catch (error: any) {
-    console.error("❌ Error uploading logo:", error)
+    console.error("Error uploading logo:", error)
     return { success: false, error: error.message }
   }
 }
@@ -175,30 +187,18 @@ export async function deleteReportLogo(
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const supabase = createServiceRoleClient()
-    if (!supabase) {
-      throw new Error("Failed to create Supabase service client.")
-    }
 
     const { data: files, error: listError } = await supabase.storage
       .from("reports")
       .list("report-logos", { search: `${surveyId}-${logoType}-logo` })
 
-    if (listError) {
-      throw new Error(`Failed to list logos for deletion: ${listError.message}`)
-    }
-
-    if (!files || files.length === 0) {
-      return { success: false, error: "No logo found to delete." }
-    }
+    if (listError) throw new Error(`Failed to list logos: ${listError.message}`)
+    if (!files || files.length === 0) return { success: false, error: "No logo found to delete." }
 
     const filePaths = files.map((file) => `report-logos/${file.name}`)
-    const { error: deleteError } = await supabase.storage
-      .from("reports")
-      .remove(filePaths)
+    const { error: deleteError } = await supabase.storage.from("reports").remove(filePaths)
 
-    if (deleteError) {
-      throw new Error(`Failed to delete logo: ${deleteError.message}`)
-    }
+    if (deleteError) throw new Error(`Failed to delete logo: ${deleteError.message}`)
 
     await logUserAction("delete_report_logo", {
       survey_id: surveyId,
@@ -207,10 +207,7 @@ export async function deleteReportLogo(
 
     return { success: true }
   } catch (error: any) {
-    console.error("❌ Error deleting report logo:", error)
-    return {
-      success: false,
-      error: error.message || "An unexpected error occurred.",
-    }
+    console.error("Error deleting report logo:", error)
+    return { success: false, error: error.message || "An unexpected error occurred." }
   }
 }
