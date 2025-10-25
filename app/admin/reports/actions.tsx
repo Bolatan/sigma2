@@ -829,15 +829,16 @@ export async function shareReport(
 
     console.log("Invoking 'send-report' Edge Function with payload:", JSON.stringify(payload, null, 2));
 
-    const { error: functionError } = await supabase.functions.invoke("send-report", {
-      body: JSON.stringify(payload),
+    const { data: functionData, error: functionError } = await supabase.functions.invoke("send-report", {
+      body: payload,
     })
 
     if (functionError) {
-      if (functionError.message.includes("Email environment variables are missing")) {
-        throw new Error("Report sharing failed: The server is not configured for sending emails. Please contact support and mention 'Resend environment variables'.");
-      }
-      throw new Error(`Failed to trigger email function: ${functionError.message}`);
+      // The functionError itself might be generic (e.g., "Request failed with status 500")
+      // We need to look inside the actual response from the function if it's available.
+      const detailedError = functionData?.error || functionError.message
+      console.error(`Error from send-report function: ${detailedError}`)
+      throw new Error(`Failed to trigger email function: ${detailedError}`);
     }
 
     await logUserAction("share_report", {
