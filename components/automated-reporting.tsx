@@ -82,8 +82,11 @@ export function AutomatedReporting() {
 
       if (reportsError) throw reportsError
 
+      const recurringSchedules = ["daily", "weekly", "monthly", "quarterly"]
       const filteredReports = reportsData
-        ? reportsData.filter(report => report.schedule && report.schedule.trim().toLowerCase() !== 'once')
+        ? reportsData.filter(
+            report => report.schedule && recurringSchedules.includes(report.schedule.trim().toLowerCase()),
+          )
         : []
 
       setScheduledReports(filteredReports)
