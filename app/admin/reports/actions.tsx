@@ -829,16 +829,18 @@ export async function shareReport(
 
     console.log("Invoking 'send-report' Edge Function with payload:", JSON.stringify(payload, null, 2));
 
-    const { data: functionData, error: functionError } = await supabase.functions.invoke("send-report", {
+    const { error: functionError } = await supabase.functions.invoke("send-report", {
       body: payload,
     })
 
     if (functionError) {
-      // The functionError itself might be generic (e.g., "Request failed with status 500")
-      // We need to look inside the actual response from the function if it's available.
-      const detailedError = functionData?.error || functionError.message
-      console.error(`Error from send-report function: ${detailedError}`)
-      throw new Error(`Failed to trigger email function: ${detailedError}`);
+      // The detailed error message from the Edge Function is often nested.
+      // We need to dig into the context to find the actual error string.
+      const context = (functionError as any).context;
+      const errorMessage = context?.details?.[0]?.error?.message || context?.error?.message || functionError.message;
+
+      console.error(`Error from send-report function: ${errorMessage}`);
+      throw new Error(`Failed to trigger email function: ${errorMessage}`);
     }
 
     await logUserAction("share_report", {
