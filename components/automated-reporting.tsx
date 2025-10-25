@@ -92,49 +92,18 @@ export function AutomatedReporting() {
         throw reportsError
       }
 
-      console.log("=== ALL REPORTS FROM DATABASE ===")
-      console.log("Total reports:", reportsData?.length || 0)
-      console.table(reportsData?.map(r => ({ id: r.id, title: r.title, schedule: r.schedule })))
-
-      // Only show recurring reports, exclude on-demand reports
       const recurringSchedules = ["daily", "weekly", "monthly", "quarterly"]
-      const filteredReports = reportsData
-        ? reportsData.filter(report => {
-            console.log(`\n--- Filtering Report: ${report.title} ---`)
-            console.log("Schedule value:", report.schedule)
-            console.log("Schedule type:", typeof report.schedule)
-            
-            if (!report.schedule) {
-              console.log("❌ FILTERED OUT: No schedule field")
-              return false
-            }
-            
-            const normalizedSchedule = String(report.schedule).trim().toLowerCase()
-            console.log("Normalized schedule:", normalizedSchedule)
-            
-            const isRecurring = recurringSchedules.includes(normalizedSchedule)
-            console.log("Is recurring?", isRecurring)
-            
-            const isNotOnDemand = normalizedSchedule !== "on-demand" && normalizedSchedule !== "ondemand"
-            console.log("Is not on-demand?", isNotOnDemand)
-            
-            const shouldInclude = isRecurring && isNotOnDemand
-            console.log(shouldInclude ? "✅ INCLUDED" : "❌ FILTERED OUT")
-            
-            return shouldInclude
-          })
-        : []
+      const filteredReports =
+        reportsData?.filter(
+          (report) => report.schedule && recurringSchedules.includes(report.schedule.trim().toLowerCase()),
+        ) || []
 
-      console.log("\n=== FILTERED REPORTS (TO DISPLAY) ===")
-      console.log("Filtered count:", filteredReports.length)
-      console.table(filteredReports.map(r => ({ id: r.id, title: r.title, schedule: r.schedule })))
-      
       setScheduledReports(filteredReports)
     } catch (error) {
-      console.error("=== ERROR IN FETCHDATA ===", error)
+      console.error("Error fetching data:", error)
+      toast.error("Failed to load automated reports.")
     } finally {
       setLoading(false)
-      console.log("=== FETCHDATA COMPLETE ===")
     }
   }
 
