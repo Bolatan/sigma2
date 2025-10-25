@@ -83,8 +83,8 @@ export function AutomatedReporting() {
       if (reportsError) throw reportsError
 
       const filteredReports = reportsData
-        ? reportsData.filter(report => report.schedule.trim().toLowerCase() !== 'once')
-                : []
+        ? reportsData.filter(report => report.schedule && report.schedule.trim().toLowerCase() !== 'once')
+        : []
 
       setScheduledReports(filteredReports)
     } catch (error) {
