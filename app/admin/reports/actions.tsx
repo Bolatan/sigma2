@@ -32,11 +32,8 @@ export async function sendReportEmail(payload: SendReportPayload) {
     await logUserAction("send_report_email", { reportTitle, recipients })
 
     const { data, error } = await supabase.functions.invoke("send-report", {
-      body: {
-        recipients,
-        fileUrl,
-        reportTitle,
-      },
+      body: JSON.stringify({ recipients, fileUrl, reportTitle }), // ensure proper JSON
+      headers: { "Content-Type": "application/json" },
     })
 
     if (error) {
@@ -53,38 +50,79 @@ export async function sendReportEmail(payload: SendReportPayload) {
 }
 
 // =====================================================
-// 📄 GENERATE CUSTOM REPORT (PDF/XLSX/PPTX)
+// 📄 GENERATE CUSTOM REPORT (PDF / XLSX / PPTX)
 // =====================================================
 
-export async function generateCustomReport(reportData: any, format: string, reportTitle: string) {
+function safeReplace(value: any, pattern: string | RegExp, replacement: string) {
+  return typeof value === "string" ? value.replace(pattern, replacement) : ""
+}
+
+export async function generateCustomReport(
+  reportData: any,
+  format: string,
+  reportTitle: string
+) {
   console.log("🧾 Generating custom report:", reportTitle)
 
   try {
-    if (format === "pdf") {
-      return await createPdf(reportData, reportTitle)
+    // Validate inputs
+    if (!reportData || typeof reportData !== "object") {
+      throw new Error("Invalid or missing report data.")
     }
 
+    if (!format || typeof format !== "string") {
+      throw new Error("Invalid or missing report format.")
+    }
+
+    if (typeof reportTitle !== "string" || !reportTitle.trim()) {
+      throw new Error("Invalid or missing report title.")
+    }
+
+    // Clean report title to avoid .replace errors downstream
+    const cleanTitle = safeReplace(reportTitle, /[^a-zA-Z0-9\s\-_.]/g, "").trim() || "Untitled Report"
+
+    // ===== PDF GENERATION =====
+    if (format === "pdf") {
+      const pdfResult = await createPdf(reportData, cleanTitle)
+      if (!pdfResult) throw new Error("PDF generation returned empty content.")
+      return pdfResult
+    }
+
+    // ===== EXCEL GENERATION =====
     if (format === "xlsx") {
-      const worksheet = XLSX.utils.json_to_sheet(reportData)
+      const worksheet = XLSX.utils.json_to_sheet(
+        Array.isArray(reportData) ? reportData : [reportData]
+      )
       const workbook = XLSX.utils.book_new()
       XLSX.utils.book_append_sheet(workbook, worksheet, "Report")
       const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" })
       return buffer
     }
 
+    // ===== PPTX GENERATION =====
     if (format === "pptx") {
       const pptx = new pptxgen()
       const slide = pptx.addSlide()
-      slide.addText(reportTitle, { x: 1, y: 0.5, fontSize: 24, bold: true })
+      slide.addText(cleanTitle, { x: 1, y: 0.5, fontSize: 24, bold: true })
       slide.addText("Report generated successfully.", { x: 1, y: 1.5, fontSize: 14 })
+
+      // Defensive check for missing report data
+      if (reportData && typeof reportData === "object") {
+        slide.addText(`Sections: ${Object.keys(reportData).length}`, {
+          x: 1,
+          y: 2.2,
+          fontSize: 12,
+        })
+      }
+
       const arrayBuffer = await pptx.write("arraybuffer")
       return arrayBuffer
     }
 
-    throw new Error("Unsupported report format.")
+    throw new Error(`Unsupported report format: ${format}`)
   } catch (error: any) {
-    console.error("Error generating report:", error.message)
-    throw new Error("Failed to generate report.")
+    console.error("❌ Error generating report:", error.message, error.stack)
+    throw new Error(`Failed to generate report: ${error.message}`)
   }
 }
 
@@ -122,7 +160,7 @@ export async function uploadReportLogo(
 
     return { success: true, fileUrl }
   } catch (error: any) {
-    console.error("Error uploading logo:", error)
+    console.error("❌ Error uploading logo:", error)
     return { success: false, error: error.message }
   }
 }
@@ -169,7 +207,7 @@ export async function deleteReportLogo(
 
     return { success: true }
   } catch (error: any) {
-    console.error("Error deleting report logo:", error)
+    console.error("❌ Error deleting report logo:", error)
     return {
       success: false,
       error: error.message || "An unexpected error occurred.",
