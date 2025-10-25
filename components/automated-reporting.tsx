@@ -78,11 +78,15 @@ export function AutomatedReporting() {
       const { data: reportsData, error: reportsError } = await supabase
         .from("scheduled_reports")
         .select("*")
-        .neq("schedule", "once")
         .order("created_at", { ascending: false })
 
       if (reportsError) throw reportsError
-      setScheduledReports(reportsData || [])
+
+      const filteredReports = reportsData
+        ? reportsData.filter(report => report.schedule.trim().toLowerCase() !== 'once')
+                : []
+
+      setScheduledReports(filteredReports)
     } catch (error) {
       console.error("Error fetching data:", error)
     } finally {
