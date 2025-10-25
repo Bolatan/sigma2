@@ -82,16 +82,28 @@ export function AutomatedReporting() {
 
       if (reportsError) throw reportsError
 
+      // Debug: Log all reports to see schedule values
+      console.log("All reports from database:", reportsData)
+
       // Only show recurring reports, exclude on-demand reports
       const recurringSchedules = ["daily", "weekly", "monthly", "quarterly"]
       const filteredReports = reportsData
         ? reportsData.filter(report => {
-            if (!report.schedule) return false
+            if (!report.schedule) {
+              console.log("Report with no schedule:", report.id, report.title)
+              return false
+            }
             const normalizedSchedule = report.schedule.trim().toLowerCase()
-            return recurringSchedules.includes(normalizedSchedule) && normalizedSchedule !== "on-demand"
+            const isRecurring = recurringSchedules.includes(normalizedSchedule)
+            const isNotOnDemand = normalizedSchedule !== "on-demand"
+            
+            console.log(`Report: ${report.title}, Schedule: "${report.schedule}", Normalized: "${normalizedSchedule}", IsRecurring: ${isRecurring}, IsNotOnDemand: ${isNotOnDemand}`)
+            
+            return isRecurring && isNotOnDemand
           })
         : []
 
+      console.log("Filtered reports:", filteredReports)
       setScheduledReports(filteredReports)
     } catch (error) {
       console.error("Error fetching data:", error)
