@@ -47,11 +47,26 @@ serve(async (req) => {
       })
     }
 
-    const {
-      recipients,
-      fileUrl,
-      reportTitle,
-    } = JSON.parse(await req.text())
+    const requestBody = await req.text()
+    if (!requestBody) {
+      return new Response(JSON.stringify({ error: "Request body cannot be empty." }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 400,
+      })
+    }
+
+    let parsedBody
+    try {
+      parsedBody = JSON.parse(requestBody)
+    } catch (jsonError) {
+      console.error("JSON parsing error:", jsonError.message)
+      return new Response(JSON.stringify({ error: "Invalid JSON in request body." }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 400,
+      })
+    }
+
+    const { recipients, fileUrl, reportTitle } = parsedBody
 
     // Validate incoming request body
     if (!recipients || !Array.isArray(recipients) || recipients.length === 0) {
@@ -114,9 +129,13 @@ serve(async (req) => {
       const responseBodyText = await sendgridResponse.text()
       console.error(`Failed to send email via SendGrid. API returned status: ${sendgridResponse.status}`)
       console.error("SendGrid Response Body:", responseBodyText)
-      throw new Error(
-        `SendGrid API Error (${sendgridResponse.status}): ${responseBodyText}`,
-      )
+
+      // Create a more detailed and user-friendly error message.
+      const errorMessage = `A problem occurred with the email service (SendGrid status: ${sendgridResponse.status}). Please check the function logs and ensure that the SendGrid API key and sender email are configured correctly.`
+      console.error("Detailed error for client:", errorMessage)
+
+      // The responseBodyText from SendGrid might contain sensitive info, so we use a generic but informative error for the client.
+      throw new Error(errorMessage)
     }
 
     console.log("Email with download link sent successfully via SendGrid.")
