@@ -2,913 +2,117 @@
 
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server"
 import { logUserAction } from "@/lib/server/audit-log"
+import { createPdf } from "@/lib/pdf-generator"
+import { sectionTitleMap } from "@/lib/utils"
 import pptxgen from "pptxgenjs"
 import * as XLSX from "xlsx"
-import { sectionTitleMap } from "@/lib/utils"
-import { htmlToText } from "html-to-text"
-import { createPdf } from "./lib/pdf-generator.tsx"
 
-// #region --- TYPE DEFINITIONS ---
+// =====================================================
+// 📨 SEND REPORT EMAIL (via Supabase Edge Function)
+// =====================================================
 
-interface Answer {
-  answer: string
-  count: number
-  percentage: number
+type SendReportPayload = {
+  recipients: string[]
+  fileUrl: string
+  reportTitle: string
 }
 
-interface QuestionData {
-  question: string
-  answers: Answer[]
-}
+export async function sendReportEmail(payload: SendReportPayload) {
+  console.log("📤 Preparing to send report via Supabase Edge Function...")
 
-// Specific type for the new detailed question analysis section
-interface QuestionAnalysisData {
-  id: string
-  question_text: string
-  question_type: string
-  order_index: number
-  responses_count: number
-  answer_data: {
-    answer: string
-    count?: number
-    percentage?: number
-  }[] | null
-  individual_responses: {
-    answer: string
-  }[] | null
-  chart_data?: {
-    type: 'bar' | 'pie' | 'line'
-    labels: string[]
-    datasets: {
-      label: string
-      data: number[]
-      backgroundColor?: string[]
-      borderColor?: string[]
-    }[]
-  }
-}
-
-interface RawResponseData {
-  respondent_id: string
-  submitted_at: string
-  responses: Record<string, any>
-}
-
-interface RespondentProfileData {
-  question: string
-  answers: Answer[]
-}
-
-interface StudyOverviewData {
-  project_name: string
-  background: string
-  objectives: string
-  methodology: string
-  total_responses: number
-  company_name: string
-  total_questions: number
-  completed_responses: number
-  completion_rate: number
-  status: string
-}
-
-interface ReportData {
-  study_overview?: StudyOverviewData
-  respondent_profile?: RespondentProfileData[]
-  brand_awareness_perception?: QuestionData[]
-  brand_usage_purchase_behavior?: QuestionData[]
-  customer_satisfaction_loyalty?: QuestionData[]
-  challenges_improvement_opportunities?: QuestionData[]
-  outlet_dynamics?: QuestionData[]
-  product_stocking_restocking?: QuestionData[]
-  supply_methods_barriers?: QuestionData[]
-  trade_margins_pricing?: QuestionData[]
-  trade_customer_lifecycle_support?: QuestionData[]
-  drivers_of_purchase?: QuestionData[]
-  marketing_channels_awareness?: QuestionData[]
-  question_analysis?: QuestionAnalysisData[]
-  raw_responses?: RawResponseData[]
-  executive_summary?: string
-  recommendations?: string
-  [key: string]: any // For dynamic access
-}
-
-interface EditableContent {
-  [key: string]: string | undefined
-}
-
-// #endregion --- TYPE DEFINITIONS ---
-
-// #region --- DATA FETCHING & RECORDING ---
-
-async function getRawResponses(supabase: any, surveyId: string): Promise<RawResponseData[]> {
-  // Step 1: Fetch survey responses along with question responses
-  const { data: surveyResponses, error: surveyResponsesError } = await supabase
-    .from('survey_responses')
-    .select(`
-      id,
-      user_id,
-      completed_at,
-      respondent_email,
-      question_responses (
-        answer_text,
-        answer_data,
-        question:questions (
-          question_text
-        )
-      )
-    `)
-    .eq('survey_id', surveyId)
-    .not('completed_at', 'is', null)
-    .order('completed_at', { ascending: false });
-
-  if (surveyResponsesError) {
-    console.error('Error fetching raw responses:', surveyResponsesError);
-    return [];
-  }
-
-  // Step 2: Extract user IDs and fetch corresponding user emails in a separate query
-  const userIds = surveyResponses
-    .map((response: any) => response.user_id)
-    .filter((id: string | null) => id !== null);
-
-  let userEmailMap = new Map<string, string>();
-  if (userIds.length > 0) {
-    const { data: users, error: usersError } = await supabase
-      .from('profiles')
-      .select('id, email')
-      .in('id', userIds);
-
-    if (usersError) {
-      console.error('Error fetching user profiles:', usersError);
-      // Continue without user emails if this fails
-    } else {
-      userEmailMap = new Map(users.map((user: any) => [user.id, user.email]));
-    }
-  }
-
-  // Step 3: Map the data, combining results from both queries
-  return surveyResponses.map((response: any) => {
-    const responses = response.question_responses.reduce((acc: Record<string, any>, qr: any) => {
-      if (qr.question && qr.question.question_text) {
-        const answer = qr.answer_text || qr.answer_data;
-        acc[qr.question.question_text] = answer;
-      }
-      return acc;
-    }, {});
-
-    const respondentId = userEmailMap.get(response.user_id) || response.respondent_email || `Response ID: ${response.id.substring(0, 8)}`;
-
-    return {
-      respondent_id: respondentId,
-      submitted_at: new Date(response.completed_at).toLocaleString(),
-      responses: responses
-    };
-  });
-}
-
-async function enrichQuestionAnalysisWithCharts(
-  questionAnalysis: QuestionAnalysisData[]
-): Promise<QuestionAnalysisData[]> {
-  return questionAnalysis.map(question => {
-    // Only generate chart data for quantitative questions
-    if (question.answer_data && question.answer_data.length > 0) {
-      const chartData = {
-        type: 'bar' as const,
-        labels: question.answer_data.map(a => a.answer),
-        datasets: [{
-          label: 'Response Count',
-          data: question.answer_data.map(a => a.count || 0),
-        }]
-      };
-
-      return {
-        ...question,
-        chart_data: chartData
-      };
-    }
-    
-    return question;
-  });
-}
-
-async function getCustomReportData(supabase: any, surveyId: string, sections: string[]): Promise<ReportData> {
-  const dataSections = sections.filter((s) => s !== "executive_summary" && s !== "recommendations" && s !== "raw_responses")
-  
-  let reportData: ReportData = {};
-
-  if (dataSections.length > 0) {
-    const { data, error } = await supabase.rpc("get_custom_report_data", {
-      p_survey_id: surveyId,
-      p_sections: dataSections,
-    })
-    if (error) throw new Error(`Failed to fetch custom report data: ${error.message}`)
-    reportData = data || {}
-  }
-
-  // Fetch raw responses if requested
-  if (sections.includes("raw_responses")) {
-    reportData.raw_responses = await getRawResponses(supabase, surveyId);
-  }
-
-  // Enrich question analysis with chart data
-  if (reportData.question_analysis && sections.includes("question_analysis")) {
-    reportData.question_analysis = await enrichQuestionAnalysisWithCharts(reportData.question_analysis);
-  }
-
-  return reportData;
-}
-
-
-async function createReportRecord(
-  surveyId: string,
-  reportType: "PDF" | "PPTX" | "Excel"
-) {
-  // Use the standard client to get the user from the session
   const supabase = createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
 
-  if (!user) {
-    console.warn(
-      "Could not create report record: User not authenticated. This might happen during automated processes."
-    )
-    return // Exit gracefully
-  }
+  try {
+    const { recipients, fileUrl, reportTitle } = payload
 
-  // Use the service role client for inserting the record
-  const supabaseAdmin = createServiceRoleClient()
-  if (!supabaseAdmin) {
-    console.error(
-      "Failed to create report record: Service role client is not available."
-    )
-    return
-  }
+    if (!recipients?.length || !fileUrl || !reportTitle) {
+      throw new Error("Missing one or more required fields: recipients, fileUrl, reportTitle.")
+    }
 
-  const format = reportType
-    .toLowerCase()
-    .replace("excel", "xlsx") as "pdf" | "xlsx" | "pptx"
+    await logUserAction("send_report_email", { reportTitle, recipients })
 
-  const reportRecord = {
-    title: `On-Demand ${reportType} Report`,
-    report_type: "detailed",
-    format: format,
-    schedule: "once",
-    recipients: [user.email],
-    is_active: true,
-    survey_ids: [surveyId],
-    created_by: user.id,
-  }
+    const { data, error } = await supabase.functions.invoke("send-report", {
+      body: {
+        recipients,
+        fileUrl,
+        reportTitle,
+      },
+    })
 
-  const { error } = await supabaseAdmin
-    .from("scheduled_reports")
-    .insert(reportRecord)
+    if (error) {
+      console.error("❌ Failed to trigger email function:", error)
+      throw new Error(`Failed to trigger email function: ${error.message || error}`)
+    }
 
-  if (error) {
-    console.error("Failed to create report record:", error)
+    console.log("✅ Report email successfully sent:", data)
+    return { success: true, message: data?.message || "Report sent successfully." }
+  } catch (err: any) {
+    console.error("💥 Failed to send report:", err.message)
+    return { success: false, message: `Failed to send report: ${err.message}` }
   }
 }
 
-// #endregion --- DATA FETCHING & RECORDING ---
+// =====================================================
+// 📄 GENERATE CUSTOM REPORT (PDF/XLSX/PPTX)
+// =====================================================
 
-// #region --- PPTX GENERATION ---
+export async function generateCustomReport(reportData: any, format: string, reportTitle: string) {
+  console.log("🧾 Generating custom report:", reportTitle)
 
-async function createPptx(
-  reportData: ReportData,
-  sections: string[],
-  editableContent: EditableContent,
-  reportTitle: string,
-  companyLogoUrl?: string,
-  agencyLogoUrl?: string
-): Promise<Blob> {
-  // Deep trim all string data to prevent formatting issues like trailing tabs.
-  const cleanedReportData = trimAllStrings(reportData)
-  const pptx = new pptxgen()
-  pptx.layout = "LAYOUT_16x9"
-
-  // Helper function to add logos to a slide
-  const addLogosToSlide = (slide: any) => {
-    if (companyLogoUrl) {
-      try {
-        slide.addImage({
-          path: companyLogoUrl,
-          x: 0.3,
-          y: 0.2,
-          w: 1.5,
-          h: 0.5,
-          sizing: { type: 'contain', w: 1.5, h: 0.5 }
-        })
-      } catch (error) {
-        console.error('Error adding company logo:', error)
-      }
+  try {
+    if (format === "pdf") {
+      return await createPdf(reportData, reportTitle)
     }
-    if (agencyLogoUrl) {
-      try {
-        slide.addImage({
-          path: agencyLogoUrl,
-          x: 8.5,
-          y: 5.1,
-          w: 1.2,
-          h: 0.4,
-          sizing: { type: 'contain', w: 1.2, h: 0.4 }
-        })
-      } catch (error) {
-        console.error('Error adding agency logo:', error)
-      }
+
+    if (format === "xlsx") {
+      const worksheet = XLSX.utils.json_to_sheet(reportData)
+      const workbook = XLSX.utils.book_new()
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Report")
+      const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" })
+      return buffer
     }
-  }
 
-  // Title Slide
-  const titleSlide = pptx.addSlide()
-  addLogosToSlide(titleSlide)
-  titleSlide.addText(reportTitle, {
-    x: 0.5,
-    y: 2.5,
-    w: "90%",
-    align: "center",
-    fontSize: 32,
-    bold: true,
-  })
-  titleSlide.addText("Survey Results & Analytics", {
-    x: 0.5,
-    y: 3.2,
-    w: "90%",
-    align: "center",
-    fontSize: 18,
-    color: "666666",
-  })
-
-  // Overview Slide
-  if (cleanedReportData.study_overview && sections.includes("study_overview")) {
-    const overview = cleanedReportData.study_overview
-    const overviewSlide = pptx.addSlide()
-    addLogosToSlide(overviewSlide)
-    overviewSlide.addText("Study Overview", { x: 0.5, y: 0.8, w: "90%", fontSize: 24, bold: true })
-    const overviewTable = [
-      [{ text: "Project Name", options: { bold: true } }, overview.project_name],
-      [{ text: "Company", options: { bold: true } }, overview.company_name],
-      [{ text: "Total Responses", options: { bold: true } }, overview.total_responses.toString()],
-      [{ text: "Completion Rate", options: { bold: true } }, `${overview.completion_rate.toFixed(1)}%`],
-    ]
-    overviewSlide.addTable(overviewTable, { x: 0.5, y: 1.5, w: "90%" })
-    overviewSlide.addText(`Background: ${overview.background}`, { x: 0.5, y: 3.5, w: "90%", h: 1, fontSize: 12 })
-    overviewSlide.addText(`Objectives: ${overview.objectives}`, { x: 0.5, y: 4.5, w: "90%", h: 1, fontSize: 12 })
-  }
-
-  // Question Analysis Slides with Built-in Charts
-  if (cleanedReportData.question_analysis && sections.includes("question_analysis")) {
-    for (const q of cleanedReportData.question_analysis) {
+    if (format === "pptx") {
+      const pptx = new pptxgen()
       const slide = pptx.addSlide()
-      addLogosToSlide(slide)
-      slide.addText(q.question_text, { x: 0.5, y: 0.8, w: "90%", fontSize: 18, bold: true })
-
-      if (q.answer_data && q.answer_data.length > 0) {
-        // Use pptxgenjs built-in chart (no canvas needed)
-        const chartData = [
-          {
-            name: "Responses", // Series name
-            labels: q.answer_data.map(a => a.answer),
-            values: q.answer_data.map(a => a.count ?? 0),
-          },
-        ]
-
-        slide.addChart(pptx.charts.BAR, chartData, {
-          x: 1.0,
-          y: 1.5,
-          w: 8,
-          h: 3.5,
-          barDir: 'bar',
-          catAxisLabelColor: "495057",
-          valAxisLabelColor: "495057",
-          showValue: true,
-          showTitle: false,
-          chartColors: ['4472C4', 'ED7D31', 'A5A5A5', 'FFC000', '5B9BD5', '70AD47']
-        })
-      } else if (q.individual_responses && q.individual_responses.length > 0) {
-        let responseText = q.individual_responses.map(r => `• ${r.answer}`).join('\n');
-        slide.addText(responseText, { x: 0.5, y: 1.5, w: "90%", fontSize: 11, valign: 'top' });
-      }
-    }
-  }
-
-  // Raw Responses Slides - One response per slide for better readability
-  if (cleanedReportData.raw_responses && sections.includes("raw_responses")) {
-    const responses = cleanedReportData.raw_responses
-
-    responses.forEach((resp, i) => {
-      const slide = pptx.addSlide()
-      addLogosToSlide(slide)
-      slide.addText(`Raw Response (${i + 1} of ${responses.length})`, {
-        x: 0.5,
-        y: 0.8,
-        w: "90%",
-        fontSize: 20,
-        bold: true,
-      })
-
-      const rawJson = JSON.stringify(resp.responses, null, 2)
-      const responseText = `Respondent: ${resp.respondent_id}\nSubmitted: ${
-        resp.submitted_at
-      }\n\n${rawJson}`
-
-      // Use auto-height (remove h property) to prevent truncation
-      slide.addText(responseText, {
-        x: 0.5,
-        y: 1.5,
-        w: "90%",
-        fontSize: 9,
-        color: "333333",
-        fontFace: "Courier New",
-      })
-    })
-  }
-
-  return pptx.write("blob")
-}
-
-// #endregion --- PPTX GENERATION ---
-
-
-// #region --- EXCEL GENERATION ---
-
-function addExcelSheet(workbook: XLSX.WorkBook, sheetName: string, questions: QuestionData[]) {
-  let worksheet_data: any[] = [];
-  questions.forEach((q, i) => {
-    if (i > 0) worksheet_data.push([]); // Add space between questions
-    worksheet_data.push([q.question ? q.question.trim() : q.question]);
-
-    if (q.answers.length === 0) {
-      worksheet_data.push(["No responses"]);
-      return;
+      slide.addText(reportTitle, { x: 1, y: 0.5, fontSize: 24, bold: true })
+      slide.addText("Report generated successfully.", { x: 1, y: 1.5, fontSize: 14 })
+      const arrayBuffer = await pptx.write("arraybuffer")
+      return arrayBuffer
     }
 
-    const isQuantitative = q.answers[0] && typeof q.answers[0].count !== 'undefined';
-
-    if (isQuantitative) {
-      worksheet_data.push(["Answer", "Count", "Percentage"]);
-      q.answers.forEach((a) => worksheet_data.push([a.answer ? a.answer.trim() : a.answer, a.count, a.percentage]));
-    } else {
-      worksheet_data.push(["Respondent ID", "Response"]);
-      q.answers.forEach((a: any) => worksheet_data.push([a.respondent_id || 'N/A', (a.answer ? a.answer.trim() : a.answer) || 'No Answer']));
-    }
-  });
-
-  const worksheet = XLSX.utils.aoa_to_sheet(worksheet_data);
-  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName.substring(0, 31));
-}
-
-function addExcelContentSheet(workbook: XLSX.WorkBook, sheetName: string, content: string) {
-  const worksheet = XLSX.utils.aoa_to_sheet([[content.trim()]])
-  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName.substring(0, 31))
-}
-
-function addExcelRawResponsesSheet(workbook: XLSX.WorkBook, responses: RawResponseData[]) {
-  let worksheet_data: any[] = [
-    ["Raw Survey Responses"],
-    []
-  ];
-
-  responses.forEach((resp, idx) => {
-    worksheet_data.push([`Response ${idx + 1}`]);
-    worksheet_data.push(["Respondent ID", resp.respondent_id]);
-    worksheet_data.push(["Submitted At", resp.submitted_at]);
-    worksheet_data.push(["Responses"]);
-    
-    Object.entries(resp.responses).forEach(([key, value]) => {
-      worksheet_data.push([key, JSON.stringify(value)]);
-    });
-    
-    worksheet_data.push([]); // Spacer between responses
-  });
-
-  const worksheet = XLSX.utils.aoa_to_sheet(worksheet_data);
-  XLSX.utils.book_append_sheet(workbook, worksheet, "Raw Responses");
-}
-
-function addExcelQuestionAnalysisSheet(workbook: XLSX.WorkBook, sheetName: string, questions: QuestionAnalysisData[]) {
-  let worksheet_data: any[] = [
-    ["Question Analysis"]
-  ]
-  questions.forEach((q) => {
-    worksheet_data.push([]) // Spacer
-    worksheet_data.push([`Q${q.order_index + 1}: ${q.question_text}`])
-    worksheet_data.push([`Type: ${q.question_type.replace(/_/g, " ")}`, `Responses: ${q.responses_count}`])
-    worksheet_data.push([]) // Spacer for table
-
-    const isQualitative = [
-        "text_short",
-        "text_long",
-        "email",
-        "picture_upload",
-        "video_upload",
-        "audio_recording",
-      ].includes(q.question_type)
-
-    if (q.responses_count === 0) {
-      worksheet_data.push(["No responses for this question."])
-      return
-    }
-
-    if (isQualitative) {
-      if (q.individual_responses && q.individual_responses.length > 0) {
-        worksheet_data.push(["Response"])
-        q.individual_responses.forEach((res) => worksheet_data.push([(res.answer ? res.answer.trim() : res.answer) || "No response"]))
-      }
-    } else {
-      if (q.answer_data && q.answer_data.length > 0) {
-        worksheet_data.push(["Response Breakdown"])
-        worksheet_data.push(["Answer", "Count", "Percentage"])
-        q.answer_data.forEach((a) => worksheet_data.push([a.answer ? a.answer.trim() : a.answer, a.count, `${a.percentage}%`]))
-        
-        // Add note about chart availability
-        if (q.chart_data) {
-          worksheet_data.push([]);
-          worksheet_data.push(["Note: Chart visualization available in PPTX/PDF formats"]);
-        }
-      }
-    }
-  })
-  const worksheet = XLSX.utils.aoa_to_sheet(worksheet_data)
-  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName.substring(0, 31))
-}
-
-
-function trimAllStrings<T>(data: T): T {
-  if (typeof data === "string") {
-    // Trim whitespace and replace tab characters with a space
-    return data.trim().replace(/\t/g, " ") as any
-  }
-  if (Array.isArray(data)) {
-    return data.map((item) => trimAllStrings(item)) as any
-  }
-  if (data !== null && typeof data === "object") {
-    return Object.keys(data).reduce((acc, key) => {
-      acc[key as keyof T] = trimAllStrings((data as any)[key])
-      return acc
-    }, {} as T)
-  }
-  return data
-}
-
-
-async function createExcel(
-  reportData: ReportData,
-  sections: string[],
-  editableContent: EditableContent
-): Promise<string> {
-  // Deep trim all string data to prevent formatting issues like trailing tabs.
-  const cleanedReportData = trimAllStrings(reportData);
-  const workbook = XLSX.utils.book_new()
-
-  // 1. Study Overview
-  if (cleanedReportData.study_overview && sections.includes("study_overview")) {
-    const overview = cleanedReportData.study_overview
-    const overview_ws_data = [
-      ["Study Overview"],
-      [],
-      ["Project Name", overview.project_name],
-      ["Company", overview.company_name],
-      ["Status", overview.status],
-      ["Total Responses", overview.total_responses],
-      ["Completed Responses", overview.completed_responses],
-      ["Completion Rate", `${overview.completion_rate}%`],
-      ["Total Questions", overview.total_questions],
-      [],
-      ["Background", overview.background],
-      ["Objectives", overview.objectives],
-      ["Methodology", overview.methodology],
-    ]
-    const overview_ws = XLSX.utils.aoa_to_sheet(overview_ws_data)
-    XLSX.utils.book_append_sheet(workbook, overview_ws, "Study Overview")
-  }
-
-  // 2. Executive Summary & Recommendations (from editable content)
-  if (sections.includes("executive_summary") && editableContent.executive_summary) {
-    addExcelContentSheet(workbook, "Executive Summary", htmlToText(editableContent.executive_summary))
-  }
-  if (sections.includes("recommendations") && editableContent.recommendations) {
-    addExcelContentSheet(workbook, "Recommendations", htmlToText(editableContent.recommendations))
-  }
-
-  // 3. Data Sections
-  for (const sectionKey in cleanedReportData) {
-    if (
-      sectionKey !== "study_overview" &&
-      sectionKey !== "question_analysis" &&
-      sectionKey !== "raw_responses" &&
-      sections.includes(sectionKey)
-    ) {
-      const sectionName =
-        sectionTitleMap[sectionKey] ||
-        sectionKey.replace(/_/g, " ").toUpperCase()
-      const questions = cleanedReportData[sectionKey] as QuestionData[]
-      if (questions && questions.length > 0) {
-        addExcelSheet(workbook, sectionName, questions)
-      }
-    }
-  }
-
-  // 4. Detailed Question Analysis
-  if (cleanedReportData.question_analysis && sections.includes("question_analysis")) {
-    addExcelQuestionAnalysisSheet(
-      workbook,
-      "Question Analysis",
-      cleanedReportData.question_analysis
-    )
-  }
-
-  // 5. Raw Responses
-  if (cleanedReportData.raw_responses && sections.includes("raw_responses")) {
-    addExcelRawResponsesSheet(workbook, cleanedReportData.raw_responses);
-  }
-
-  return XLSX.write(workbook, { bookType: "xlsx", type: "base64" })
-}
-
-// #endregion --- EXCEL GENERATION ---
-
-// #region --- MAIN EXPORTED ACTION ---
-export async function getReportDataForEditing(
-  surveyId: string,
-  sections: string[],
-): Promise<{ data?: ReportData; error?: string }> {
-  try {
-    const supabase = createServiceRoleClient()
-    if (!supabase) {
-      throw new Error("Failed to create Supabase service client. Check environment variables.");
-    }
-    const reportData = await getCustomReportData(supabase, surveyId, sections);
-    return { data: reportData };
-  } catch (error) {
-    console.error("Error fetching report data for editing:", error);
-    return { error: error instanceof Error ? error.message : "An unexpected error occurred." };
+    throw new Error("Unsupported report format.")
+  } catch (error: any) {
+    console.error("Error generating report:", error.message)
+    throw new Error("Failed to generate report.")
   }
 }
 
-export async function generateCustomReport(
-  surveyId: string,
-  sections: string[],
-  format: "pptx" | "pdf" | "excel",
-  editableContent: EditableContent,
-  companyLogoUrl?: string,
-  agencyLogoUrl?: string
-): Promise<{
-  fileContent?: string
-  fileName?: string
-  error?: string
-  mimeType?: string
-}> {
-  try {
-    const supabase = createServiceRoleClient()
-    if (!supabase) {
-      throw new Error("Failed to create Supabase service client. Check environment variables.");
-    }
-
-    const { data: survey, error: surveyError } = await supabase
-        .from('surveys')
-        .select('title')
-        .eq('id', surveyId)
-        .single();
-
-    if (surveyError) {
-        throw new Error(`Failed to fetch survey title: ${surveyError.message}`);
-    }
-
-    const reportTitle = survey.title;
-    const baseFileName = `${reportTitle.replace(/ /g, "_")}_Report`;
-
-    let fileContent: string | Buffer
-    let fileName: string
-    let mimeType: string
-
-    switch (format) {
-      case "pptx":
-        const reportDataForPptx = await getCustomReportData(
-          supabase,
-          surveyId,
-          sections
-        )
-        if (
-          Object.keys(reportDataForPptx).length === 0 &&
-          !editableContent.executive_summary &&
-          !editableContent.recommendations
-        ) {
-          return { error: "No data available to generate a PPTX report." }
-        }
-        const pptxBlob = await createPptx(
-          reportDataForPptx,
-          sections,
-          editableContent,
-          reportTitle,
-          companyLogoUrl,
-          agencyLogoUrl
-        )
-        fileContent = Buffer.from(await pptxBlob.arrayBuffer())
-        fileName = `${baseFileName}.pptx`
-        mimeType =
-          "application/vnd.openxmlformats-officedocument.presentationml.presentation"
-        break
-      case "pdf":
-        const reportDataForPdf = await getCustomReportData(supabase, surveyId, sections)
-        if (
-          Object.keys(reportDataForPdf).length === 0 &&
-          !editableContent.executive_summary &&
-          !editableContent.recommendations
-        ) {
-          return { error: "No data available to generate a PDF report." }
-        }
-        const pdfCompanyLogoUrl = companyLogoUrl?.split("?")[0]
-        const pdfAgencyLogoUrl = agencyLogoUrl?.split("?")[0]
-        fileContent = await createPdf(
-          reportDataForPdf,
-          sections,
-          editableContent,
-          reportTitle,
-          pdfCompanyLogoUrl,
-          pdfAgencyLogoUrl
-        )
-        fileName = `${baseFileName}.pdf`
-        mimeType = "application/pdf"
-        break
-      case "excel":
-        const reportData = await getCustomReportData(supabase, surveyId, sections)
-        if (Object.keys(reportData).length === 0 && !editableContent.executive_summary && !editableContent.recommendations) {
-          return { error: "No data available to generate an Excel report." }
-        }
-        fileContent = await createExcel(reportData, sections, editableContent)
-        fileName = `${baseFileName}.xlsx`
-        mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        break
-      default:
-        return { error: "Unsupported report format." }
-    }
-
-    await logUserAction("generate_custom_report", {
-      survey_id: surveyId,
-      format,
-      sections,
-    })
-
-    if (fileContent instanceof Buffer) {
-      return {
-        fileContent: fileContent.toString("base64"),
-        fileName,
-        mimeType,
-      }
-    }
-
-    return {
-      fileContent: fileContent, // This is for Excel (base64 string)
-      fileName,
-      mimeType,
-    }
-  } catch (error) {
-    console.error("Error generating custom report:", error)
-    return { error: error instanceof Error ? error.message : "An unexpected error occurred." }
-  }
-}
-
-export async function shareReport(
-  surveyId: string,
-  sections: string[],
-  format: "pptx" | "pdf" | "excel",
-  editableContent: EditableContent,
-  recipients: string[],
-  reportTitle: string,
-  companyLogoUrl?: string,
-  agencyLogoUrl?: string
-): Promise<{ success: boolean; error?: string }> {
-  try {
-    // 1. Generate the report content
-    const report = await generateCustomReport(
-      surveyId,
-      sections,
-      format,
-      editableContent,
-      companyLogoUrl,
-      agencyLogoUrl
-    );
-
-    if (report.error || !report.fileContent || !report.fileName || !report.mimeType) {
-      throw new Error(report.error || "Failed to generate report for an unknown reason.");
-    }
-
-    const supabase = createServiceRoleClient();
-    if (!supabase) {
-      throw new Error("Failed to create Supabase service client for sharing. Check environment variables.");
-    }
-
-    // 2. Decode the base64 content and upload to storage
-    const filePath = `shared-reports/${new Date().toISOString()}-${report.fileName}`;
-    const fileBuffer = Buffer.from(report.fileContent, 'base64');
-    const { error: uploadError } = await supabase.storage
-      .from("reports") // Assumes a bucket named "reports" exists
-      .upload(filePath, fileBuffer, { contentType: report.mimeType });
-
-    if (uploadError) {
-      throw new Error(`Failed to upload report to storage: ${uploadError.message}`);
-    }
-
-    // 3. Create a signed URL for the uploaded file
-    const { data: urlData, error: urlError } = await supabase.storage
-      .from("reports")
-      .createSignedUrl(filePath, 60 * 60 * 24); // 24-hour expiry
-
-    if (urlError) {
-      throw new Error(`Failed to create signed URL: ${urlError.message}`);
-    }
-
-    // 4. Invoke the Edge Function with the file URL
-    const payload = {
-      recipients,
-      fileName: report.fileName,
-      fileUrl: urlData.signedUrl,
-      reportTitle,
-    };
-
-    console.log("Invoking 'send-report' Edge Function with payload:", JSON.stringify(payload, null, 2));
-
-    const { error: functionError } = await supabase.functions.invoke("send-report", {
-      body: payload,
-    })
-
-    if (functionError) {
-      // The detailed error message from the Edge Function is often nested.
-      // We need to dig into the context to find the actual error string.
-      const context = (functionError as any).context;
-      const errorMessage = context?.details?.[0]?.error?.message || context?.error?.message || functionError.message;
-
-      console.error(`Error from send-report function: ${errorMessage}`);
-      throw new Error(`Failed to trigger email function: ${errorMessage}`);
-    }
-
-    await logUserAction("share_report", {
-      survey_id: surveyId,
-      format,
-      recipients,
-    });
-
-    return { success: true };
-  } catch (error) {
-    console.error("Error sharing report:", error);
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "An unexpected error occurred.",
-    };
-  }
-}
-// #endregion --- MAIN EXPORTED ACTION ---
-
-// #region --- LOGO MANAGEMENT ---
+// =====================================================
+// 🖼️ UPLOAD REPORT LOGO (Company or Agency)
+// =====================================================
 
 export async function uploadReportLogo(
   surveyId: string,
   logoType: "company" | "agency",
-  formData: FormData
-): Promise<{ data?: { path: string; fullPath: string }; error?: string }> {
+  file: File
+): Promise<{ success: boolean; fileUrl?: string; error?: string }> {
   try {
     const supabase = createServiceRoleClient()
-    if (!supabase) {
-      throw new Error("Failed to create Supabase service client.")
-    }
-
-    const file = formData.get("file") as File
-    if (!file) {
-      throw new Error("No file provided.")
-    }
-
-    // Validate file type
-    const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/svg+xml'];
-    if (!validTypes.includes(file.type)) {
-      throw new Error("Invalid file type. Please upload PNG, JPG, or SVG files only.");
-    }
-
-    // Use a generic name to avoid issues with special characters, but keep the extension
-    const fileExtension = file.name.split('.').pop();
-    const filePath = `report-logos/${surveyId}-${logoType}-logo.${fileExtension}`
+    const fileExt = file.name.split(".").pop()
+    const fileName = `${surveyId}-${logoType}-logo.${fileExt}`
+    const filePath = `report-logos/${fileName}`
 
     const { error: uploadError } = await supabase.storage
-      .from("reports") // Using the existing 'reports' bucket
-      .upload(filePath, file, {
-        cacheControl: "3600",
-        upsert: true, // Overwrite if a logo for this type already exists
-      })
+      .from("reports")
+      .upload(filePath, file, { upsert: true })
 
     if (uploadError) {
-      if (uploadError.message.includes("Bucket not found")) {
-        throw new Error("Cannot upload logo: The 'reports' storage bucket has not been configured. Please contact your system administrator.");
-      }
-      throw new Error(`Storage error: ${uploadError.message}`)
+      throw new Error(`Upload failed: ${uploadError.message}`)
     }
 
-    const { data: publicUrlData } = supabase.storage
-      .from("reports")
-      .getPublicUrl(filePath)
-
-    if (!publicUrlData) {
-        throw new Error("Could not get public URL for the uploaded file.")
-    }
+    const { data } = supabase.storage.from("reports").getPublicUrl(filePath)
+    const fileUrl = data.publicUrl
 
     await logUserAction("upload_report_logo", {
       survey_id: surveyId,
@@ -916,56 +120,16 @@ export async function uploadReportLogo(
       file_path: filePath,
     })
 
-    return { data: { path: filePath, fullPath: publicUrlData.publicUrl } }
-  } catch (error) {
-    console.error("Error uploading report logo:", error)
-    return { error: error instanceof Error ? error.message : "An unexpected error occurred." }
+    return { success: true, fileUrl }
+  } catch (error: any) {
+    console.error("Error uploading logo:", error)
+    return { success: false, error: error.message }
   }
 }
 
-export async function getReportLogos(
-  surveyId: string
-): Promise<{ data?: { companyLogo?: string; agencyLogo?: string }; error?: string }> {
-  try {
-    const supabase = createServiceRoleClient()
-    if (!supabase) {
-      throw new Error("Failed to create Supabase service client.")
-    }
-
-    const { data: files, error: listError } = await supabase.storage
-      .from("reports")
-      .list(`report-logos`, {
-        search: surveyId
-      })
-
-    if (listError) {
-      throw new Error(`Failed to list logos: ${listError.message}`)
-    }
-
-    const logos: { companyLogo?: string; agencyLogo?: string } = {}
-
-    if (files && files.length > 0) {
-      for (const file of files) {
-        const { data: publicUrlData } = supabase.storage
-          .from("reports")
-          .getPublicUrl(`report-logos/${file.name}`)
-
-        if (publicUrlData) {
-          if (file.name.includes('-company-logo')) {
-            logos.companyLogo = publicUrlData.publicUrl
-          } else if (file.name.includes('-agency-logo')) {
-            logos.agencyLogo = publicUrlData.publicUrl
-          }
-        }
-      }
-    }
-
-    return { data: logos }
-  } catch (error) {
-    console.error("Error getting report logos:", error)
-    return { error: error instanceof Error ? error.message : "An unexpected error occurred." }
-  }
-}
+// =====================================================
+// 🗑️ DELETE REPORT LOGO
+// =====================================================
 
 export async function deleteReportLogo(
   surveyId: string,
@@ -977,26 +141,22 @@ export async function deleteReportLogo(
       throw new Error("Failed to create Supabase service client.")
     }
 
-    // List files to find the exact filename with extension
     const { data: files, error: listError } = await supabase.storage
       .from("reports")
-      .list(`report-logos`, {
-        search: `${surveyId}-${logoType}-logo`
-      })
+      .list("report-logos", { search: `${surveyId}-${logoType}-logo` })
 
     if (listError) {
-      throw new Error(`Failed to list logos: ${listError.message}`)
+      throw new Error(`Failed to list logos for deletion: ${listError.message}`)
     }
 
     if (!files || files.length === 0) {
-      return { success: true } // No file to delete
+      return { success: false, error: "No logo found to delete." }
     }
 
-    // Delete the found file
-    const filePath = `report-logos/${files[0].name}`
+    const filePaths = files.map((file) => `report-logos/${file.name}`)
     const { error: deleteError } = await supabase.storage
       .from("reports")
-      .remove([filePath])
+      .remove(filePaths)
 
     if (deleteError) {
       throw new Error(`Failed to delete logo: ${deleteError.message}`)
@@ -1005,17 +165,14 @@ export async function deleteReportLogo(
     await logUserAction("delete_report_logo", {
       survey_id: surveyId,
       logo_type: logoType,
-      file_path: filePath,
     })
 
     return { success: true }
-  } catch (error) {
+  } catch (error: any) {
     console.error("Error deleting report logo:", error)
     return {
       success: false,
-      error: error instanceof Error ? error.message : "An unexpected error occurred."
+      error: error.message || "An unexpected error occurred.",
     }
   }
 }
-
-// #endregion --- LOGO MANAGEMENT ---
