@@ -7,7 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
-import { Download, Loader2, RefreshCw, Upload, X, Image as ImageIcon } from "lucide-react"
+import { Input } from "@/components/ui/input"
+import { Download, Loader2, RefreshCw, Upload, X, Image as ImageIcon, Mail } from "lucide-react"
 import { generateCustomReport, getReportDataForEditing, uploadReportLogo, getReportLogos, deleteReportLogo } from "@/app/admin/reports/actions"
 import { sectionTitleMap } from "@/lib/utils"
 import { RichTextEditor } from "./rich-text-editor"
@@ -32,7 +33,8 @@ export function ReportGenerator() {
   const [agencyLogoUrl, setAgencyLogoUrl] = useState<string | null>(null)
   const [isUploadingCompanyLogo, setIsUploadingCompanyLogo] = useState(false)
   const [isUploadingAgencyLogo, setIsUploadingAgencyLogo] = useState(false)
-
+  const [emailRecipient, setEmailRecipient] = useState("")
+  const [emailFormat, setEmailFormat] = useState<"pdf" | "pptx" | "excel">("pdf")
 
   const [editableContent, setEditableContent] = useState<Record<string, string>>(
     Object.keys(sectionTitleMap).reduce((acc, key) => ({ ...acc, [key]: "" }), {}),
@@ -52,7 +54,6 @@ export function ReportGenerator() {
     fetchSurveys()
   }, [])
 
-  // Fetch logos when survey changes
   useEffect(() => {
     if (!selectedSurvey) {
       setCompanyLogoUrl(null)
@@ -70,10 +71,8 @@ export function ReportGenerator() {
     fetchLogos()
   }, [selectedSurvey])
 
-  // Fetch data when survey or sections change
   useEffect(() => {
     if (!selectedSurvey || selectedSections.length === 0) {
-      // Clear content if no survey or sections are selected
       setEditableContent(Object.keys(sectionTitleMap).reduce((acc, key) => ({ ...acc, [key]: "" }), {}));
       return;
     }
@@ -95,7 +94,6 @@ export function ReportGenerator() {
               if (textOnlySections.includes(sectionKey)) {
                 newContent[sectionKey] = data[sectionKey];
               } else if (sectionKey === "raw_responses") {
-                // Auto-populate raw responses as formatted text
                 const responses = data[sectionKey];
                 if (Array.isArray(responses)) {
                   newContent[sectionKey] = responses.map((resp, idx) => 
@@ -105,15 +103,13 @@ export function ReportGenerator() {
                   newContent[sectionKey] = JSON.stringify(responses, null, 2);
                 }
               } else if (sectionKey === "question_analysis") {
-                // For question analysis, include both text analysis and chart data
                 const analysis = data[sectionKey];
                 newContent[sectionKey] = JSON.stringify(analysis, null, 2);
               } else {
-                // For other data-driven sections, stringify the JSON
                 newContent[sectionKey] = JSON.stringify(data[sectionKey], null, 2);
               }
             } else {
-              newContent[sectionKey] = "" // Keep it empty if no data
+              newContent[sectionKey] = ""
             }
           }
           setEditableContent(newContent);
@@ -123,7 +119,6 @@ export function ReportGenerator() {
 
     fetchDataForSections();
   }, [selectedSurvey, selectedSections]);
-
 
   const handleSectionToggle = (section: string) => {
     setSelectedSections((prev) =>
@@ -233,9 +228,110 @@ export function ReportGenerator() {
         document.body.appendChild(link)
         link.click()
         document.body.removeChild(link)
+        toast.success("Report downloaded successfully")
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "An unexpected error occurred.")
+      toast.error(err instanceof Error ? err.message : "Failed to generate report")
+    } finally {
+      setIsGenerating(false)
+    }
+  }
+
+  const handleEmailReport = async () => {
+    if (!selectedSurvey) {
+      setError("Please select a survey.")
+      toast.error("Please select a survey")
+      return
+    }
+    if (selectedSections.length === 0) {
+      setError("Please select at least one report section.")
+      toast.error("Please select at least one report section")
+      return
+    }
+    if (!emailRecipient) {
+      setError("Please provide a recipient email address.")
+      toast.error("Please provide a recipient email address")
+      return
+    }
+
+    setIsGenerating(true)
+    setError(null)
+
+    const supabase = createClient()
+
+    try {
+      // Generate the report
+      const result = await generateCustomReport(
+        selectedSurvey, 
+        selectedSections, 
+        emailFormat, 
+        editableContent,
+        companyLogoUrl || undefined,
+        agencyLogoUrl || undefined
+      )
+
+      if (result.error) {
+        throw new Error(result.error)
+      }
+
+      if (!result.fileContent || !result.fileName || !result.mimeType) {
+        throw new Error("Report generation failed - no file content")
+      }
+
+      // Convert base64 to buffer for upload
+      const fileBuffer = Uint8Array.from(atob(result.fileContent), c => c.charCodeAt(0))
+
+      // Upload to Supabase Storage
+      const fileName = `email-reports/${Date.now()}-${result.fileName}`
+      const { error: uploadError } = await supabase
+        .storage
+        .from('report-attachments')
+        .upload(fileName, fileBuffer, {
+          contentType: result.mimeType,
+          cacheControl: '3600',
+          upsert: false
+        })
+
+      if (uploadError) {
+        throw new Error(`Failed to upload report: ${uploadError.message}`)
+      }
+
+      // Create a signed URL (valid for 5 minutes)
+      const { data: signedUrlData, error: signedUrlError } = await supabase
+        .storage
+        .from('report-attachments')
+        .createSignedUrl(fileName, 300)
+
+      if (signedUrlError) {
+        throw new Error(`Failed to create signed URL: ${signedUrlError.message}`)
+      }
+
+      // Send the email
+      const { error: functionError } = await supabase.functions.invoke('send-report', {
+        body: {
+          recipients: [emailRecipient],
+          fileUrl: signedUrlData.signedUrl,
+          reportTitle: `${surveys.find(s => s.id === selectedSurvey)?.title || 'Survey'} Report`
+        }
+      })
+
+      if (functionError) {
+        throw new Error(`Failed to send email: ${functionError.message}`)
+      }
+
+      // Clean up the file
+      await supabase
+        .storage
+        .from('report-attachments')
+        .remove([fileName])
+
+      toast.success(`Report sent successfully to ${emailRecipient}`)
+      setEmailRecipient("") // Clear the email field
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : "Failed to send report"
+      setError(errorMessage)
+      toast.error(errorMessage)
     } finally {
       setIsGenerating(false)
     }
@@ -250,7 +346,7 @@ export function ReportGenerator() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        {/* Step 1: Select Survey */}
+        {/* Steps 1-3 remain the same... */}
         <div className="space-y-2">
           <Label className="font-bold">Step 1: Select a Survey</Label>
           <Select value={selectedSurvey ?? ""} onValueChange={setSelectedSurvey}>
@@ -308,13 +404,13 @@ export function ReportGenerator() {
           </div>
         </div>
 
-        {/* Step 3: Add Custom Content */}
+        {/* Step 3: Edit Content */}
         <div className="space-y-4">
            <div className="flex items-center justify-between">
             <div>
               <Label className="font-bold">Step 3: Edit Report Content</Label>
               <p className="text-sm text-muted-foreground">
-                Edit the content for the selected sections below. Data-driven sections are pre-populated as JSON.
+                Edit the content for the selected sections below.
               </p>
             </div>
              {isFetchingData && (
@@ -345,11 +441,11 @@ export function ReportGenerator() {
           <div>
             <Label className="font-bold">Step 4: Add Report Branding & Generate</Label>
             <p className="text-sm text-muted-foreground">
-              Optionally add logos, then download your customized report.
+              Optionally add logos, then download or email your customized report.
             </p>
           </div>
 
-          {/* Logo Upload Section - Optional */}
+          {/* Logo Upload Section */}
           {selectedSurvey && (
             <div className="bg-muted/30 rounded-lg p-4 space-y-4">
               <div className="flex items-center gap-2">
@@ -463,43 +559,84 @@ export function ReportGenerator() {
           )}
 
           {error && <p className="text-sm text-red-500">{error}</p>}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              onClick={() => handleGenerateReport("pptx")}
-              disabled={isGenerating || !selectedSurvey || isFetchingData}
-              className="min-w-[120px]"
-            >
-              {isGenerating ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Download className="mr-2 h-4 w-4" />
-              )}
-              PPTX
-            </Button>
-            <Button
-              onClick={() => handleGenerateReport("pdf")}
-              disabled={isGenerating || !selectedSurvey || isFetchingData}
-              className="min-w-[120px]"
-            >
-              {isGenerating ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Download className="mr-2 h-4 w-4" />
-              )}
-              PDF
-            </Button>
-            <Button
-              onClick={() => handleGenerateReport("excel")}
-              disabled={isGenerating || !selectedSurvey || isFetchingData}
-              className="min-w-[120px]"
-            >
-              {isGenerating ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Download className="mr-2 h-4 w-4" />
-              )}
-              Excel
-            </Button>
+          
+          {/* Download Buttons */}
+          <div className="space-y-3">
+            <Label className="text-sm font-medium">Download Report:</Label>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                onClick={() => handleGenerateReport("pdf")}
+                disabled={isGenerating || !selectedSurvey || isFetchingData}
+                className="min-w-[120px]"
+              >
+                {isGenerating ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Download className="mr-2 h-4 w-4" />
+                )}
+                PDF
+              </Button>
+              <Button
+                onClick={() => handleGenerateReport("pptx")}
+                disabled={isGenerating || !selectedSurvey || isFetchingData}
+                className="min-w-[120px]"
+              >
+                {isGenerating ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Download className="mr-2 h-4 w-4" />
+                )}
+                PPTX
+              </Button>
+              <Button
+                onClick={() => handleGenerateReport("excel")}
+                disabled={isGenerating || !selectedSurvey || isFetchingData}
+                className="min-w-[120px]"
+              >
+                {isGenerating ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Download className="mr-2 h-4 w-4" />
+                )}
+                Excel
+              </Button>
+            </div>
+          </div>
+
+          {/* Email Report Section */}
+          <div className="space-y-3 pt-4 border-t">
+            <Label className="text-sm font-medium">Or Email Report To:</Label>
+            <div className="flex gap-2">
+              <Input
+                type="email"
+                placeholder="recipient@example.com"
+                value={emailRecipient}
+                onChange={(e) => setEmailRecipient(e.target.value)}
+                className="flex-1"
+              />
+              <Select value={emailFormat} onValueChange={(v) => setEmailFormat(v as any)}>
+                <SelectTrigger className="w-[120px]">
+                  <SelectValue placeholder="Format" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="pdf">PDF</SelectItem>
+                  <SelectItem value="pptx">PPTX</SelectItem>
+                  <SelectItem value="excel">Excel</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button
+                onClick={handleEmailReport}
+                disabled={isGenerating || !selectedSurvey || !emailRecipient || isFetchingData}
+                className="min-w-[100px]"
+              >
+                {isGenerating ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Mail className="mr-2 h-4 w-4" />
+                )}
+                Send
+              </Button>
+            </div>
           </div>
         </div>
       </CardContent>
