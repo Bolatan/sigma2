@@ -29,7 +29,7 @@ interface ScheduledReport {
   title: string
   description: string
   report_type: "summary" | "detailed" | "comparison" | "trend"
-  format: "pdf" | "excel" | "csv"
+  format: "pdf" | "excel" | "csv" | "pptx"
   schedule: "daily" | "weekly" | "monthly" | "quarterly"
   recipients: string[]
   is_active: boolean
@@ -111,21 +111,42 @@ export function AutomatedReporting() {
     setSendingReportId(reportId)
     startSendingTransition(async () => {
       toast.info("Sending report now...")
-      const result = await sendScheduledReportNow(reportId)
-      if (result.success) {
-        toast.success("Report sent successfully!")
-        // Optionally, update the last_sent time in the UI
-        await fetchData()
-      } else {
-        toast.error(`Failed to send report: ${result.error}`)
+      
+      try {
+        const result = await sendScheduledReportNow(reportId)
+        
+        if (result.success) {
+          toast.success("Report sent successfully!")
+          await fetchData()
+        } else {
+          console.error("Send report error:", result.error)
+          toast.error(`Failed to send report: ${result.error || "Unknown error"}`)
+        }
+      } catch (error) {
+        console.error("Exception in handleSendNow:", error)
+        toast.error(`Failed to send report: ${error instanceof Error ? error.message : "Unknown error"}`)
+      } finally {
+        setSendingReportId(null)
       }
-      setSendingReportId(null)
     })
   }
 
   const createScheduledReport = async () => {
-    if (!newReport.title || newReport.recipients.filter(Boolean).length === 0) {
-      alert("Please fill in all required fields")
+    // Validate required fields
+    const validRecipients = newReport.recipients.filter(r => r.trim().length > 0)
+    
+    if (!newReport.title.trim()) {
+      toast.error("Please enter a report title")
+      return
+    }
+    
+    if (newReport.survey_ids.length === 0) {
+      toast.error("Please select at least one survey")
+      return
+    }
+    
+    if (validRecipients.length === 0) {
+      toast.error("Please add at least one recipient email")
       return
     }
 
@@ -135,24 +156,32 @@ export function AutomatedReporting() {
     } = await supabase.auth.getUser()
 
     if (!user) {
-      alert("You must be logged in to create a report.")
+      toast.error("You must be logged in to create a report")
       return
     }
 
     const reportToInsert = {
-      ...newReport,
-      recipients: newReport.recipients.filter(Boolean),
+      title: newReport.title.trim(),
+      description: newReport.description.trim(),
+      report_type: newReport.report_type,
+      format: newReport.format,
+      schedule: newReport.schedule,
+      recipients: validRecipients,
+      survey_ids: newReport.survey_ids,
       next_send: getNextSendDate(newReport.schedule),
       created_by: user.id,
       is_active: true,
     }
 
+    console.log("Creating report:", reportToInsert)
+
     const { error } = await supabase.from("scheduled_reports").insert(reportToInsert)
 
     if (error) {
       console.error("Error creating report:", error)
-      alert("Failed to create scheduled report.")
+      toast.error(`Failed to create scheduled report: ${error.message}`)
     } else {
+      toast.success("Scheduled report created successfully")
       await fetchData()
       setIsCreateDialogOpen(false)
       setNewReport({
@@ -195,8 +224,9 @@ export function AutomatedReporting() {
 
     if (error) {
       console.error("Error updating report status:", error)
-      alert("Failed to update report status.")
+      toast.error("Failed to update report status")
     } else {
+      toast.success(`Report ${!currentStatus ? "activated" : "paused"}`)
       setScheduledReports((prev) =>
         prev.map((report) => (report.id === reportId ? { ...report, is_active: !report.is_active } : report)),
       )
@@ -212,8 +242,9 @@ export function AutomatedReporting() {
 
     if (error) {
       console.error("Error deleting report:", error)
-      alert("Failed to delete report.")
+      toast.error("Failed to delete report")
     } else {
+      toast.success("Report deleted successfully")
       setScheduledReports((prev) => prev.filter((report) => report.id !== reportId))
     }
   }
@@ -226,24 +257,42 @@ export function AutomatedReporting() {
   const updateScheduledReport = async () => {
     if (!editingReport) return
 
+    const validRecipients = editingReport.recipients.filter(r => r.trim().length > 0)
+    
+    if (!editingReport.title.trim()) {
+      toast.error("Please enter a report title")
+      return
+    }
+    
+    if (editingReport.survey_ids.length === 0) {
+      toast.error("Please select at least one survey")
+      return
+    }
+    
+    if (validRecipients.length === 0) {
+      toast.error("Please add at least one recipient email")
+      return
+    }
+
     const supabase = createClient()
     const { error } = await supabase
       .from("scheduled_reports")
       .update({
-        title: editingReport.title,
-        description: editingReport.description,
+        title: editingReport.title.trim(),
+        description: editingReport.description.trim(),
         report_type: editingReport.report_type,
         format: editingReport.format,
         schedule: editingReport.schedule,
-        recipients: editingReport.recipients.filter(Boolean),
+        recipients: validRecipients,
         survey_ids: editingReport.survey_ids,
       })
       .eq("id", editingReport.id)
 
     if (error) {
       console.error("Error updating report:", error)
-      alert("Failed to update scheduled report.")
+      toast.error(`Failed to update scheduled report: ${error.message}`)
     } else {
+      toast.success("Report updated successfully")
       await fetchData()
       setIsEditDialogOpen(false)
       setEditingReport(null)
@@ -271,6 +320,30 @@ export function AutomatedReporting() {
     }))
   }
 
+  const addEditRecipient = () => {
+    if (!editingReport) return
+    setEditingReport((prev) => ({
+      ...prev!,
+      recipients: [...prev!.recipients, ""],
+    }))
+  }
+
+  const updateEditRecipient = (index: number, value: string) => {
+    if (!editingReport) return
+    setEditingReport((prev) => ({
+      ...prev!,
+      recipients: prev!.recipients.map((recipient, i) => (i === index ? value : recipient)),
+    }))
+  }
+
+  const removeEditRecipient = (index: number) => {
+    if (!editingReport) return
+    setEditingReport((prev) => ({
+      ...prev!,
+      recipients: prev!.recipients.filter((_, i) => i !== index),
+    }))
+  }
+
   const getScheduleColor = (schedule: string) => {
     switch (schedule) {
       case "daily":
@@ -290,7 +363,10 @@ export function AutomatedReporting() {
     return (
       <Card>
         <CardContent className="p-6">
-          <div className="text-center text-muted-foreground">Loading automated reports...</div>
+          <div className="flex items-center justify-center">
+            <Loader2 className="w-6 h-6 animate-spin mr-2" />
+            <span className="text-muted-foreground">Loading automated reports...</span>
+          </div>
         </CardContent>
       </Card>
     )
@@ -312,14 +388,14 @@ export function AutomatedReporting() {
                   Schedule Report
                 </Button>
               </DialogTrigger>
-              <DialogContent className="max-w-2xl">
+              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>Schedule New Report</DialogTitle>
                   <DialogDescription>
                     Create an automated report that will be generated and sent regularly
                   </DialogDescription>
                 </DialogHeader>
-                <div className="space-y-6">
+                <div className="space-y-6 py-4">
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label htmlFor="title">Report Title *</Label>
@@ -404,8 +480,8 @@ export function AutomatedReporting() {
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="pdf">PDF</SelectItem>
+                          <SelectItem value="pptx">PPTX</SelectItem>
                           <SelectItem value="excel">Excel</SelectItem>
-                          <SelectItem value="csv">CSV</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -415,37 +491,46 @@ export function AutomatedReporting() {
                     {newReport.recipients.map((recipient, index) => (
                       <div key={index} className="flex gap-2">
                         <Input
+                          type="email"
                           placeholder="email@example.com"
                           value={recipient}
                           onChange={(e) => updateRecipient(index, e.target.value)}
                         />
                         {newReport.recipients.length > 1 && (
-                          <Button variant="outline" size="sm" onClick={() => removeRecipient(index)}>
+                          <Button variant="outline" size="icon" onClick={() => removeRecipient(index)}>
                             <Trash2 className="w-4 h-4" />
                           </Button>
                         )}
                       </div>
                     ))}
-                    <Button variant="outline" size="sm" onClick={addRecipient}>
+                    <Button variant="outline" size="sm" onClick={addRecipient} className="w-full">
                       <Plus className="w-4 h-4 mr-2" />
                       Add Recipient
                     </Button>
                   </div>
-                  <div className="flex justify-end gap-2">
-                    <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
-                      Cancel
-                    </Button>
-                    <Button onClick={createScheduledReport}>Create Schedule</Button>
-                  </div>
                 </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button onClick={createScheduledReport}>Create Schedule</Button>
+                </DialogFooter>
               </DialogContent>
             </Dialog>
           </div>
         </CardHeader>
         <CardContent>
           {scheduledReports.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
-              <p>No scheduled reports configured.</p>
+            <div className="text-center py-12">
+              <Mail className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+              <h3 className="text-lg font-medium mb-2">No scheduled reports</h3>
+              <p className="text-sm text-muted-foreground mb-4">
+                Create your first automated report to start receiving regular insights
+              </p>
+              <Button onClick={() => setIsCreateDialogOpen(true)}>
+                <Plus className="w-4 h-4 mr-2" />
+                Schedule Report
+              </Button>
             </div>
           ) : (
             <div className="space-y-4">
@@ -469,6 +554,7 @@ export function AutomatedReporting() {
                           size="sm"
                           onClick={() => handleSendNow(report.id)}
                           disabled={isSending && sendingReportId === report.id}
+                          title="Send report now"
                         >
                           {isSending && sendingReportId === report.id ? (
                             <Loader2 className="w-4 h-4 animate-spin" />
@@ -476,10 +562,10 @@ export function AutomatedReporting() {
                             <Send className="w-4 h-4" />
                           )}
                         </Button>
-                        <Button variant="ghost" size="sm" onClick={() => handleEditClick(report)}>
+                        <Button variant="ghost" size="sm" onClick={() => handleEditClick(report)} title="Edit report">
                           <Edit className="w-4 h-4" />
                         </Button>
-                        <Button variant="ghost" size="sm" onClick={() => deleteReport(report.id)}>
+                        <Button variant="ghost" size="sm" onClick={() => deleteReport(report.id)} title="Delete report">
                           <Trash2 className="w-4 h-4" />
                         </Button>
                       </div>
@@ -539,7 +625,7 @@ export function AutomatedReporting() {
 
       {/* Edit Report Dialog */}
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Edit Scheduled Report</DialogTitle>
             <DialogDescription>Update the details of your scheduled report.</DialogDescription>
@@ -628,11 +714,33 @@ export function AutomatedReporting() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="pdf">PDF</SelectItem>
+                      <SelectItem value="pptx">PPTX</SelectItem>
                       <SelectItem value="excel">Excel</SelectItem>
-                      <SelectItem value="csv">CSV</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
+              </div>
+              <div className="space-y-2">
+                <Label>Email Recipients *</Label>
+                {editingReport.recipients.map((recipient, index) => (
+                  <div key={index} className="flex gap-2">
+                    <Input
+                      type="email"
+                      placeholder="email@example.com"
+                      value={recipient}
+                      onChange={(e) => updateEditRecipient(index, e.target.value)}
+                    />
+                    {editingReport.recipients.length > 1 && (
+                      <Button variant="outline" size="icon" onClick={() => removeEditRecipient(index)}>
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    )}
+                  </div>
+                ))}
+                <Button variant="outline" size="sm" onClick={addEditRecipient} className="w-full">
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add Recipient
+                </Button>
               </div>
             </div>
           )}

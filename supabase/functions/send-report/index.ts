@@ -66,7 +66,8 @@ serve(async (req) => {
       })
     }
 
-    const { recipients, fileUrl, reportTitle } = parsedBody
+    // Accommodate for direct `fetch` calls (payload at root) and `invoke` calls (payload in `body`)
+    const { recipients, fileUrl, reportTitle } = parsedBody.body || parsedBody
 
     // Validate incoming request body
     if (!recipients || !Array.isArray(recipients) || recipients.length === 0) {

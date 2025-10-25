@@ -130,13 +130,12 @@ export async function sendScheduledReportNow(
     if (signedUrlError) throw new Error(`Failed to create signed URL: ${signedUrlError.message}`)
 
     // 5. Trigger email sending via Edge Function with the URL
-    const supabase = createClient()
-    const { error: functionError } = await supabase.functions.invoke("send-report", {
+    const { error: functionError } = await supabaseAdmin.functions.invoke("send-report", {
       body: {
         recipients,
         fileUrl: signedUrlData.signedUrl,
         reportTitle: report.title,
-      }
+      },
     })
 
     if (functionError) {
