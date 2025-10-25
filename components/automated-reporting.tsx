@@ -82,11 +82,14 @@ export function AutomatedReporting() {
 
       if (reportsError) throw reportsError
 
+      // Only show recurring reports, exclude on-demand reports
       const recurringSchedules = ["daily", "weekly", "monthly", "quarterly"]
       const filteredReports = reportsData
-        ? reportsData.filter(
-            report => report.schedule && recurringSchedules.includes(report.schedule.trim().toLowerCase()),
-          )
+        ? reportsData.filter(report => {
+            if (!report.schedule) return false
+            const normalizedSchedule = report.schedule.trim().toLowerCase()
+            return recurringSchedules.includes(normalizedSchedule) && normalizedSchedule !== "on-demand"
+          })
         : []
 
       setScheduledReports(filteredReports)
