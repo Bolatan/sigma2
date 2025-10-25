@@ -68,47 +68,73 @@ export function AutomatedReporting() {
   }, [])
 
   const fetchData = async () => {
+    console.log("=== FETCHDATA STARTING ===")
     const supabase = createClient()
     setLoading(true)
     try {
+      console.log("Fetching surveys...")
       const { data: surveysData, error: surveysError } = await supabase.from("surveys").select("id, title")
-      if (surveysError) throw surveysError
+      if (surveysError) {
+        console.error("Survey fetch error:", surveysError)
+        throw surveysError
+      }
+      console.log("Surveys fetched:", surveysData?.length || 0)
       setSurveys(surveysData || [])
 
+      console.log("Fetching scheduled reports...")
       const { data: reportsData, error: reportsError } = await supabase
         .from("scheduled_reports")
         .select("*")
         .order("created_at", { ascending: false })
 
-      if (reportsError) throw reportsError
+      if (reportsError) {
+        console.error("Reports fetch error:", reportsError)
+        throw reportsError
+      }
 
-      // Debug: Log all reports to see schedule values
-      console.log("All reports from database:", reportsData)
+      console.log("=== ALL REPORTS FROM DATABASE ===")
+      console.log("Total reports:", reportsData?.length || 0)
+      console.table(reportsData?.map(r => ({ id: r.id, title: r.title, schedule: r.schedule })))
 
       // Only show recurring reports, exclude on-demand reports
       const recurringSchedules = ["daily", "weekly", "monthly", "quarterly"]
       const filteredReports = reportsData
         ? reportsData.filter(report => {
+            console.log(`\n--- Filtering Report: ${report.title} ---`)
+            console.log("Schedule value:", report.schedule)
+            console.log("Schedule type:", typeof report.schedule)
+            
             if (!report.schedule) {
-              console.log("Report with no schedule:", report.id, report.title)
+              console.log("❌ FILTERED OUT: No schedule field")
               return false
             }
-            const normalizedSchedule = report.schedule.trim().toLowerCase()
+            
+            const normalizedSchedule = String(report.schedule).trim().toLowerCase()
+            console.log("Normalized schedule:", normalizedSchedule)
+            
             const isRecurring = recurringSchedules.includes(normalizedSchedule)
-            const isNotOnDemand = normalizedSchedule !== "on-demand"
+            console.log("Is recurring?", isRecurring)
             
-            console.log(`Report: ${report.title}, Schedule: "${report.schedule}", Normalized: "${normalizedSchedule}", IsRecurring: ${isRecurring}, IsNotOnDemand: ${isNotOnDemand}`)
+            const isNotOnDemand = normalizedSchedule !== "on-demand" && normalizedSchedule !== "ondemand"
+            console.log("Is not on-demand?", isNotOnDemand)
             
-            return isRecurring && isNotOnDemand
+            const shouldInclude = isRecurring && isNotOnDemand
+            console.log(shouldInclude ? "✅ INCLUDED" : "❌ FILTERED OUT")
+            
+            return shouldInclude
           })
         : []
 
-      console.log("Filtered reports:", filteredReports)
+      console.log("\n=== FILTERED REPORTS (TO DISPLAY) ===")
+      console.log("Filtered count:", filteredReports.length)
+      console.table(filteredReports.map(r => ({ id: r.id, title: r.title, schedule: r.schedule })))
+      
       setScheduledReports(filteredReports)
     } catch (error) {
-      console.error("Error fetching data:", error)
+      console.error("=== ERROR IN FETCHDATA ===", error)
     } finally {
       setLoading(false)
+      console.log("=== FETCHDATA COMPLETE ===")
     }
   }
 
