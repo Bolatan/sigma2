@@ -130,40 +130,19 @@ export async function sendScheduledReportNow(
     if (signedUrlError) throw new Error(`Failed to create signed URL: ${signedUrlError.message}`)
 
     // 5. Trigger email sending via Edge Function with the URL
-    const functionUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/send-report`
-    
-    console.log('Calling Edge Function:', functionUrl)
-    console.log('Payload being sent:', {
-      recipients,
-      fileUrl: signedUrlData.signedUrl,
-      reportTitle: report.title,
-    })
-    
-    const functionResponse = await fetch(functionUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
-      },
-      body: JSON.stringify({
-        recipients: recipients,
+    const supabase = createClient()
+    const { error: functionError } = await supabase.functions.invoke("send-report", {
+      body: {
+        recipients,
         fileUrl: signedUrlData.signedUrl,
         reportTitle: report.title,
-      }),
+      }
     })
 
-    console.log('Edge Function response status:', functionResponse.status)
-    
-    if (!functionResponse.ok) {
-      const errorText = await functionResponse.text()
-      console.error('Edge Function error response:', errorText)
-      throw new Error(
-        `Failed to trigger email function (${functionResponse.status}): ${errorText}`,
-      )
+    if (functionError) {
+      console.error("Error invoking send-report function:", functionError)
+      throw new Error(`Failed to trigger email function: ${functionError.message}`)
     }
-
-    const responseData = await functionResponse.json()
-    console.log('Edge Function success response:', responseData)
 
     // 6. Update the 'last_sent' timestamp
     const { error: updateError } = await supabase
