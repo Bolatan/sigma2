@@ -10,7 +10,7 @@
     "postinstall": "npx puppeteer browsers install chrome"
   },
   "dependencies": {
-    "pdf-lib": "^1.17.1"
+    "pdf-lib": "^1.17.1",
     "@hello-pangea/dnd": "latest",
     "@hookform/resolvers": "^3.10.0",
     "@playwright/browser-chromium": "^1.56.1",
