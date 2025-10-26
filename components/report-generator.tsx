@@ -307,20 +307,41 @@ export function ReportGenerator() {
         throw new Error(`Failed to create signed URL: ${signedUrlError.message}`)
       }
 
-      // Send the email
-      const { error: functionError } = await supabase.functions.invoke('send-report', {
-        body: {
-          recipients: [emailRecipient],
-          fileUrl: signedUrlData.signedUrl,
-          reportTitle: `${surveys.find(s => s.id === selectedSurvey)?.title || 'Survey'} Report`
-        }
-      })
-
-      if (functionError) {
-        throw new Error(`Failed to send email: ${functionError.message}`)
+      // Prepare the email payload
+      const emailPayload = {
+        recipients: [emailRecipient],
+        fileUrl: signedUrlData.signedUrl,
+        reportTitle: `${surveys.find(s => s.id === selectedSurvey)?.title || 'Survey'} Report`
       }
 
-      // Clean up the file
+      console.log('📤 Sending email with payload:', emailPayload)
+
+      // Get Supabase configuration
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+      const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+
+      if (!supabaseUrl || !supabaseAnonKey) {
+        throw new Error('Supabase configuration is missing. Check your environment variables.')
+      }
+
+      // Send email using direct fetch
+      const response = await fetch(`${supabaseUrl}/functions/v1/send-report`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${supabaseAnonKey}`
+        },
+        body: JSON.stringify(emailPayload)
+      })
+
+      const responseData = await response.json()
+      console.log('📥 Email function response:', responseData)
+
+      if (!response.ok) {
+        throw new Error(responseData.error || `Failed to send email: ${response.statusText}`)
+      }
+
+      // Clean up the file from storage
       await supabase
         .storage
         .from('report-attachments')
@@ -330,6 +351,7 @@ export function ReportGenerator() {
       setEmailRecipient("") // Clear the email field
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "Failed to send report"
+      console.error('❌ Email error:', err)
       setError(errorMessage)
       toast.error(errorMessage)
     } finally {
@@ -346,7 +368,7 @@ export function ReportGenerator() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        {/* Steps 1-3 remain the same... */}
+        {/* Step 1: Select a Survey */}
         <div className="space-y-2">
           <Label className="font-bold">Step 1: Select a Survey</Label>
           <Select value={selectedSurvey ?? ""} onValueChange={setSelectedSurvey}>
