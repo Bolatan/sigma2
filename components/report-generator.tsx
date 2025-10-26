@@ -309,11 +309,11 @@ export function ReportGenerator() {
 
       // Send the email
       const { error: functionError } = await supabase.functions.invoke('send-report', {
-        body: {
+        body: JSON.stringify({
           recipients: [emailRecipient],
           fileUrl: signedUrlData.signedUrl,
           reportTitle: `${surveys.find(s => s.id === selectedSurvey)?.title || 'Survey'} Report`
-        }
+        })
       })
 
       if (functionError) {
