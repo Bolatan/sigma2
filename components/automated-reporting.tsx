@@ -92,33 +92,18 @@ export function AutomatedReporting() {
         throw reportsError
       }
 
-      console.log("=== ALL REPORTS FROM DATABASE ===")
-      console.log("Total reports:", reportsData?.length || 0)
-      
-      // Only show recurring reports, exclude on-demand reports
       const recurringSchedules = ["daily", "weekly", "monthly", "quarterly"]
-      const filteredReports = reportsData?.filter(report => {
-        if (!report.schedule) return false
-        
-        const scheduleValue = String(report.schedule).trim().toLowerCase()
-        const isRecurring = recurringSchedules.includes(scheduleValue)
-        const isNotOnDemand = !scheduleValue.includes("demand")
-        
-        console.log(`Report: ${report.title}, Schedule: "${scheduleValue}", Include: ${isRecurring && isNotOnDemand}`)
-        
-        return isRecurring && isNotOnDemand
-      }) || []
+      const filteredReports =
+        reportsData?.filter(
+          (report) => report.schedule && recurringSchedules.includes(report.schedule.trim().toLowerCase()),
+        ) || []
 
-      console.log("\n=== FILTERED REPORTS (TO DISPLAY) ===")
-      console.log("Filtered count:", filteredReports.length)
-      
       setScheduledReports(filteredReports)
     } catch (error) {
-      console.error("=== ERROR IN FETCHDATA ===", error)
-      toast.error("Failed to load reports")
+      console.error("Error fetching data:", error)
+      toast.error("Failed to load automated reports.")
     } finally {
       setLoading(false)
-      console.log("=== FETCHDATA COMPLETE ===")
     }
   }
 
