@@ -5,7 +5,7 @@ import { generateCustomReport } from "@/app/admin/reports/actions"
 import { reportTypeToSectionsMap } from "@/lib/utils"
 import { logUserAction } from "@/lib/server/audit-log"
 
-// Helper to decode Base64 strings into byte arrays
+// ✅ Helper to decode Base64 strings into byte arrays (works in Node & Edge)
 const fromBase64 = (str: string) => {
   if (typeof Buffer !== "undefined") {
     return Buffer.from(str, "base64")
@@ -35,7 +35,7 @@ export async function sendScheduledReportNow(
   let reportFilePath: string | null = null
 
   try {
-    // 1️⃣ Fetch the scheduled report
+    // 1️⃣ Fetch scheduled report
     const { data: report, error: fetchError } = await supabase
       .from("scheduled_reports")
       .select("*")
@@ -46,29 +46,31 @@ export async function sendScheduledReportNow(
     if (!report) throw new Error(`Scheduled report with ID ${reportId} not found.`)
 
     // 2️⃣ Parse recipients
-    console.log("Raw recipients from DB:", report.recipients)
+    console.log("📋 Raw recipients from DB:", report.recipients)
     if (!report.recipients) throw new Error("Scheduled report has no recipients configured.")
 
     let recipients = report.recipients
     if (typeof recipients === "string") {
       try {
         recipients = JSON.parse(recipients)
-      } catch (e) {
+      } catch {
         throw new Error("Invalid recipients format - could not parse JSON.")
       }
     }
-    if (!Array.isArray(recipients)) throw new Error("Recipients must be an array.")
-    if (recipients.length === 0) throw new Error("Recipients array is empty.")
 
-    console.log("Validated recipients:", recipients)
+    if (!Array.isArray(recipients) || recipients.length === 0) {
+      throw new Error("Recipients must be a non-empty array.")
+    }
 
-    // 3️⃣ Validate surveys
+    console.log("✅ Validated recipients:", recipients)
+
+    // 3️⃣ Validate survey IDs
     if (!report.survey_ids || report.survey_ids.length === 0)
       throw new Error("Scheduled report has no associated surveys.")
 
     const surveyId = report.survey_ids[0]
 
-    // 4️⃣ Generate the report file
+    // 4️⃣ Generate report file
     const sections = reportTypeToSectionsMap[report.report_type]
     if (!sections) throw new Error(`Invalid report type: ${report.report_type}`)
 
@@ -77,11 +79,12 @@ export async function sendScheduledReportNow(
       throw new Error(`Unsupported report format: ${format}`)
 
     const editableContent = { executive_summary: "", recommendations: "" }
+
     const reportResult = await generateCustomReport(surveyId, sections, format, editableContent)
 
     if (reportResult.error) {
       if (reportResult.error.includes("No data available")) {
-        console.log(`Skipping scheduled report ${reportId}: ${reportResult.error}`)
+        console.log(`⚠️ Skipping scheduled report ${reportId}: ${reportResult.error}`)
         return { success: true }
       }
       throw new Error(`Failed to generate report: ${reportResult.error}`)
@@ -90,7 +93,7 @@ export async function sendScheduledReportNow(
     if (!reportResult.fileContent || !reportResult.fileName || !reportResult.mimeType)
       throw new Error("Report generation succeeded but returned no file content.")
 
-    // 5️⃣ Upload report to storage
+    // 5️⃣ Upload to Supabase Storage
     const fileContentBuffer = fromBase64(reportResult.fileContent)
     reportFilePath = `scheduled-reports/${reportId}-${Date.now()}-${reportResult.fileName}`
 
@@ -101,38 +104,41 @@ export async function sendScheduledReportNow(
         upsert: true,
       })
 
-    if (uploadError) throw new Error(`Failed to upload report to storage: ${uploadError.message}`)
+    if (uploadError) throw new Error(`Failed to upload report: ${uploadError.message}`)
 
-    // 6️⃣ Create signed download URL
+    console.log("✅ Uploaded report to storage:", reportFilePath)
+
+    // 6️⃣ Create signed URL (5 minutes)
     const { data: signedUrlData, error: signedUrlError } = await supabaseAdmin.storage
       .from("report-attachments")
-      .createSignedUrl(reportFilePath, 300) // 5 mins
+      .createSignedUrl(reportFilePath, 300)
 
     if (signedUrlError) throw new Error(`Failed to create signed URL: ${signedUrlError.message}`)
 
-    // 7️⃣ Trigger Supabase Edge Function to email the link
+    console.log("🔗 Signed URL created:", signedUrlData?.signedUrl)
+
+    // 7️⃣ Prepare payload for Edge Function
     const payload = {
       recipients,
       fileUrl: signedUrlData.signedUrl,
       reportTitle: report.title,
     }
 
-    console.log("Invoking send-report function with payload:", payload)
+    console.log("🚀 Invoking send-report Edge Function with payload:", payload)
 
-    const { data: functionData, error: functionError } = await supabaseAdmin.functions.invoke(
-      "send-report",
-      {
-        body: JSON.stringify(payload), // 👈 must be stringified
-        headers: { "Content-Type": "application/json" },
+    const { data: fnData, error: fnError } = await supabaseAdmin.functions.invoke("send-report", {
+      body: JSON.stringify(payload),
+      headers: {
+        "Content-Type": "application/json",
       },
-    )
+    })
 
-    if (functionError) {
-      console.error("Error invoking send-report function:", functionError)
-      throw new Error(`Failed to trigger email function: ${functionError.message}`)
+    if (fnError) {
+      console.error("❌ Error invoking send-report function:", fnError)
+      throw new Error(`Failed to trigger email function: ${fnError.message}`)
     }
 
-    console.log("send-report Edge Function response:", functionData)
+    console.log("📨 Edge Function response:", fnData)
 
     // 8️⃣ Update report as sent
     const { error: updateError } = await supabase
@@ -141,7 +147,7 @@ export async function sendScheduledReportNow(
       .eq("id", reportId)
 
     if (updateError)
-      console.error(`Failed to update last_sent for report ${reportId}:`, updateError)
+      console.error(`⚠️ Failed to update last_sent for report ${reportId}:`, updateError)
 
     await logUserAction("send_scheduled_report_now", { report_id: reportId })
 
@@ -154,13 +160,13 @@ export async function sendScheduledReportNow(
       error: error instanceof Error ? error.message : "An unexpected error occurred.",
     }
   } finally {
-    // 9️⃣ Always clean up the uploaded file
+    // 9️⃣ Cleanup uploaded file
     if (reportFilePath) {
       const { error: removeError } = await supabaseAdmin.storage
         .from("report-attachments")
         .remove([reportFilePath])
       if (removeError) {
-        console.error(`Failed to clean up report file ${reportFilePath}:`, removeError.message)
+        console.error(`⚠️ Failed to clean up file ${reportFilePath}:`, removeError.message)
       }
     }
   }
