@@ -199,15 +199,15 @@ const safeHtmlToText = (html: string | null | undefined): string => {
 }
 
 const ReportPdf = ({
-  reportData,
-  sections,
+  reportData = {},
+  sections = [],
   editableContent,
   reportTitle,
   companyLogoUrl,
   agencyLogoUrl,
 }: {
-  reportData: ReportData
-  sections: string[]
+  reportData?: ReportData
+  sections?: string[]
   editableContent: EditableContent
   reportTitle: string
   companyLogoUrl?: string

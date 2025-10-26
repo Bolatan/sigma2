@@ -263,9 +263,9 @@ export function ReportGenerator() {
     try {
       // Generate the report
       const result = await generateCustomReport(
-        selectedSurvey, 
-        selectedSections, 
-        emailFormat, 
+        selectedSurvey,
+        selectedSections,
+        emailFormat,
         editableContent,
         companyLogoUrl || undefined,
         agencyLogoUrl || undefined
@@ -581,7 +581,7 @@ export function ReportGenerator() {
           )}
 
           {error && <p className="text-sm text-red-500">{error}</p>}
-          
+
           {/* Download Buttons */}
           <div className="space-y-3">
             <Label className="text-sm font-medium">Download Report:</Label>

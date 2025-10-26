@@ -94,24 +94,24 @@ export function AutomatedReporting() {
 
       console.log("=== ALL REPORTS FROM DATABASE ===")
       console.log("Total reports:", reportsData?.length || 0)
-      
+
       // Only show recurring reports, exclude on-demand reports
       const recurringSchedules = ["daily", "weekly", "monthly", "quarterly"]
       const filteredReports = reportsData?.filter(report => {
         if (!report.schedule) return false
-        
+
         const scheduleValue = String(report.schedule).trim().toLowerCase()
         const isRecurring = recurringSchedules.includes(scheduleValue)
         const isNotOnDemand = !scheduleValue.includes("demand")
-        
+
         console.log(`Report: ${report.title}, Schedule: "${scheduleValue}", Include: ${isRecurring && isNotOnDemand}`)
-        
+
         return isRecurring && isNotOnDemand
       }) || []
 
       console.log("\n=== FILTERED REPORTS (TO DISPLAY) ===")
       console.log("Filtered count:", filteredReports.length)
-      
+
       setScheduledReports(filteredReports)
     } catch (error) {
       console.error("=== ERROR IN FETCHDATA ===", error)
@@ -126,10 +126,10 @@ export function AutomatedReporting() {
     setSendingReportId(reportId)
     startSendingTransition(async () => {
       toast.info("Sending report now...")
-      
+
       try {
         const result = await sendScheduledReportNow(reportId)
-        
+
         if (result.success) {
           toast.success("Report sent successfully!")
           await fetchData()
@@ -149,17 +149,17 @@ export function AutomatedReporting() {
   const createScheduledReport = async () => {
     // Validate required fields
     const validRecipients = newReport.recipients.filter(r => r.trim().length > 0)
-    
+
     if (!newReport.title.trim()) {
       toast.error("Please enter a report title")
       return
     }
-    
+
     if (newReport.survey_ids.length === 0) {
       toast.error("Please select at least one survey")
       return
     }
-    
+
     if (validRecipients.length === 0) {
       toast.error("Please add at least one recipient email")
       return
@@ -273,17 +273,17 @@ export function AutomatedReporting() {
     if (!editingReport) return
 
     const validRecipients = editingReport.recipients.filter(r => r.trim().length > 0)
-    
+
     if (!editingReport.title.trim()) {
       toast.error("Please enter a report title")
       return
     }
-    
+
     if (editingReport.survey_ids.length === 0) {
       toast.error("Please select at least one survey")
       return
     }
-    
+
     if (validRecipients.length === 0) {
       toast.error("Please add at least one recipient email")
       return
