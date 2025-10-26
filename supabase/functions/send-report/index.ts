@@ -1,188 +1,82 @@
-import { serve } from "https://deno.land/std@0.224.0/http/server.ts"
+// Supabase Edge Function: send-report
+// Sends an email with a signed download link to recipients
+// using SendGrid or Resend
 
-// --- CONFIGURATION ---
-// This Edge Function emails a **download link** for a generated report using SendGrid.
-//
-// Requirements:
-// 1️⃣ SendGrid account and API key.
-// 2️⃣ A verified Single Sender (in SendGrid).
-// 3️⃣ Supabase secrets set:
-//     - SENDGRID_API_KEY
-//     - SENDGRID_FROM_EMAIL
-// ----------------------
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 
+// ---- CONFIG ----
 const SENDGRID_API_KEY = Deno.env.get("SENDGRID_API_KEY")
-const SENDGRID_FROM_EMAIL = Deno.env.get("SENDGRID_FROM_EMAIL")
-const SENDGRID_API_URL = "https://api.sendgrid.com/v3/mail/send"
+const FROM_EMAIL = Deno.env.get("FROM_EMAIL") || "noreply@example.com"
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+if (!SENDGRID_API_KEY) {
+  console.error("❌ SENDGRID_API_KEY is missing in environment variables")
 }
 
-// --- MAIN HANDLER ---
-serve(async (req) => {
-  console.log("📨 send-report function invoked.")
-
-  // Handle preflight
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders })
-  }
-
+serve(async (req: Request): Promise<Response> => {
   try {
-    // --- ENVIRONMENT VALIDATION ---
-    if (!SENDGRID_API_KEY || !SENDGRID_FROM_EMAIL) {
-      console.error("❌ Missing SendGrid environment variables.")
-      return new Response(
-        JSON.stringify({
-          error:
-            "Server configuration error: SENDGRID_API_KEY or SENDGRID_FROM_EMAIL missing.",
-        }),
-        {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-          status: 500,
-        }
-      )
+    // 1️⃣ Check Content-Type
+    const contentType = req.headers.get("content-type") || ""
+    if (!contentType.includes("application/json")) {
+      console.error("❌ Invalid Content-Type:", contentType)
+      return new Response("Invalid Content-Type", { status: 400 })
     }
 
-    // --- READ & PARSE REQUEST BODY ---
-    const rawBody = await req.text()
-
-    if (!rawBody) {
-      console.error("❌ Empty request body.")
-      return new Response(
-        JSON.stringify({ error: "Request body cannot be empty." }),
-        {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-          status: 400,
-        }
-      )
-    }
-
-    let parsedBody
+    // 2️⃣ Parse JSON body safely
+    let payload: any
     try {
-      parsedBody = JSON.parse(rawBody)
+      payload = await req.json()
     } catch (err) {
-      console.error("❌ Invalid JSON body:", err.message)
-      return new Response(
-        JSON.stringify({ error: "Invalid JSON format in request body." }),
-        {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-          status: 400,
-        }
-      )
+      console.error("❌ Empty or invalid JSON body:", err.message)
+      return new Response("Empty or invalid JSON body", { status: 400 })
     }
 
-    // Support both direct payloads and invoke({ body })
-    const { recipients, fileUrl, reportTitle } =
-      parsedBody.body || parsedBody
+    console.log("📦 Received payload:", payload)
 
-    // --- VALIDATION ---
+    const { recipients, fileUrl, reportTitle } = payload
     if (!recipients || !Array.isArray(recipients) || recipients.length === 0) {
-      console.error("❌ Missing recipients array.")
-      return new Response(
-        JSON.stringify({ error: "Recipients array is required." }),
-        {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-          status: 400,
-        }
-      )
+      return new Response("Missing recipients", { status: 400 })
+    }
+    if (!fileUrl) {
+      return new Response("Missing file URL", { status: 400 })
     }
 
-    if (!fileUrl || !reportTitle) {
-      console.error("❌ Missing fileUrl or reportTitle.")
-      return new Response(
-        JSON.stringify({
-          error: "Missing required fields: fileUrl and reportTitle are required.",
-        }),
-        {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-          status: 400,
-        }
-      )
-    }
-
-    console.log("✅ Parsed request body:", { recipients, fileUrl, reportTitle })
-
-    // --- COMPOSE EMAIL HTML ---
-    const emailHtml = `
-      <div style="font-family: Arial, sans-serif; padding: 20px;">
-        <h1 style="color: #333;">📊 Your Report is Ready</h1>
-        <p>Hello,</p>
-        <p>Your report "<strong>${reportTitle}</strong>" was generated at ${new Date().toUTCString()}.</p>
-        <p>Click the button below to download your report:</p>
-        <a href="${fileUrl}"
-           style="background-color:#007bff;color:white;padding:12px 20px;border-radius:6px;text-decoration:none;display:inline-block;">
-          🔽 Download Report
-        </a>
-        <p style="font-size:12px;color:#888;margin-top:20px;">
-          If you did not request this report, you can safely ignore this email.
-        </p>
+    // 3️⃣ Build email body
+    const subject = `📊 Report Available: ${reportTitle || "Scheduled Report"}`
+    const htmlContent = `
+      <div style="font-family: Arial, sans-serif; line-height: 1.5;">
+        <h2>${reportTitle || "Your report is ready!"}</h2>
+        <p>You can download the report using the link below (valid for 5 minutes):</p>
+        <p><a href="${fileUrl}" style="color: #007bff;">Download Report</a></p>
+        <br/>
+        <p>Regards,<br/>Analytics System</p>
       </div>
     `
 
-    // --- SENDGRID PAYLOAD ---
-    const sendgridPayload = {
-      personalizations: [
-        {
-          to: recipients.map((email: string) => ({ email })),
-        },
-      ],
-      from: { email: SENDGRID_FROM_EMAIL },
-      subject: `Your Report is Ready: ${reportTitle}`,
-      content: [
-        {
-          type: "text/html",
-          value: emailHtml,
-        },
-      ],
-    }
-
-    console.log("📤 Sending email via SendGrid...")
-
-    // --- SEND EMAIL ---
-    const response = await fetch(SENDGRID_API_URL, {
+    // 4️⃣ Send email via SendGrid API
+    const sendgridResponse = await fetch("https://api.sendgrid.com/v3/mail/send", {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${SENDGRID_API_KEY}`,
+        Authorization: `Bearer ${SENDGRID_API_KEY}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(sendgridPayload),
+      body: JSON.stringify({
+        personalizations: [{ to: recipients.map((email: string) => ({ email })) }],
+        from: { email: FROM_EMAIL, name: "Analytics Reports" },
+        subject,
+        content: [{ type: "text/html", value: htmlContent }],
+      }),
     })
 
-    if (!response.ok) {
-      const errText = await response.text()
-      console.error("❌ SendGrid API error:", response.status, errText)
-
-      return new Response(
-        JSON.stringify({
-          error: `SendGrid request failed (${response.status}). Check function logs.`,
-        }),
-        {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-          status: response.status,
-        }
-      )
+    if (!sendgridResponse.ok) {
+      const text = await sendgridResponse.text()
+      console.error("❌ SendGrid API error:", text)
+      return new Response(`SendGrid error: ${text}`, { status: 500 })
     }
 
-    console.log("✅ Email with download link sent successfully.")
-    return new Response(
-      JSON.stringify({ message: "Report download link sent successfully." }),
-      {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 202,
-      }
-    )
+    console.log(`✅ Report email sent successfully to: ${recipients.join(", ")}`)
+    return new Response(JSON.stringify({ success: true }), { status: 200 })
   } catch (err) {
-    console.error("💥 Fatal error:", err)
-    return new Response(
-      JSON.stringify({ error: `Internal Server Error: ${err.message}` }),
-      {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 500,
-      }
-    )
+    console.error("❌ Uncaught error in send-report function:", err)
+    return new Response("Internal Server Error", { status: 500 })
   }
 })
