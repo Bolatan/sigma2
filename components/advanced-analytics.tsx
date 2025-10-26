@@ -41,6 +41,7 @@ import {
   BarChart3,
   Calendar,
 } from "lucide-react"
+import { ReportGenerator } from "@/components/report-generator"
 
 const COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff7300", "#00ff00", "#ff00ff"]
 
@@ -135,6 +136,7 @@ export function AdvancedAnalytics() {
 
   return (
     <div className="space-y-6">
+      <ReportGenerator />
       {/* Controls */}
       <Card>
         <CardHeader>
