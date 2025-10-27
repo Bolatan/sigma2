@@ -307,31 +307,13 @@ export function ReportGenerator() {
         throw new Error(`Failed to create signed URL: ${signedUrlError.message}`)
       }
 
-      // Prepare the email payload
-      const emailPayload = {
-        recipients: [emailRecipient],
-        fileUrl: signedUrlData.signedUrl,
-        reportTitle: `${surveys.find(s => s.id === selectedSurvey)?.title || 'Survey'} Report`
-      }
-
-      console.log('📤 Sending email with payload:', emailPayload)
-
-      // Get Supabase configuration
-      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-      const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-
-      if (!supabaseUrl || !supabaseAnonKey) {
-        throw new Error('Supabase configuration is missing. Check your environment variables.')
-      }
-
-      // Send email using direct fetch
-      const response = await fetch(`${supabaseUrl}/functions/v1/send-report`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${supabaseAnonKey}`
-        },
-        body: JSON.stringify(emailPayload)
+      // Send the email
+      const { error: functionError } = await supabase.functions.invoke('send-report', {
+        body: JSON.stringify({
+          recipients: [emailRecipient],
+          fileUrl: signedUrlData.signedUrl,
+          reportTitle: `${surveys.find(s => s.id === selectedSurvey)?.title || 'Survey'} Report`
+        })
       })
 
       const responseData = await response.json()
