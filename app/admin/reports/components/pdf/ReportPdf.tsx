@@ -164,15 +164,28 @@ const styles = StyleSheet.create({
 })
 
 // Helper function to safely format response text
-const formatResponseText = (text: string | null | undefined): string => {
-  if (!text) return "N/A"
+const formatResponseText = (text: any): string => {
+  if (!text) return "N/A";
+
+  let processedText: string;
+
+  if (Array.isArray(text)) {
+    // Handle array of strings (e.g., from multiple_choice)
+    processedText = text.filter(item => typeof item === 'string').join(', ');
+  } else {
+    processedText = String(text);
+  }
+
   try {
-    // Decode HTML entities first, then trim any resulting whitespace
-    const decoded = he.decode(String(text));
-    return decoded.trim() || "N/A";
+    // Decode HTML entities, remove tabs, then trim any resulting whitespace
+    const decoded = he.decode(processedText);
+    const sanitized = decoded.replace(/\t/g, "").trim();
+    return sanitized || "N/A";
   } catch (error) {
     console.error("Error formatting response text:", error);
-    return String(text).trim() || "N/A";
+    // Fallback sanitation on the raw text if decoding fails
+    const sanitized = processedText.replace(/\t/g, "").trim();
+    return sanitized || "N/A";
   }
 }
 
