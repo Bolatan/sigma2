@@ -193,7 +193,6 @@ const formatResponseText = (text: any): string => {
       const trimmed = decoded.trim();
       return trimmed || "N/A";
     } catch (error) {
-      console.error("Error formatting response text:", error);
       const trimmed = text.trim();
       return trimmed || "N/A";
     }
@@ -223,7 +222,6 @@ const formatQuestionType = (type: string | null | undefined): string => {
   try {
     return type.replace(/_/g, " ");
   } catch (error) {
-    console.error("Error formatting question type:", error);
     return "Unknown";
   }
 }
@@ -236,7 +234,6 @@ const safeHtmlToText = (html: string | null | undefined): string => {
     const trimmed = converted.trim();
     return trimmed || "N/A";
   } catch (error) {
-    console.error("Error converting HTML to text:", error);
     return "N/A";
   }
 }
@@ -246,7 +243,7 @@ const validateReportData = (data: ReportData): ReportData => {
   const validated = { ...data };
   
   // Validate question_analysis
-  if (validated.question_analysis) {
+  if (validated.question_analysis && Array.isArray(validated.question_analysis)) {
     validated.question_analysis = validated.question_analysis
       .filter(q => q && typeof q === 'object' && q.id)
       .map(q => ({
@@ -256,13 +253,13 @@ const validateReportData = (data: ReportData): ReportData => {
         question_type: typeof q.question_type === 'string' ? q.question_type : 'unknown',
         order_index: typeof q.order_index === 'number' ? q.order_index : 0,
         responses_count: typeof q.responses_count === 'number' ? q.responses_count : 0,
-        answer_data: Array.isArray(q.answer_data) ? q.answer_data : null,
-        individual_responses: Array.isArray(q.individual_responses) ? q.individual_responses : null,
+        answer_data: Array.isArray(q.answer_data) ? q.answer_data.filter(a => a && typeof a === 'object') : null,
+        individual_responses: Array.isArray(q.individual_responses) ? q.individual_responses.filter(r => r && typeof r === 'object') : null,
       }));
   }
   
   // Validate raw_responses
-  if (validated.raw_responses) {
+  if (validated.raw_responses && Array.isArray(validated.raw_responses)) {
     validated.raw_responses = validated.raw_responses.filter(r => r && typeof r === 'object');
   }
   
@@ -370,130 +367,103 @@ const ReportPdf = ({
           validSections.includes("question_analysis") && (
             <View style={styles.section}>
               <Text style={styles.h1}>Question Analysis</Text>
-              {validatedData.question_analysis.map((q) => {
-                if (!q || typeof q !== 'object' || !q.id) return null;
-                
-                const questionText = formatResponseText(q.question_text);
-                const questionType = formatQuestionType(q.question_type);
-                const responsesCount = typeof q.responses_count === 'number' ? q.responses_count : 0;
-                
-                return (
-                  <View key={q.id} style={styles.questionBlock}>
-                    <Text style={styles.h2}>
-                      {questionText}
-                    </Text>
-                    <Text style={styles.text}>
-                      Type: {questionType} | Responses: {responsesCount}
-                    </Text>
-                    
-                    {/* Quantitative Data */}
-                    {Array.isArray(q.answer_data) && q.answer_data.length > 0 && (
-                      <View>
-                        {q.answer_data.map((a, index) => {
-                          if (!a || typeof a !== 'object') return null;
-                          
-                          const answer = formatResponseText(a.answer);
-                          const count = typeof a.count === 'number' ? a.count : 0;
-                          const percentage = typeof a.percentage === 'number' ? a.percentage.toFixed(1) : '0.0';
-                          
-                          return (
-                            <View key={index} style={styles.answerRow}>
-                              <Text>{answer}</Text>
-                              <Text>{count} ({percentage}%)</Text>
-                            </View>
-                          );
-                        })}
-                        {q.chart_data && (
-                          <Text style={styles.chartNote}>
-                            Note: Visual chart available in PPTX format
+              {validatedData.question_analysis.map((q) => (
+                <View key={q.id} style={styles.questionBlock}>
+                  <Text style={styles.h2}>
+                    {formatResponseText(q.question_text)}
+                  </Text>
+                  <Text style={styles.text}>
+                    Type: {formatQuestionType(q.question_type)} | Responses: {q.responses_count}
+                  </Text>
+                  
+                  {/* Quantitative Data */}
+                  {q.answer_data && q.answer_data.length > 0 && (
+                    <React.Fragment>
+                      {q.answer_data.map((a, index) => (
+                        <View key={index} style={styles.answerRow}>
+                          <Text>{formatResponseText(a.answer)}</Text>
+                          <Text>
+                            {typeof a.count === 'number' ? a.count : 0} (
+                            {typeof a.percentage === 'number' ? a.percentage.toFixed(1) : '0.0'}%)
                           </Text>
-                        )}
-                      </View>
-                    )}
-                    
-                    {/* Qualitative/Individual Responses */}
-                    {Array.isArray(q.individual_responses) && q.individual_responses.length > 0 && (
-                      <View>
-                        {q.individual_responses.slice(0, 20).map((r, index) => {
-                          if (!r || typeof r !== 'object') return null;
-                          
-                          const answer = formatResponseText(r.answer);
-                          
-                          return (
-                            <Text key={index} style={styles.text}>
-                              - {answer}
-                            </Text>
-                          );
-                        })}
-                        {q.individual_responses.length > 20 && (
-                          <Text style={styles.chartNote}>
-                            ... and {q.individual_responses.length - 20} more responses
-                          </Text>
-                        )}
-                      </View>
-                    )}
-                  </View>
-                );
-              })}
+                        </View>
+                      ))}
+                      {q.chart_data && (
+                        <Text style={styles.chartNote}>
+                          Note: Visual chart available in PPTX format
+                        </Text>
+                      )}
+                    </React.Fragment>
+                  )}
+                  
+                  {/* Qualitative/Individual Responses */}
+                  {q.individual_responses && q.individual_responses.length > 0 && (
+                    <React.Fragment>
+                      {q.individual_responses.slice(0, 20).map((r, index) => (
+                        <Text key={index} style={styles.text}>
+                          - {formatResponseText(r.answer)}
+                        </Text>
+                      ))}
+                      {q.individual_responses.length > 20 && (
+                        <Text style={styles.chartNote}>
+                          ... and {q.individual_responses.length - 20} more responses
+                        </Text>
+                      )}
+                    </React.Fragment>
+                  )}
+                </View>
+              ))}
             </View>
           )}
       </Page>
 
       {/* Raw Responses - New Pages */}
-      {Array.isArray(validatedData.raw_responses) &&
+      {validatedData.raw_responses &&
+        Array.isArray(validatedData.raw_responses) &&
         validatedData.raw_responses.length > 0 &&
         validSections.includes("raw_responses") &&
-        validatedData.raw_responses.map((response, idx) => {
-          if (!response || typeof response !== 'object') return null;
-          
-          return (
-            <Page key={`response-${idx}`} style={styles.page}>
-              {/* Company Logo - Header */}
-              {companyLogoUrl && typeof companyLogoUrl === 'string' && companyLogoUrl.length > 0 && (
-                <View style={styles.logoContainer} fixed>
-                  <Image src={companyLogoUrl} style={styles.companyLogo} />
-                </View>
-              )}
-
-              {/* Agency Logo - Footer */}
-              {agencyLogoUrl && typeof agencyLogoUrl === 'string' && agencyLogoUrl.length > 0 && (
-                <View style={styles.footerLogoContainer} fixed>
-                  <Image src={agencyLogoUrl} style={styles.agencyLogo} />
-                </View>
-              )}
-
-              <Text style={styles.h1}>
-                Raw Response {idx + 1} of {validatedData.raw_responses?.length || 0}
-              </Text>
-
-              <View style={styles.responseBlock}>
-                <Text style={styles.responseHeader}>
-                  Respondent: {formatResponseText(response.respondent_id)}
-                </Text>
-                <Text style={styles.responseText}>
-                  Submitted: {formatResponseText(response.submitted_at)}
-                </Text>
+        validatedData.raw_responses.map((response, idx) => (
+          <Page key={`response-${idx}`} style={styles.page}>
+            {/* Company Logo - Header */}
+            {companyLogoUrl && typeof companyLogoUrl === 'string' && companyLogoUrl.length > 0 && (
+              <View style={styles.logoContainer} fixed>
+                <Image src={companyLogoUrl} style={styles.companyLogo} />
               </View>
+            )}
 
-              {response.responses && typeof response.responses === 'object' && (
-                <View>
-                  <Text style={styles.h2}>Responses:</Text>
-                  {Object.entries(response.responses).map(([key, value], entryIdx) => {
-                    const formattedKey = formatResponseText(key);
-                    const formattedValue = formatResponseText(value);
-                    
-                    return (
-                      <View key={entryIdx} style={styles.section}>
-                        <Text style={styles.label}>{formattedKey}:</Text>
-                        <Text style={styles.text}>{formattedValue}</Text>
-                      </View>
-                    );
-                  })}
-                </View>
-              )}
-            </Page>
-          );
-        })}
+            {/* Agency Logo - Footer */}
+            {agencyLogoUrl && typeof agencyLogoUrl === 'string' && agencyLogoUrl.length > 0 && (
+              <View style={styles.footerLogoContainer} fixed>
+                <Image src={agencyLogoUrl} style={styles.agencyLogo} />
+              </View>
+            )}
+
+            <Text style={styles.h1}>
+              Raw Response {idx + 1} of {validatedData.raw_responses.length}
+            </Text>
+
+            <View style={styles.responseBlock}>
+              <Text style={styles.responseHeader}>
+                Respondent: {formatResponseText(response.respondent_id)}
+              </Text>
+              <Text style={styles.responseText}>
+                Submitted: {formatResponseText(response.submitted_at)}
+              </Text>
+            </View>
+
+            {response.responses && typeof response.responses === 'object' && (
+              <React.Fragment>
+                <Text style={styles.h2}>Responses:</Text>
+                {Object.entries(response.responses).map(([key, value], entryIdx) => (
+                  <View key={entryIdx} style={styles.section}>
+                    <Text style={styles.label}>{formatResponseText(key)}:</Text>
+                    <Text style={styles.text}>{formatResponseText(value)}</Text>
+                  </View>
+                ))}
+              </React.Fragment>
+            )}
+          </Page>
+        ))}
     </Document>
   );
 }
