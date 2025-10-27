@@ -263,9 +263,9 @@ export function ReportGenerator() {
     try {
       // Generate the report
       const result = await generateCustomReport(
-        selectedSurvey, 
-        selectedSections, 
-        emailFormat, 
+        selectedSurvey,
+        selectedSections,
+        emailFormat,
         editableContent,
         companyLogoUrl || undefined,
         agencyLogoUrl || undefined
@@ -316,11 +316,14 @@ export function ReportGenerator() {
         })
       })
 
-      if (functionError) {
-        throw new Error(`Failed to send email: ${functionError.message}`)
+      const responseData = await response.json()
+      console.log('📥 Email function response:', responseData)
+
+      if (!response.ok) {
+        throw new Error(responseData.error || `Failed to send email: ${response.statusText}`)
       }
 
-      // Clean up the file
+      // Clean up the file from storage
       await supabase
         .storage
         .from('report-attachments')
@@ -330,6 +333,7 @@ export function ReportGenerator() {
       setEmailRecipient("") // Clear the email field
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "Failed to send report"
+      console.error('❌ Email error:', err)
       setError(errorMessage)
       toast.error(errorMessage)
     } finally {
@@ -346,7 +350,7 @@ export function ReportGenerator() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        {/* Steps 1-3 remain the same... */}
+        {/* Step 1: Select a Survey */}
         <div className="space-y-2">
           <Label className="font-bold">Step 1: Select a Survey</Label>
           <Select value={selectedSurvey ?? ""} onValueChange={setSelectedSurvey}>
@@ -559,7 +563,7 @@ export function ReportGenerator() {
           )}
 
           {error && <p className="text-sm text-red-500">{error}</p>}
-          
+
           {/* Download Buttons */}
           <div className="space-y-3">
             <Label className="text-sm font-medium">Download Report:</Label>
