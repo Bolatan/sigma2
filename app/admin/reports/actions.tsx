@@ -5,6 +5,9 @@ import { logUserAction } from "@/lib/server/audit-log"
 import { sectionTitleMap } from "@/lib/utils"
 import * as XLSX from "xlsx"
 import pptxgen from "pptxgenjs"
+import React from "react"
+import { renderToStream } from "@react-pdf/renderer"
+import { ReportPdf } from "@/components/report-pdf"
 
 // Helper to decode Base64
 const fromBase64 = (str: string) => {
@@ -15,7 +18,7 @@ const fromBase64 = (str: string) => {
   }
 }
 
-export async function generateCustomReport({
+export async function sendReportByEmail({
   reportTitle,
   fileUrl,
   recipients,
@@ -74,6 +77,34 @@ export async function generateCustomReport({
   }
 }
 
+export async function generateCustomReport(
+  surveyId: string,
+  sections: string[],
+  format: "pdf" | "pptx" | "excel",
+  editableContent: any
+) {
+  const supabase = createClient();
+  const { data: survey, error } = await supabase
+    .from("surveys")
+    .select("title")
+    .eq("id", surveyId)
+    .single();
+
+  if (error || !survey) {
+    return { error: "Survey not found." };
+  }
+
+  const { fileName, fileContent, mimeType } = await generateReportFile(
+    surveyId,
+    format,
+    sections,
+    editableContent,
+    survey.title
+  );
+
+  return { fileName, fileContent, mimeType };
+}
+
 async function generateReportFile(
   surveyId: string,
   format: "pdf" | "pptx" | "excel",
@@ -81,16 +112,63 @@ async function generateReportFile(
   editableContent: any,
   surveyTitle: string
 ): Promise<{ fileName: string; fileContent: string; mimeType: string }> {
-  // Dummy file generation for now
+  const supabase = createClient();
+  const { data: survey, error } = await supabase
+    .from("surveys")
+    .select(
+      `
+      *,
+      questions (
+        *,
+        question_responses (*)
+      )
+    `
+    )
+    .eq("id", surveyId)
+    .single();
+
+  if (error || !survey) {
+    throw new Error("Survey not found.");
+  }
+
   const fileName = `${surveyTitle.replace(/ /g, "_")}_report.${format}`;
-  const fileContent = "dummy content";
+  let fileContent = "";
   let mimeType = "";
+
   if (format === "pdf") {
     mimeType = "application/pdf";
+    const stream = await renderToStream(<ReportPdf survey={survey} />);
+    const chunks = [];
+    for await (const chunk of stream) {
+      chunks.push(chunk);
+    }
+    fileContent = Buffer.concat(chunks).toString("base64");
   } else if (format === "pptx") {
     mimeType = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+    const pptx = new pptxgen();
+    pptx.addSection({ title: "Survey Results" });
+    survey.questions.forEach(question => {
+      const slide = pptx.addSlide({ sectionTitle: "Survey Results" });
+      slide.addText(question.question_text, { x: 0.5, y: 0.7, fontSize: 18 });
+      question.question_responses.forEach((response, index) => {
+        slide.addText(`${index + 1}. ${response.answer_text || "No response"}`, { x: 0.5, y: 1.5 + (index * 0.5), fontSize: 12 });
+      });
+    });
+    fileContent = await pptx.write("base64") as string;
   } else if (format === "excel") {
     mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(
+      survey.questions.flatMap(q =>
+        q.question_responses.map(r => ({
+          question: q.question_text,
+          answer: r.answer_text,
+        }))
+      )
+    );
+    XLSX.utils.book_append_sheet(wb, ws, "Survey Responses");
+    const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
+    fileContent = Buffer.from(buf).toString("base64");
   }
 
   return { fileName, fileContent, mimeType };
@@ -136,7 +214,7 @@ export async function shareReport(
     return { success: false, error: "Failed to get report URL." };
   }
 
-  const result = await generateCustomReport({
+  const result = await sendReportByEmail({
     reportTitle: surveyTitle,
     fileUrl: publicUrlData.publicUrl,
     recipients,
