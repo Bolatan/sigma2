@@ -57,7 +57,7 @@ interface ReportData {
 }
 
 interface EditableContent {
-  [key:string]: string | undefined
+  [key: string]: string | undefined
 }
 
 // #endregion --- TYPE DEFINITIONS ---
@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
 // Helper function to safely format response text (handles strings, arrays, objects)
 const formatResponseText = (text: any): string => {
   if (text === null || text === undefined) return "N/A";
-  
+
   // Handle arrays (for multiple choice questions)
   if (Array.isArray(text)) {
     const formatted = text
@@ -182,10 +182,10 @@ const formatResponseText = (text: any): string => {
         return String(item);
       })
       .filter(item => item);
-    
+
     return formatted.length > 0 ? formatted.join(", ") : "N/A";
   }
-  
+
   // Handle strings
   if (typeof text === 'string') {
     try {
@@ -197,7 +197,7 @@ const formatResponseText = (text: any): string => {
       return trimmed || "N/A";
     }
   }
-  
+
   // Handle objects
   if (typeof text === 'object') {
     try {
@@ -206,7 +206,7 @@ const formatResponseText = (text: any): string => {
       return "N/A";
     }
   }
-  
+
   // Handle everything else
   try {
     const str = String(text).trim();
@@ -217,11 +217,16 @@ const formatResponseText = (text: any): string => {
 }
 
 // Helper function to safely format question type
-const formatQuestionType = (type: string | null | undefined): string => {
-  if (!type || typeof type !== 'string') return "Unknown";
+const formatQuestionType = (type: any): string => {
+  console.log('formatQuestionType input:', type, typeof type); // Debug log
+  if (typeof type !== 'string' || type === null || type === undefined) {
+    console.warn('Invalid question_type:', type);
+    return "Unknown";
+  }
   try {
     return type.replace(/_/g, " ");
   } catch (error) {
+    console.error('Error in formatQuestionType:', error, 'Type:', type);
     return "Unknown";
   }
 }
@@ -234,6 +239,7 @@ const safeHtmlToText = (html: string | null | undefined): string => {
     const trimmed = converted.trim();
     return trimmed || "N/A";
   } catch (error) {
+    console.error('Error in safeHtmlToText:', error);
     return "N/A";
   }
 }
@@ -253,10 +259,18 @@ const ReportPdf = ({
   companyLogoUrl?: string
   agencyLogoUrl?: string
 }) => {
-  // Safely access data
-  const studyOverview = reportData?.study_overview;
-  const questionAnalysis = Array.isArray(reportData?.question_analysis) ? reportData.question_analysis : [];
-  const rawResponses = Array.isArray(reportData?.raw_responses) ? reportData.raw_responses : [];
+  // Log props for debugging
+  console.log('ReportPdf props:', { reportData, sections, editableContent, reportTitle, companyLogoUrl, agencyLogoUrl });
+
+  // Safely access data with defensive checks
+  const safeReportData = reportData ?? {};
+  const studyOverview = safeReportData.study_overview ?? {};
+  const questionAnalysis = Array.isArray(safeReportData.question_analysis)
+    ? safeReportData.question_analysis.filter(q => q && typeof q === 'object' && q.id)
+    : [];
+  const rawResponses = Array.isArray(safeReportData.raw_responses)
+    ? safeReportData.raw_responses.filter(r => r && typeof r === 'object')
+    : [];
   const validSections = Array.isArray(sections) ? sections : [];
 
   // Build ALL pages upfront
@@ -339,21 +353,24 @@ const ReportPdf = ({
   // Question Analysis
   if (validSections.includes("question_analysis") && questionAnalysis.length > 0) {
     const questionBlocks = [];
-    
+
     for (let qIdx = 0; qIdx < questionAnalysis.length; qIdx++) {
       const q = questionAnalysis[qIdx];
-      
-      if (!q || typeof q !== 'object' || !q.id) continue;
-      
+
+      if (!q || typeof q !== 'object' || !q.id) {
+        console.warn('Invalid question data at index:', qIdx, q);
+        continue;
+      }
+
       const blockContent = [];
-      
+
       // Question header
       blockContent.push(
         <Text key={`q-header-${qIdx}`} style={styles.h2}>
           {formatResponseText(q.question_text)}
         </Text>
       );
-      
+
       blockContent.push(
         <Text key={`q-meta-${qIdx}`} style={styles.text}>
           Type: {formatQuestionType(q.question_type)} | Responses: {q.responses_count || 0}
@@ -376,7 +393,7 @@ const ReportPdf = ({
             );
           }
         }
-        
+
         if (q.answer_data.length > 0 && q.chart_data) {
           blockContent.push(
             <Text key={`chart-${qIdx}`} style={styles.chartNote}>
@@ -399,7 +416,7 @@ const ReportPdf = ({
             );
           }
         }
-        
+
         if (q.individual_responses.length > 20) {
           blockContent.push(
             <Text key={`more-${qIdx}`} style={styles.chartNote}>
@@ -439,11 +456,14 @@ const ReportPdf = ({
   if (validSections.includes("raw_responses")) {
     for (let idx = 0; idx < rawResponses.length; idx++) {
       const response = rawResponses[idx];
-      
-      if (!response || typeof response !== 'object') continue;
-      
+
+      if (!response || typeof response !== 'object') {
+        console.warn('Invalid raw response at index:', idx, response);
+        continue;
+      }
+
       const responseContent = [];
-      
+
       responseContent.push(
         <Text key={`title-${idx}`} style={styles.h1}>
           Raw Response {idx + 1} of {rawResponses.length}
