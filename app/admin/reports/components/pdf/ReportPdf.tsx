@@ -302,7 +302,7 @@ const ReportPdf = ({
                 {/* Quantitative Data */}
                 {q.answer_data && q.answer_data.length > 0 && (
                   <>
-                    {q.answer_data.map((a, index) => (
+                    {q.answer_data.filter(Boolean).map((a, index) => (
                       <View key={index} style={styles.answerRow}>
                         <Text>{formatResponseText(a.answer)}</Text>
                         <Text>
@@ -321,7 +321,7 @@ const ReportPdf = ({
                 {/* Qualitative Responses */}
                 {q.individual_responses && q.individual_responses.length > 0 && (
                   <>
-                    {q.individual_responses.slice(0, 20).map((r, index) => (
+                    {q.individual_responses.filter(Boolean).slice(0, 20).map((r, index) => (
                       <Text key={index} style={styles.text}>
                         - {formatResponseText(r.answer)}
                       </Text>
@@ -342,7 +342,7 @@ const ReportPdf = ({
     {/* Raw Responses - New Pages */}
     {reportData.raw_responses &&
       sections.includes("raw_responses") &&
-      reportData.raw_responses.map((response, idx) => (
+      reportData.raw_responses.filter(Boolean).map((response, idx) => (
         <Page key={`response-${idx}`} style={styles.page}>
           {/* Company Logo - Header */}
           {companyLogoUrl && (
