@@ -239,20 +239,19 @@ const ReportPdf = ({
   const studyOverview = reportData?.study_overview
 
   // Defensively create a sanitized study_overview object to prevent crashes
-  // from missing properties, which can happen with third-party renderers.
+  // from missing or malformed properties, which can happen with third-party renderers.
   const sanitizedStudyOverview = {
-    project_name: "",
-    background: "",
-    objectives: "",
-    methodology: "",
-    total_responses: 0,
-    company_name: "",
-    total_questions: 0,
-    completed_responses: 0,
-    completion_rate: 0,
-    status: "",
-    ...(studyOverview || {}), // Merge the actual data, ensuring it's never null
-  }
+    project_name: studyOverview?.project_name ?? "",
+    background: studyOverview?.background ?? "",
+    objectives: studyOverview?.objectives ?? "",
+    methodology: studyOverview?.methodology ?? "",
+    total_responses: Number(studyOverview?.total_responses ?? 0),
+    company_name: studyOverview?.company_name ?? "",
+    total_questions: Number(studyOverview?.total_questions ?? 0),
+    completed_responses: Number(studyOverview?.completed_responses ?? 0),
+    completion_rate: Number(studyOverview?.completion_rate ?? 0),
+    status: studyOverview?.status ?? "",
+  };
 
   return (
     <Document>
@@ -328,12 +327,12 @@ const ReportPdf = ({
           <View style={styles.section}>
             <Text style={styles.h1}>Question Analysis</Text>
             {reportData.question_analysis.filter(Boolean).map((q, qIndex) => {
-              // Fully null-safe sanitization to prevent crashes from null properties
+              // Fully null-safe sanitization with numeric type enforcement
               const sanitizedQuestion = {
                 id: q?.id ?? qIndex,
                 question_text: q?.question_text ?? 'Question text not available',
                 question_type: q?.question_type ?? 'Unknown',
-                responses_count: q?.responses_count ?? 0,
+                responses_count: Number(q?.responses_count ?? 0),
                 answer_data: q?.answer_data ?? [],
                 individual_responses: q?.individual_responses ?? [],
                 chart_data: q?.chart_data,
@@ -356,8 +355,8 @@ const ReportPdf = ({
                         {sanitizedQuestion.answer_data.filter(Boolean).map((a, index) => {
                           const sanitizedAnswer = {
                             answer: a?.answer ?? '',
-                            count: a?.count ?? 0,
-                            percentage: a?.percentage ?? 0,
+                            count: Number(a?.count ?? 0),
+                            percentage: Number(a?.percentage ?? 0),
                           };
                           return (
                             <View key={index} style={styles.answerRow}>
