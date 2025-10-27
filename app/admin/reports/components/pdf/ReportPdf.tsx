@@ -18,7 +18,7 @@ interface QuestionAnalysisData {
     percentage?: number
   }[] | null
   individual_responses: {
-    answer: string
+    answer: string | string[]
   }[] | null
   chart_data?: {
     type: 'bar' | 'pie' | 'line'
@@ -163,21 +163,54 @@ const styles = StyleSheet.create({
   }
 })
 
-// Helper function to safely format response text
-const formatResponseText = (text: string | null | undefined): string => {
-  if (!text || typeof text !== 'string') return "N/A"
-  try {
-    const decoded = he.decode(text);
-    return decoded.trim() || "N/A";
-  } catch (error) {
-    console.error("Error formatting response text:", error);
-    return "N/A";
+// Helper function to safely format response text (handles strings, arrays, objects)
+const formatResponseText = (text: any): string => {
+  if (text === null || text === undefined) return "N/A";
+  
+  // Handle arrays (for multiple choice questions)
+  if (Array.isArray(text)) {
+    return text
+      .filter(item => item !== null && item !== undefined)
+      .map(item => {
+        if (typeof item === 'string') {
+          try {
+            return he.decode(item).trim();
+          } catch {
+            return String(item).trim();
+          }
+        }
+        return String(item);
+      })
+      .filter(item => item)
+      .join(", ") || "N/A";
   }
+  
+  // Handle strings
+  if (typeof text === 'string') {
+    try {
+      const decoded = he.decode(text);
+      return decoded.trim() || "N/A";
+    } catch (error) {
+      console.error("Error formatting response text:", error);
+      return text.trim() || "N/A";
+    }
+  }
+  
+  // Handle objects
+  if (typeof text === 'object') {
+    try {
+      return JSON.stringify(text);
+    } catch {
+      return "N/A";
+    }
+  }
+  
+  // Handle everything else
+  return String(text).trim() || "N/A";
 }
 
 // Helper function to safely format question type
 const formatQuestionType = (type: string | null | undefined): string => {
-  // Check if type exists and is a string BEFORE calling any string methods
   if (!type || typeof type !== 'string') return "Unknown";
   try {
     return type.replace(/_/g, " ");
@@ -356,7 +389,7 @@ const ReportPdf = ({
                       </>
                     )}
                     
-                    {/* Qualitative Responses */}
+                    {/* Qualitative/Individual Responses */}
                     {Array.isArray(q.individual_responses) && q.individual_responses.length > 0 && (
                       <>
                         {q.individual_responses
@@ -420,11 +453,7 @@ const ReportPdf = ({
                   <View key={entryIdx} style={styles.section}>
                     <Text style={styles.label}>{formatResponseText(key)}:</Text>
                     <Text style={styles.text}>
-                      {value === null || value === undefined
-                        ? "N/A"
-                        : typeof value === 'object' 
-                          ? JSON.stringify(value, null, 2) 
-                          : formatResponseText(String(value))}
+                      {formatResponseText(value)}
                     </Text>
                   </View>
                 ))}
