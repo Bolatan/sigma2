@@ -318,18 +318,17 @@ const ReportPdf = ({
         sections.includes("question_analysis") && (
           <View style={styles.section}>
             <Text style={styles.h1}>Question Analysis</Text>
-            {reportData.question_analysis.filter(Boolean).map((q) => {
-              // Sanitize the entire question object to prevent crashes
+            {reportData.question_analysis.filter(Boolean).map((q, qIndex) => {
+              // Fully null-safe sanitization to prevent crashes from null properties
               const sanitizedQuestion = {
-                id: '',
-                question_text: 'Question text not available',
-                question_type: 'Unknown',
-                responses_count: 0,
-                answer_data: [],
-                individual_responses: [],
-                chart_data: undefined,
-                ...(q || {}),
-              }
+                id: q?.id ?? qIndex,
+                question_text: q?.question_text ?? 'Question text not available',
+                question_type: q?.question_type ?? 'Unknown',
+                responses_count: q?.responses_count ?? 0,
+                answer_data: q?.answer_data ?? [],
+                individual_responses: q?.individual_responses ?? [],
+                chart_data: q?.chart_data,
+              };
 
               return (
                 <View key={sanitizedQuestion.id} style={styles.questionBlock}>
@@ -345,7 +344,11 @@ const ReportPdf = ({
                   {sanitizedQuestion.answer_data && sanitizedQuestion.answer_data.length > 0 && (
                     <>
                       {sanitizedQuestion.answer_data.filter(Boolean).map((a, index) => {
-                        const sanitizedAnswer = { answer: '', count: 0, percentage: 0, ...(a || {}) };
+                        const sanitizedAnswer = {
+                          answer: a?.answer ?? '',
+                          count: a?.count ?? 0,
+                          percentage: a?.percentage ?? 0,
+                        };
                         return (
                           <View key={index} style={styles.answerRow}>
                             <Text>{formatResponseText(sanitizedAnswer.answer)}</Text>
@@ -367,7 +370,7 @@ const ReportPdf = ({
                   {sanitizedQuestion.individual_responses && sanitizedQuestion.individual_responses.length > 0 && (
                     <>
                       {sanitizedQuestion.individual_responses.filter(Boolean).slice(0, 20).map((r, index) => {
-                        const sanitizedResponse = { answer: '', ...(r || {}) };
+                        const sanitizedResponse = { answer: r?.answer ?? '' };
                         return (
                           <Text key={index} style={styles.text}>
                             - {formatResponseText(sanitizedResponse.answer)}
