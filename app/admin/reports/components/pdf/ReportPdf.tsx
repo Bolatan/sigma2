@@ -211,6 +211,12 @@ const safeHtmlToText = (html: string | null | undefined): string => {
   }
 }
 
+// Helper to strip query strings from URLs for @react-pdf/renderer compatibility
+const stripQueryString = (url: string | undefined): string | undefined => {
+  if (!url) return undefined;
+  return url.split('?')[0];
+};
+
 const ReportPdf = ({
   reportData = {},
   sections = [],
@@ -226,6 +232,9 @@ const ReportPdf = ({
   companyLogoUrl?: string
   agencyLogoUrl?: string
 }) => {
+  const finalCompanyLogoUrl = stripQueryString(companyLogoUrl);
+  const finalAgencyLogoUrl = stripQueryString(agencyLogoUrl);
+
   // Null-safe access to study_overview
   const studyOverview = reportData?.study_overview
 
@@ -249,16 +258,16 @@ const ReportPdf = ({
     <Document>
       <Page style={styles.page}>
         {/* Company Logo - Header */}
-        {companyLogoUrl && (
+        {finalCompanyLogoUrl && (
           <View style={styles.logoContainer} fixed>
-            <Image src={companyLogoUrl} style={styles.companyLogo} />
+            <Image src={finalCompanyLogoUrl} style={styles.companyLogo} />
           </View>
         )}
 
         {/* Agency Logo - Footer */}
-        {agencyLogoUrl && (
+        {finalAgencyLogoUrl && (
           <View style={styles.footerLogoContainer} fixed>
-            <Image src={agencyLogoUrl} style={styles.agencyLogo} />
+            <Image src={finalAgencyLogoUrl} style={styles.agencyLogo} />
           </View>
         )}
 
@@ -330,62 +339,74 @@ const ReportPdf = ({
                 chart_data: q?.chart_data,
               };
 
-              return (
-                <View key={sanitizedQuestion.id} style={styles.questionBlock}>
-                  <Text style={styles.h2}>
-                    {formatResponseText(sanitizedQuestion.question_text)}
-                  </Text>
-                  <Text style={styles.text}>
-                    Type: {formatQuestionType(sanitizedQuestion.question_type)} | Responses:{" "}
-                    {sanitizedQuestion.responses_count}
-                  </Text>
+              try {
+                return (
+                  <View key={sanitizedQuestion.id} style={styles.questionBlock}>
+                    <Text style={styles.h2}>
+                      {formatResponseText(sanitizedQuestion.question_text)}
+                    </Text>
+                    <Text style={styles.text}>
+                      Type: {formatQuestionType(sanitizedQuestion.question_type)} | Responses:{" "}
+                      {sanitizedQuestion.responses_count}
+                    </Text>
 
-                  {/* Quantitative Data */}
-                  {sanitizedQuestion.answer_data && sanitizedQuestion.answer_data.length > 0 && (
-                    <>
-                      {sanitizedQuestion.answer_data.filter(Boolean).map((a, index) => {
-                        const sanitizedAnswer = {
-                          answer: a?.answer ?? '',
-                          count: a?.count ?? 0,
-                          percentage: a?.percentage ?? 0,
-                        };
-                        return (
-                          <View key={index} style={styles.answerRow}>
-                            <Text>{formatResponseText(sanitizedAnswer.answer)}</Text>
-                            <Text>
-                              {sanitizedAnswer.count} ({sanitizedAnswer.percentage.toFixed(1)}%)
-                            </Text>
-                          </View>
-                        );
-                      })}
-                      {sanitizedQuestion.chart_data && (
-                        <Text style={styles.chartNote}>
-                          Note: Visual chart available in PPTX format
-                        </Text>
-                      )}
-                    </>
-                  )}
-
-                  {/* Qualitative Responses */}
-                  {sanitizedQuestion.individual_responses && sanitizedQuestion.individual_responses.length > 0 && (
-                    <>
-                      {sanitizedQuestion.individual_responses.filter(Boolean).slice(0, 20).map((r, index) => {
-                        const sanitizedResponse = { answer: r?.answer ?? '' };
-                        return (
-                          <Text key={index} style={styles.text}>
-                            - {formatResponseText(sanitizedResponse.answer)}
+                    {/* Quantitative Data */}
+                    {sanitizedQuestion.answer_data && sanitizedQuestion.answer_data.length > 0 && (
+                      <>
+                        {sanitizedQuestion.answer_data.filter(Boolean).map((a, index) => {
+                          const sanitizedAnswer = {
+                            answer: a?.answer ?? '',
+                            count: a?.count ?? 0,
+                            percentage: a?.percentage ?? 0,
+                          };
+                          return (
+                            <View key={index} style={styles.answerRow}>
+                              <Text>{formatResponseText(sanitizedAnswer.answer)}</Text>
+                              <Text>
+                                {sanitizedAnswer.count} ({sanitizedAnswer.percentage.toFixed(1)}%)
+                              </Text>
+                            </View>
+                          );
+                        })}
+                        {sanitizedQuestion.chart_data && (
+                          <Text style={styles.chartNote}>
+                            Note: Visual chart available in PPTX format
                           </Text>
-                        );
-                      })}
-                      {sanitizedQuestion.individual_responses.length > 20 && (
-                        <Text style={styles.chartNote}>
-                          ... and {sanitizedQuestion.individual_responses.length - 20} more responses
-                        </Text>
-                      )}
-                    </>
-                  )}
-                </View>
-              );
+                        )}
+                      </>
+                    )}
+
+                    {/* Qualitative Responses */}
+                    {sanitizedQuestion.individual_responses && sanitizedQuestion.individual_responses.length > 0 && (
+                      <>
+                        {sanitizedQuestion.individual_responses.filter(Boolean).slice(0, 20).map((r, index) => {
+                          const sanitizedResponse = { answer: r?.answer ?? '' };
+                          return (
+                            <Text key={index} style={styles.text}>
+                              - {formatResponseText(sanitizedResponse.answer)}
+                            </Text>
+                          );
+                        })}
+                        {sanitizedQuestion.individual_responses.length > 20 && (
+                          <Text style={styles.chartNote}>
+                            ... and {sanitizedQuestion.individual_responses.length - 20} more responses
+                          </Text>
+                        )}
+                      </>
+                    )}
+                  </View>
+                );
+              } catch (error) {
+                console.error(`Failed to render question ${q?.id}:`, error);
+                return (
+                  <View key={`error-${qIndex}`} style={styles.questionBlock}>
+                    <Text style={styles.h2}>Data Error</Text>
+                    <Text style={styles.text}>
+                      This question could not be displayed due to a data processing error.
+                    </Text>
+                  </View>
+                );
+              }
             })}
           </View>
         )}
