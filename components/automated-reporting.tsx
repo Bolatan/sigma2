@@ -99,8 +99,14 @@ export function AutomatedReporting() {
       const recurringSchedules = ["daily", "weekly", "monthly", "quarterly"]
       const filteredReports = reportsData?.filter(report => {
         if (!report.schedule) return false
+
         const scheduleValue = String(report.schedule).trim().toLowerCase()
-        return recurringSchedules.includes(scheduleValue)
+        const isRecurring = recurringSchedules.includes(scheduleValue)
+        const isNotOnDemand = !scheduleValue.includes("demand")
+
+        console.log(`Report: ${report.title}, Schedule: "${scheduleValue}", Include: ${isRecurring && isNotOnDemand}`)
+
+        return isRecurring && isNotOnDemand
       }) || []
 
       console.log("\n=== FILTERED REPORTS (TO DISPLAY) ===")

@@ -7,13 +7,19 @@ import he from 'he';
 // #region --- TYPE DEFINITIONS ---
 
 interface QuestionAnalysisData {
-  id: string;
-  question_text: string;
-  question_type: string;
-  order_index: number;
-  responses_count: number;
-  answer_data: { answer: string; count?: number; percentage?: number }[] | null;
-  individual_responses: { answer: string | string[] }[] | null;
+  id: string
+  question_text: string
+  question_type: string
+  order_index: number
+  responses_count: number
+  answer_data: {
+    answer: string
+    count?: number
+    percentage?: number
+  }[] | null
+  individual_responses: {
+    answer: string
+  }[] | null
   chart_data?: {
     type: 'bar' | 'pie' | 'line';
     labels: string[];
@@ -216,31 +222,24 @@ const formatResponseText = (text: any): string => {
 };
 
 // Helper function to safely format question type
-const formatQuestionType = (type: any): string => {
-  console.log('formatQuestionType input:', { type, typeOf: typeof type }); // Debug log
-  if (typeof type !== 'string' || type === null || type === undefined) {
-    console.warn('Invalid question_type:', { type, typeOf: typeof type });
-    return "Unknown";
-  }
+const formatQuestionType = (type: string | null | undefined): string => {
+  if (!type) return "Unknown";
   try {
-    return type.replace(/_/g, " ");
+    return String(type).replace(/_/g, " ");
   } catch (error) {
-    console.error('Error in formatQuestionType:', error, 'Type:', type);
+    console.error("Error formatting question type:", error);
     return "Unknown";
   }
 };
 
 // Helper function to safely convert HTML to text
 const safeHtmlToText = (html: string | null | undefined): string => {
-  console.log('safeHtmlToText input:', { html, type: typeof html }); // Debug log
-  if (!html || typeof html !== 'string') return "N/A";
+  if (!html) return "N/A";
   try {
-    const converted = htmlToText(html);
-    const trimmed = converted.trim();
-    return trimmed || "N/A";
+    return htmlToText(String(html)) || "N/A";
   } catch (error) {
-    console.error('Error in safeHtmlToText:', error, 'Input:', html);
-    return "N/A";
+    console.error("Error converting HTML to text:", error);
+    return String(html) || "N/A";
   }
 };
 
@@ -272,289 +271,226 @@ class PdfErrorBoundary extends React.Component<{ children: React.ReactNode }, { 
 const ReportPdf = ({
   reportData = {},
   sections = [],
-  editableContent = {},
-  reportTitle = "Report",
+  editableContent,
+  reportTitle,
   companyLogoUrl,
   agencyLogoUrl,
 }: {
-  reportData?: ReportData;
-  sections?: string[];
-  editableContent?: EditableContent;
-  reportTitle?: string;
-  companyLogoUrl?: string;
-  agencyLogoUrl?: string;
+  reportData?: ReportData
+  sections?: string[]
+  editableContent: EditableContent
+  reportTitle: string
+  companyLogoUrl?: string
+  agencyLogoUrl?: string
 }) => {
-  // Log props for debugging
-  console.log('ReportPdf props:', JSON.stringify({ reportData, sections, editableContent, reportTitle, companyLogoUrl, agencyLogoUrl }, null, 2));
+  // Null-safe access to study_overview
+  const studyOverview = reportData?.study_overview
 
-  // Safely access data with defensive checks
-  const safeReportData = reportData ?? {};
-  const studyOverview = safeReportData.study_overview ?? {};
-  const questionAnalysis = Array.isArray(safeReportData.question_analysis)
-    ? safeReportData.question_analysis.filter(q => {
-        if (!q || typeof q !== 'object' || !q.id) {
-          console.warn('Invalid question data:', q);
-          return false;
-        }
-        return true;
-      })
-    : [];
-  const rawResponses = Array.isArray(safeReportData.raw_responses)
-    ? safeReportData.raw_responses.filter(r => {
-        if (!r || typeof r !== 'object') {
-          console.warn('Invalid raw response:', r);
-          return false;
-        }
-        return true;
-      })
-    : [];
-  const validSections = Array.isArray(sections) ? sections : [];
-
-  console.log('Processed data:', { studyOverview, questionAnalysis, rawResponses, validSections }); // Debug log
-
-  // Build ALL pages upfront
-  const allPages = [];
-
-  // === MAIN PAGE ===
-  const mainPageContent = [];
-
-  // Logos
-  const companyLogo = companyLogoUrl && typeof companyLogoUrl === 'string' && companyLogoUrl.length > 0 ? (
-    <View style={styles.logoContainer} fixed>
-      <Image src={companyLogoUrl} style={styles.companyLogo} />
-    </View>
-  ) : null;
-
-  const agencyLogo = agencyLogoUrl && typeof agencyLogoUrl === 'string' && agencyLogoUrl.length > 0 ? (
-    <View style={styles.footerLogoContainer} fixed>
-      <Image src={agencyLogoUrl} style={styles.agencyLogo} />
-    </View>
-  ) : null;
-
-  // Header
-  mainPageContent.push(
-    <Text key="header" style={styles.header}>{reportTitle || 'Report'}</Text>
-  );
-
-  // Study Overview
-  if (studyOverview && validSections.includes('study_overview')) {
-    mainPageContent.push(
-      <View key="study-overview" style={styles.section}>
-        <Text style={styles.h1}>Study Overview</Text>
-        <View style={styles.row}>
-          <Text>
-            <Text style={styles.label}>Project Name: </Text>
-            {studyOverview.project_name || 'N/A'}
-          </Text>
-          <Text>
-            <Text style={styles.label}>Company: </Text>
-            {studyOverview.company_name || 'N/A'}
-          </Text>
-        </View>
-        <View style={styles.row}>
-          <Text>
-            <Text style={styles.label}>Responses: </Text>
-            {studyOverview.completed_responses || 0} / {studyOverview.total_responses || 0}
-          </Text>
-          <Text>
-            <Text style={styles.label}>Completion: </Text>
-            {typeof studyOverview.completion_rate === 'number' ? studyOverview.completion_rate.toFixed(2) : '0.00'}%
-          </Text>
-        </View>
-      </View>
-    );
-  }
-
-  // Executive Summary
-  if (validSections.includes("executive_summary") && editableContent.executive_summary && typeof editableContent.executive_summary === 'string') {
-    mainPageContent.push(
-      <View key="exec-summary" style={styles.section}>
-        <Text style={styles.h1}>Executive Summary</Text>
-        <Text style={styles.text}>
-          {safeHtmlToText(editableContent.executive_summary)}
-        </Text>
-      </View>
-    );
-  }
-
-  // Recommendations
-  if (validSections.includes("recommendations") && editableContent.recommendations && typeof editableContent.recommendations === 'string') {
-    mainPageContent.push(
-      <View key="recommendations" style={styles.section}>
-        <Text style={styles.h1}>Recommendations</Text>
-        <Text style={styles.text}>
-          {safeHtmlToText(editableContent.recommendations)}
-        </Text>
-      </View>
-    );
-  }
-
-  // Question Analysis
-  if (validSections.includes("question_analysis") && questionAnalysis.length > 0) {
-    const questionBlocks = [];
-
-    for (let qIdx = 0; qIdx < questionAnalysis.length; qIdx++) {
-      const q = questionAnalysis[qIdx];
-
-      if (!q || typeof q !== 'object' || !q.id) {
-        console.warn('Skipping invalid question data at index:', qIdx, q);
-        continue;
-      }
-
-      console.log('Processing question:', q.id, q.question_text); // Debug log
-
-      const blockContent = [];
-
-      // Question header
-      blockContent.push(
-        <Text key={`q-header-${qIdx}`} style={styles.h2}>
-          {formatResponseText(q.question_text)}
-        </Text>
-      );
-
-      blockContent.push(
-        <Text key={`q-meta-${qIdx}`} style={styles.text}>
-          Type: {formatQuestionType(q.question_type)} | Responses: {q.responses_count || 0}
-        </Text>
-      );
-
-      // Answer data
-      if (Array.isArray(q.answer_data)) {
-        for (let aIdx = 0; aIdx < q.answer_data.length; aIdx++) {
-          const a = q.answer_data[aIdx];
-          if (a && typeof a === 'object' && (a.answer !== null && a.answer !== undefined)) {
-            blockContent.push(
-              <View key={`a-${qIdx}-${aIdx}`} style={styles.answerRow}>
-                <Text>{formatResponseText(a.answer)}</Text>
-                <Text>
-                  {typeof a.count === 'number' ? a.count : 0} (
-                  {typeof a.percentage === 'number' ? a.percentage.toFixed(1) : '0.0'}%)
-                </Text>
-              </View>
-            );
-          }
-        }
-
-        if (q.answer_data.length > 0 && q.chart_data) {
-          blockContent.push(
-            <Text key={`chart-${qIdx}`} style={styles.chartNote}>
-              Note: Visual chart available in PPTX format
-            </Text>
-          );
-        }
-      }
-
-      // Individual responses
-      if (Array.isArray(q.individual_responses)) {
-        const limit = Math.min(20, q.individual_responses.length);
-        for (let rIdx = 0; rIdx < limit; rIdx++) {
-          const r = q.individual_responses[rIdx];
-          if (r && typeof r === 'object' && (r.answer !== null && r.answer !== undefined)) {
-            blockContent.push(
-              <Text key={`r-${qIdx}-${rIdx}`} style={styles.text}>
-                - {formatResponseText(r.answer)}
-              </Text>
-            );
-          }
-        }
-
-        if (q.individual_responses.length > 20) {
-          blockContent.push(
-            <Text key={`more-${qIdx}`} style={styles.chartNote}>
-              ... and {q.individual_responses.length - 20} more responses
-            </Text>
-          );
-        }
-      }
-
-      questionBlocks.push(
-        <View key={`q-block-${q.id}`} style={styles.questionBlock}>
-          {blockContent}
-        </View>
-      );
-    }
-
-    if (questionBlocks.length > 0) {
-      mainPageContent.push(
-        <View key="question-analysis" style={styles.section}>
-          <Text style={styles.h1}>Question Analysis</Text>
-          {questionBlocks}
-        </View>
-      );
-    }
-  }
-
-  // Add main page
-  allPages.push(
-    <Page key="main-page" style={styles.page}>
-      {companyLogo}
-      {agencyLogo}
-      {mainPageContent}
-    </Page>
-  );
-
-  // === RAW RESPONSE PAGES ===
-  if (validSections.includes("raw_responses")) {
-    for (let idx = 0; idx < rawResponses.length; idx++) {
-      const response = rawResponses[idx];
-
-      if (!response || typeof response !== 'object') {
-        console.warn('Skipping invalid raw response at index:', idx, response);
-        continue;
-      }
-
-      console.log('Processing raw response:', response.respondent_id); // Debug log
-
-      const responseContent = [];
-
-      responseContent.push(
-        <Text key={`title-${idx}`} style={styles.h1}>
-          Raw Response {idx + 1} of {rawResponses.length}
-        </Text>
-      );
-
-      responseContent.push(
-        <View key={`block-${idx}`} style={styles.responseBlock}>
-          <Text style={styles.responseHeader}>
-            Respondent: {formatResponseText(response.respondent_id)}
-          </Text>
-          <Text style={styles.responseText}>
-            Submitted: {formatResponseText(response.submitted_at)}
-          </Text>
-        </View>
-      );
-
-      responseContent.push(
-        <Text key={`resp-header-${idx}`} style={styles.h2}>Responses:</Text>
-      );
-
-      if (response.responses && typeof response.responses === 'object') {
-        const entries = Object.entries(response.responses);
-        for (let eIdx = 0; eIdx < entries.length; eIdx++) {
-          const [key, value] = entries[eIdx];
-          responseContent.push(
-            <View key={`entry-${idx}-${eIdx}`} style={styles.section}>
-              <Text style={styles.label}>{formatResponseText(key)}:</Text>
-              <Text style={styles.text}>{formatResponseText(value)}</Text>
-            </View>
-          );
-        }
-      }
-
-      allPages.push(
-        <Page key={`raw-page-${idx}`} style={styles.page}>
-          {companyLogo}
-          {agencyLogo}
-          {responseContent}
-        </Page>
-      );
-    }
+  // Defensively create a sanitized study_overview object to prevent crashes
+  // from missing properties, which can happen with third-party renderers.
+  const sanitizedStudyOverview = {
+    project_name: "",
+    background: "",
+    objectives: "",
+    methodology: "",
+    total_responses: 0,
+    company_name: "",
+    total_questions: 0,
+    completed_responses: 0,
+    completion_rate: 0,
+    status: "",
+    ...(studyOverview || {}), // Merge the actual data, ensuring it's never null
   }
 
   return (
-    <PdfErrorBoundary>
-      <Document>{allPages}</Document>
-    </PdfErrorBoundary>
+    <Document>
+      <Page style={styles.page}>
+        {/* Company Logo - Header */}
+        {companyLogoUrl && (
+          <View style={styles.logoContainer} fixed>
+            <Image src={companyLogoUrl} style={styles.companyLogo} />
+          </View>
+        )}
+
+        {/* Agency Logo - Footer */}
+        {agencyLogoUrl && (
+          <View style={styles.footerLogoContainer} fixed>
+            <Image src={agencyLogoUrl} style={styles.agencyLogo} />
+          </View>
+        )}
+
+        <Text style={styles.header}>{reportTitle || 'Report'}</Text>
+
+        {/* Study Overview */}
+        {studyOverview && sections.includes('study_overview') && (
+          <View style={styles.section}>
+            <Text style={styles.h1}>Study Overview</Text>
+            <View style={styles.row}>
+              <Text>
+                <Text style={styles.label}>Project Name: </Text>
+                {sanitizedStudyOverview.project_name}
+              </Text>
+              <Text>
+                <Text style={styles.label}>Company: </Text>
+                {sanitizedStudyOverview.company_name}
+              </Text>
+            </View>
+            <View style={styles.row}>
+              <Text>
+                <Text style={styles.label}>Responses: </Text>
+                {sanitizedStudyOverview.completed_responses} / {sanitizedStudyOverview.total_responses}
+              </Text>
+              <Text>
+                <Text style={styles.label}>Completion: </Text>
+                {sanitizedStudyOverview.completion_rate.toFixed(2)}%
+              </Text>
+            </View>
+          </View>
+        )}
+
+      {/* Executive Summary */}
+      {sections.includes("executive_summary") &&
+        editableContent.executive_summary && (
+          <View style={styles.section}>
+            <Text style={styles.h1}>Executive Summary</Text>
+            <Text style={styles.text}>
+              {safeHtmlToText(editableContent.executive_summary)}
+            </Text>
+          </View>
+        )}
+
+      {/* Recommendations */}
+      {sections.includes("recommendations") &&
+        editableContent.recommendations && (
+          <View style={styles.section}>
+            <Text style={styles.h1}>Recommendations</Text>
+            <Text style={styles.text}>
+              {safeHtmlToText(editableContent.recommendations)}
+            </Text>
+          </View>
+        )}
+
+      {/* Question Analysis */}
+      {reportData.question_analysis &&
+        sections.includes("question_analysis") && (
+          <View style={styles.section}>
+            <Text style={styles.h1}>Question Analysis</Text>
+            {reportData.question_analysis.filter(Boolean).map((q) => {
+              // Sanitize the entire question object to prevent crashes
+              const sanitizedQuestion = {
+                id: '',
+                question_text: 'Question text not available',
+                question_type: 'Unknown',
+                responses_count: 0,
+                answer_data: [],
+                individual_responses: [],
+                chart_data: undefined,
+                ...(q || {}),
+              }
+
+              return (
+                <View key={sanitizedQuestion.id} style={styles.questionBlock}>
+                  <Text style={styles.h2}>
+                    {formatResponseText(sanitizedQuestion.question_text)}
+                  </Text>
+                  <Text style={styles.text}>
+                    Type: {formatQuestionType(sanitizedQuestion.question_type)} | Responses:{" "}
+                    {sanitizedQuestion.responses_count}
+                  </Text>
+
+                  {/* Quantitative Data */}
+                  {sanitizedQuestion.answer_data && sanitizedQuestion.answer_data.length > 0 && (
+                    <>
+                      {sanitizedQuestion.answer_data.filter(Boolean).map((a, index) => {
+                        const sanitizedAnswer = { answer: '', count: 0, percentage: 0, ...(a || {}) };
+                        return (
+                          <View key={index} style={styles.answerRow}>
+                            <Text>{formatResponseText(sanitizedAnswer.answer)}</Text>
+                            <Text>
+                              {sanitizedAnswer.count} ({sanitizedAnswer.percentage.toFixed(1)}%)
+                            </Text>
+                          </View>
+                        );
+                      })}
+                      {sanitizedQuestion.chart_data && (
+                        <Text style={styles.chartNote}>
+                          Note: Visual chart available in PPTX format
+                        </Text>
+                      )}
+                    </>
+                  )}
+
+                  {/* Qualitative Responses */}
+                  {sanitizedQuestion.individual_responses && sanitizedQuestion.individual_responses.length > 0 && (
+                    <>
+                      {sanitizedQuestion.individual_responses.filter(Boolean).slice(0, 20).map((r, index) => {
+                        const sanitizedResponse = { answer: '', ...(r || {}) };
+                        return (
+                          <Text key={index} style={styles.text}>
+                            - {formatResponseText(sanitizedResponse.answer)}
+                          </Text>
+                        );
+                      })}
+                      {sanitizedQuestion.individual_responses.length > 20 && (
+                        <Text style={styles.chartNote}>
+                          ... and {sanitizedQuestion.individual_responses.length - 20} more responses
+                        </Text>
+                      )}
+                    </>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        )}
+    </Page>
+
+    {/* Raw Responses - New Pages */}
+    {reportData.raw_responses &&
+      sections.includes("raw_responses") &&
+      reportData.raw_responses.filter(Boolean).map((response, idx) => (
+        <Page key={`response-${idx}`} style={styles.page}>
+          {/* Company Logo - Header */}
+          {companyLogoUrl && (
+            <View style={styles.logoContainer} fixed>
+              <Image src={companyLogoUrl} style={styles.companyLogo} />
+            </View>
+          )}
+
+          {/* Agency Logo - Footer */}
+          {agencyLogoUrl && (
+            <View style={styles.footerLogoContainer} fixed>
+              <Image src={agencyLogoUrl} style={styles.agencyLogo} />
+            </View>
+          )}
+
+          <Text style={styles.h1}>
+            Raw Response {idx + 1} of {reportData.raw_responses?.length ?? 0}
+          </Text>
+
+          <View style={styles.responseBlock}>
+            <Text style={styles.responseHeader}>
+              Respondent: {response.respondent_id || "Unknown"}
+            </Text>
+            <Text style={styles.responseText}>
+              Submitted: {response.submitted_at || "N/A"}
+            </Text>
+          </View>
+
+          <Text style={styles.h2}>Responses:</Text>
+          {Object.entries(response.responses || {}).map(([key, value], entryIdx) => (
+            <View key={entryIdx} style={styles.section}>
+              <Text style={styles.label}>{formatResponseText(key)}:</Text>
+              <Text style={styles.text}>
+                {typeof value === 'object'
+                  ? JSON.stringify(value, null, 2)
+                  : formatResponseText(String(value))}
+              </Text>
+            </View>
+          ))}
+        </Page>
+      ))}
+  </Document>
   );
 };
 

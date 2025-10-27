@@ -167,11 +167,7 @@ export function SurveyResults({ survey }: SurveyResultsProps) {
                 </DropdownMenuContent>
               </DropdownMenu>
 
-              <button
-                onClick={() => setIsShareDialogOpen(true)}
-                className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 h-9 px-4 py-2"
-                style={{ opacity: 1, pointerEvents: 'auto' }}
-              >
+              <Button variant="outline" onClick={() => setIsShareDialogOpen(true)} disabled={!survey.team_id}>
                 <Share2 className="w-4 h-4 mr-2" />
                 Share Report
               </button>
