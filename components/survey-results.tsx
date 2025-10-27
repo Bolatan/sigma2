@@ -170,7 +170,7 @@ export function SurveyResults({ survey }: SurveyResultsProps) {
               <Button variant="outline" onClick={() => setIsShareDialogOpen(true)} disabled={!survey.team_id}>
                 <Share2 className="w-4 h-4 mr-2" />
                 Share Report
-              </Button>
+              </button>
             </div>
           </div>
         </div>

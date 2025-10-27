@@ -5,6 +5,9 @@ import { logUserAction } from "@/lib/server/audit-log"
 import { sectionTitleMap } from "@/lib/utils"
 import * as XLSX from "xlsx"
 import pptxgen from "pptxgenjs"
+import React from "react"
+import { renderToStream } from "@react-pdf/renderer"
+import { ReportPdf } from "@/components/report-pdf"
 
 // Helper to decode Base64
 const fromBase64 = (str: string) => {
@@ -15,7 +18,7 @@ const fromBase64 = (str: string) => {
   }
 }
 
-export async function generateCustomReport({
+export async function sendReportByEmail({
   reportTitle,
   fileUrl,
   recipients,

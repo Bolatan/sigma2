@@ -1,7 +1,7 @@
 "use client"
 import React from 'react';
 import { Page, Text, View, Document, StyleSheet, Image } from '@react-pdf/renderer';
-import { htmlToText } from "html-to-text"
+import { htmlToText } from "html-to-text";
 import he from 'he';
 
 // #region --- TYPE DEFINITIONS ---
@@ -21,43 +21,40 @@ interface QuestionAnalysisData {
     answer: string
   }[] | null
   chart_data?: {
-    type: 'bar' | 'pie' | 'line'
-    labels: string[]
-    datasets: {
-      label: string
-      data: number[]
-    }[]
-  }
+    type: 'bar' | 'pie' | 'line';
+    labels: string[];
+    datasets: { label: string; data: number[] }[];
+  };
 }
 
 interface RawResponseData {
-  respondent_id: string
-  submitted_at: string
-  responses: Record<string, any>
+  respondent_id: string;
+  submitted_at: string;
+  responses: Record<string, any>;
 }
 
 interface StudyOverviewData {
-  project_name: string
-  background: string
-  objectives: string
-  methodology: string
-  total_responses: number
-  company_name: string
-  total_questions: number
-  completed_responses: number
-  completion_rate: number
-  status: string
+  project_name: string;
+  background: string;
+  objectives: string;
+  methodology: string;
+  total_responses: number;
+  company_name: string;
+  total_questions: number;
+  completed_responses: number;
+  completion_rate: number;
+  status: string;
 }
 
 interface ReportData {
-  study_overview?: StudyOverviewData
-  question_analysis?: QuestionAnalysisData[]
-  raw_responses?: RawResponseData[]
-  [key: string]: any
+  study_overview?: StudyOverviewData;
+  question_analysis?: QuestionAnalysisData[];
+  raw_responses?: RawResponseData[];
+  [key: string]: any;
 }
 
 interface EditableContent {
-  [key:string]: string | undefined
+  [key: string]: string | undefined;
 }
 
 // #endregion --- TYPE DEFINITIONS ---
@@ -160,34 +157,69 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     color: '#718096',
     marginTop: 4,
-  }
-})
+  },
+  error: {
+    fontSize: 12,
+    color: "red",
+    textAlign: "center",
+    margin: 20,
+  },
+});
 
-// Helper function to safely format response text
+// Helper function to safely format response text (handles strings, arrays, objects)
 const formatResponseText = (text: any): string => {
-  if (!text) return "N/A";
+  console.log('formatResponseText input:', { text, type: typeof text }); // Debug log
+  if (text === null || text === undefined) return "N/A";
 
-  let processedText: string;
-
+  // Handle arrays (for multiple choice questions)
   if (Array.isArray(text)) {
-    // Handle array of strings (e.g., from multiple_choice)
-    processedText = text.filter(item => typeof item === 'string').join(', ');
-  } else {
-    processedText = String(text);
+    const formatted = text
+      .filter(item => item !== null && item !== undefined)
+      .map(item => {
+        if (typeof item === 'string') {
+          try {
+            return he.decode(item).trim();
+          } catch (error) {
+            console.warn('Error decoding array item:', item, error);
+            return String(item).trim();
+          }
+        }
+        return String(item);
+      })
+      .filter(item => item);
+
+    return formatted.length > 0 ? formatted.join(", ") : "N/A";
   }
 
-  try {
-    // Decode HTML entities, remove tabs, then trim any resulting whitespace
-    const decoded = he.decode(processedText);
-    const sanitized = decoded.replace(/\t/g, "").trim();
-    return sanitized || "N/A";
-  } catch (error) {
-    console.error("Error formatting response text:", error);
-    // Fallback sanitation on the raw text if decoding fails
-    const sanitized = processedText.replace(/\t/g, "").trim();
-    return sanitized || "N/A";
+  // Handle strings
+  if (typeof text === 'string') {
+    try {
+      const decoded = he.decode(text);
+      const trimmed = decoded.trim();
+      return trimmed || "N/A";
+    } catch (error) {
+      console.warn('Error decoding text:', text, error);
+      return String(text).trim() || "N/A";
+    }
   }
-}
+
+  // Handle objects
+  if (typeof text === 'object') {
+    try {
+      return JSON.stringify(text);
+    } catch {
+      return "N/A";
+    }
+  }
+
+  // Handle everything else
+  try {
+    const str = String(text).trim();
+    return str || "N/A";
+  } catch {
+    return "N/A";
+  }
+};
 
 // Helper function to safely format question type
 const formatQuestionType = (type: string | null | undefined): string => {
@@ -198,7 +230,7 @@ const formatQuestionType = (type: string | null | undefined): string => {
     console.error("Error formatting question type:", error);
     return "Unknown";
   }
-}
+};
 
 // Helper function to safely convert HTML to text
 const safeHtmlToText = (html: string | null | undefined): string => {
@@ -208,6 +240,31 @@ const safeHtmlToText = (html: string | null | undefined): string => {
   } catch (error) {
     console.error("Error converting HTML to text:", error);
     return String(html) || "N/A";
+  }
+};
+
+// Error boundary component
+class PdfErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean; error: Error | null }> {
+  state = { hasError: false, error: null };
+
+  static getDerivedStateFromError(error: Error) {
+    console.error('ErrorBoundary caught error:', error);
+    return { hasError: true, error };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <Document>
+          <Page style={styles.page}>
+            <Text style={styles.error}>
+              Error rendering PDF: {this.state.error?.message || 'Unknown error'}
+            </Text>
+          </Page>
+        </Document>
+      );
+    }
+    return this.props.children;
   }
 }
 
@@ -435,6 +492,10 @@ const ReportPdf = ({
       ))}
   </Document>
   );
-}
+};
+
+// Note: To ensure client-side rendering, use dynamic import in the parent component:
+// import dynamic from 'next/dynamic';
+// const ReportPdf = dynamic(() => import('./ReportPdf'), { ssr: false });
 
 export default ReportPdf;
