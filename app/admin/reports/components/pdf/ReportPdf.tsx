@@ -163,56 +163,29 @@ const styles = StyleSheet.create({
   }
 })
 
-// Helper function to safely format response text (handles strings, arrays, objects)
+// Helper function to safely format response text
 const formatResponseText = (text: any): string => {
-  if (text === null || text === undefined) return "N/A";
-  
-  // Handle arrays (for multiple choice questions)
+  if (!text) return "N/A";
+
+  let processedText: string;
+
   if (Array.isArray(text)) {
-    const formatted = text
-      .filter(item => item !== null && item !== undefined)
-      .map(item => {
-        if (typeof item === 'string') {
-          try {
-            return he.decode(item).trim();
-          } catch {
-            return String(item).trim();
-          }
-        }
-        return String(item);
-      })
-      .filter(item => item);
-    
-    return formatted.length > 0 ? formatted.join(", ") : "N/A";
+    // Handle array of strings (e.g., from multiple_choice)
+    processedText = text.filter(item => typeof item === 'string').join(', ');
+  } else {
+    processedText = String(text);
   }
-  
-  // Handle strings
-  if (typeof text === 'string') {
-    try {
-      const decoded = he.decode(text);
-      const trimmed = decoded.trim();
-      return trimmed || "N/A";
-    } catch (error) {
-      const trimmed = text.trim();
-      return trimmed || "N/A";
-    }
-  }
-  
-  // Handle objects
-  if (typeof text === 'object') {
-    try {
-      return JSON.stringify(text);
-    } catch {
-      return "N/A";
-    }
-  }
-  
-  // Handle everything else
+
   try {
-    const str = String(text).trim();
-    return str || "N/A";
-  } catch {
-    return "N/A";
+    // Decode HTML entities, remove tabs, then trim any resulting whitespace
+    const decoded = he.decode(processedText);
+    const sanitized = decoded.replace(/\t/g, "").trim();
+    return sanitized || "N/A";
+  } catch (error) {
+    console.error("Error formatting response text:", error);
+    // Fallback sanitation on the raw text if decoding fails
+    const sanitized = processedText.replace(/\t/g, "").trim();
+    return sanitized || "N/A";
   }
 }
 
@@ -450,14 +423,92 @@ const ReportPdf = ({
           </View>
         )}
 
-        {validSections.includes("executive_summary") &&
-          editableContent.executive_summary && 
-          typeof editableContent.executive_summary === 'string' && (
-            <View style={styles.section}>
-              <Text style={styles.h1}>Executive Summary</Text>
-              <Text style={styles.text}>
-                {safeHtmlToText(editableContent.executive_summary)}
-              </Text>
+      {/* Executive Summary */}
+      {sections.includes("executive_summary") &&
+        editableContent.executive_summary && (
+          <View style={styles.section}>
+            <Text style={styles.h1}>Executive Summary</Text>
+            <Text style={styles.text}>
+              {safeHtmlToText(editableContent.executive_summary)}
+            </Text>
+          </View>
+        )}
+
+      {/* Recommendations */}
+      {sections.includes("recommendations") &&
+        editableContent.recommendations && (
+          <View style={styles.section}>
+            <Text style={styles.h1}>Recommendations</Text>
+            <Text style={styles.text}>
+              {safeHtmlToText(editableContent.recommendations)}
+            </Text>
+          </View>
+        )}
+
+      {/* Question Analysis */}
+      {reportData.question_analysis &&
+        sections.includes("question_analysis") && (
+          <View style={styles.section}>
+            <Text style={styles.h1}>Question Analysis</Text>
+            {reportData.question_analysis.filter(Boolean).map((q) => (
+              <View key={q.id} style={styles.questionBlock}>
+                <Text style={styles.h2}>
+                  {formatResponseText(q.question_text) || "Question text not available"}
+                </Text>
+                <Text style={styles.text}>
+                  Type: {formatQuestionType(q.question_type)} | Responses:{" "}
+                  {q.responses_count ?? 0}
+                </Text>
+                
+                {/* Quantitative Data */}
+                {q.answer_data && q.answer_data.length > 0 && (
+                  <>
+                    {q.answer_data.filter(Boolean).map((a, index) => (
+                      <View key={index} style={styles.answerRow}>
+                        <Text>{formatResponseText(a.answer)}</Text>
+                        <Text>
+                          {a.count ?? 0} ({(a.percentage ?? 0).toFixed(1)}%)
+                        </Text>
+                      </View>
+                    ))}
+                    {q.chart_data && (
+                      <Text style={styles.chartNote}>
+                        Note: Visual chart available in PPTX format
+                      </Text>
+                    )}
+                  </>
+                )}
+                
+                {/* Qualitative Responses */}
+                {q.individual_responses && q.individual_responses.length > 0 && (
+                  <>
+                    {q.individual_responses.filter(Boolean).slice(0, 20).map((r, index) => (
+                      <Text key={index} style={styles.text}>
+                        - {formatResponseText(r.answer)}
+                      </Text>
+                    ))}
+                    {q.individual_responses.length > 20 && (
+                      <Text style={styles.chartNote}>
+                        ... and {q.individual_responses.length - 20} more responses
+                      </Text>
+                    )}
+                  </>
+                )}
+              </View>
+            ))}
+          </View>
+        )}
+    </Page>
+
+    {/* Raw Responses - New Pages */}
+    {reportData.raw_responses &&
+      sections.includes("raw_responses") &&
+      reportData.raw_responses.filter(Boolean).map((response, idx) => (
+        <Page key={`response-${idx}`} style={styles.page}>
+          {/* Company Logo - Header */}
+          {companyLogoUrl && (
+            <View style={styles.logoContainer} fixed>
+              <Image src={companyLogoUrl} style={styles.companyLogo} />
             </View>
           )}
 
