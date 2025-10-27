@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -10,8 +10,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import {
   Select,
   SelectContent,
@@ -19,24 +19,45 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { createClient } from "@/lib/supabase/client"
 import { shareReport } from "@/app/admin/reports/actions"
 import { useToast } from "@/components/ui/use-toast"
 
 export function ShareSurveyDialog({ survey, isOpen, onOpenChange }) {
-  const [recipientEmails, setRecipientEmails] = useState("")
+  const [teamMembers, setTeamMembers] = useState([])
+  const [selectedMembers, setSelectedMembers] = useState([])
   const [format, setFormat] = useState("pdf")
   const { toast } = useToast()
 
+  useEffect(() => {
+    if (isOpen && survey.team_id) {
+      const supabase = createClient()
+      const fetchTeamMembers = async () => {
+        const { data, error } = await supabase
+          .from("team_members")
+          .select("*, profiles(*)")
+          .eq("team_id", survey.team_id)
+        if (data) {
+          setTeamMembers(data)
+        }
+      }
+      fetchTeamMembers()
+    }
+  }, [isOpen, survey.team_id])
+
   const handleShare = async () => {
-    const emails = recipientEmails.split(",").map(email => email.trim()).filter(email => email);
-    if (emails.length === 0) {
+    if (selectedMembers.length === 0) {
       toast({
-        title: "No recipients entered",
-        description: "Please enter at least one email address.",
+        title: "No members selected",
+        description: "Please select at least one team member to share the report with.",
         variant: "destructive",
       })
       return
     }
+
+    const recipients = selectedMembers.map(
+      (id) => teamMembers.find((m) => m.user_id === id)?.profiles.email
+    )
 
     const { success, error } = await shareReport(
       survey.id,
@@ -59,17 +80,16 @@ export function ShareSurveyDialog({ survey, isOpen, onOpenChange }) {
       ],
       format,
       {},
-      emails,
+      recipients,
       survey.title
     )
 
     if (success) {
       toast({
         title: "Report shared",
-        description: "The report has been shared with the specified recipients.",
+        description: "The report has been shared with the selected team members.",
       })
       onOpenChange(false)
-      setRecipientEmails("") // Clear the input after successful share
     } else {
       toast({
         title: "Error sharing report",
@@ -85,7 +105,7 @@ export function ShareSurveyDialog({ survey, isOpen, onOpenChange }) {
         <DialogHeader>
           <DialogTitle>Share Report</DialogTitle>
           <DialogDescription>
-            Enter recipient emails, separated by commas.
+            Share this report with members of your team.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
@@ -103,13 +123,27 @@ export function ShareSurveyDialog({ survey, isOpen, onOpenChange }) {
             </Select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="recipient-emails">Recipient Emails</Label>
-            <Textarea
-              id="recipient-emails"
-              placeholder="user1@example.com, user2@example.com"
-              value={recipientEmails}
-              onChange={(e) => setRecipientEmails(e.target.value)}
-            />
+            <Label>Team Members</Label>
+            <div className="space-y-2">
+              {teamMembers.map((member) => (
+                <div key={member.id} className="flex items-center space-x-2">
+                  <Checkbox
+                    id={`member-${member.id}`}
+                    checked={selectedMembers.includes(member.user_id)}
+                    onCheckedChange={(checked) => {
+                      setSelectedMembers((prev) =>
+                        checked
+                          ? [...prev, member.user_id]
+                          : prev.filter((id) => id !== member.user_id)
+                      )
+                    }}
+                  />
+                  <Label htmlFor={`member-${member.id}`}>
+                    {member.profiles.full_name} ({member.profiles.email})
+                  </Label>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
         <DialogFooter>

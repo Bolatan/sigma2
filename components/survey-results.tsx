@@ -167,7 +167,7 @@ export function SurveyResults({ survey }: SurveyResultsProps) {
                 </DropdownMenuContent>
               </DropdownMenu>
 
-              <Button variant="outline" onClick={() => setIsShareDialogOpen(true)}>
+              <Button variant="outline" onClick={() => setIsShareDialogOpen(true)} disabled={!survey.team_id}>
                 <Share2 className="w-4 h-4 mr-2" />
                 Share Report
               </Button>
