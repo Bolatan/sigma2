@@ -126,7 +126,7 @@ export function SurveyResults({ survey }: SurveyResultsProps) {
         }
       }
     })
-    .sort((a, b) => a.order_index - b.order_index);
+    .sort((a, b) => a.order_index - b.order_index)
 
   return (
     <div className="min-h-screen bg-background">
@@ -170,7 +170,7 @@ export function SurveyResults({ survey }: SurveyResultsProps) {
               <Button variant="outline" onClick={() => setIsShareDialogOpen(true)} disabled={!survey.team_id}>
                 <Share2 className="w-4 h-4 mr-2" />
                 Share Report
-              </button>
+              </Button>
             </div>
           </div>
         </div>
