@@ -67,6 +67,7 @@ export function SurveyResults({ survey }: SurveyResultsProps) {
 
   // This data processing logic is kept from the original component
   const questionResults = survey.questions
+    .filter(Boolean)
     .map((question) => {
       const responses = question.question_responses || []
       const isQualitative = [
