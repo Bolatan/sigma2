@@ -4,6 +4,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label"
 
 export function QuestionViewer({ question, index }: { question: any; index: number }) {
+  if (!question) {
+    return null
+  }
+
   const renderQuestionType = () => {
     switch (question.question_type) {
       case "multiple_choice":

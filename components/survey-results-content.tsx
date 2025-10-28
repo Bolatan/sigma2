@@ -148,7 +148,10 @@ export function SurveyResultsContent({
         {/* Question Results */}
         <div className="space-y-6">
           <h2 className="text-xl font-semibold">Question Analysis</h2>
-          {questionResults.map((question, index) => (
+          {questionResults.map((question, index) => {
+            if (!question) return null
+
+            return (
             <Card key={question.id} className="question-card">
               <CardHeader>
                 <div className="flex items-start justify-between">
@@ -230,7 +233,8 @@ export function SurveyResultsContent({
                 )}
               </CardContent>
             </Card>
-          ))}
+            )
+          })}
         </div>
       </div>
     </div>
