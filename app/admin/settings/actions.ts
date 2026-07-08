@@ -7,7 +7,9 @@ import { logUserAction } from "@/lib/server/audit-log";
 export async function getSettings() {
   // During the build process, env variables might be placeholders.
   // This guard prevents fetch errors by returning null if the service key isn't a real one.
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY === "your-service-role-key") {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      process.env.SUPABASE_SERVICE_ROLE_KEY === "your-service-role-key" ||
+      process.env.NEXT_PHASE === 'phase-production-build') {
     return null;
   }
 
@@ -64,7 +66,7 @@ export async function updateSettings(
 
 
 export async function getReportConfiguration(companyId: string): Promise<{ sections:string[] } | null> {
-  if (!companyId) return null;
+  if (!companyId || process.env.NEXT_PHASE === 'phase-production-build') return null;
   const supabase = createClient();
   const { data, error } = await supabase
     .from("report_configurations")
