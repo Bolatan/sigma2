@@ -19,6 +19,7 @@ const fromBase64 = (str: string) => {
 
 export async function getReportDataForEditing(surveyId: string, sections: string[]) {
   const supabase = createClient()
+  if (!supabase) return { data: null, error: "Supabase client not initialized" }
 
   const { data, error } = await supabase.rpc("get_custom_report_data", {
     p_survey_id: surveyId,
@@ -35,6 +36,7 @@ export async function getReportDataForEditing(surveyId: string, sections: string
 
 export async function getReportLogos(surveyId: string) {
   const supabase = createClient()
+  if (!supabase) return { data: null, error: "Supabase client not initialized" }
 
   const { data: survey, error } = await supabase
     .from("surveys")
@@ -65,6 +67,8 @@ export async function uploadReportLogo(
   formData: FormData
 ) {
   const supabase = createClient()
+  if (!supabase) return { data: null, error: "Supabase client not initialized" }
+
   const file = formData.get("file") as File
   if (!file) {
     return { data: null, error: "No file provided" }
@@ -130,6 +134,7 @@ export async function deleteReportLogo(
   logoType: "company" | "agency" | "left" | "right"
 ) {
   const supabase = createClient()
+  if (!supabase) return { data: null, error: "Supabase client not initialized" }
 
   const { data: survey, error: fetchError } = await supabase
     .from("surveys")
@@ -255,6 +260,7 @@ export async function generateCustomReport(
   agencyLogoUrl?: string
 ) {
   const supabase = createClient()
+  if (!supabase) return { success: false, error: "Supabase client not initialized", fileContent: null, fileName: null, mimeType: null }
 
   try {
     const { data: survey, error: surveyError } = await supabase
@@ -323,6 +329,7 @@ export async function shareReport(
   reportTitle: string
 ) {
   const supabase = createServiceRoleClient()
+  if (!supabase) return { success: false, error: "Supabase service client not initialized" }
 
   try {
     // Fetch logos to include in the shared report
