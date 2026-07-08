@@ -8,6 +8,26 @@ import * as XLSX from "xlsx"
 import pptxgen from "pptxgenjs"
 import { createPdf } from "./lib/pdf-generator"
 
+/**
+ * Sanitizes all strings within an object or array recursively.
+ */
+function trimAllStrings(data: any): any {
+  if (typeof data === "string") {
+    return data.trim().replace(/\t/g, " ")
+  }
+  if (Array.isArray(data)) {
+    return data.map(trimAllStrings)
+  }
+  if (typeof data === "object" && data !== null) {
+    const result: any = {}
+    for (const key in data) {
+      result[key] = trimAllStrings(data[key])
+    }
+    return result
+  }
+  return data
+}
+
 // Helper to decode Base64
 const fromBase64 = (str: string) => {
   if (typeof Buffer !== "undefined") {
@@ -30,7 +50,7 @@ export async function getReportDataForEditing(surveyId: string, sections: string
     return { data: null, error: error.message }
   }
 
-  return { data, error: null }
+  return { data: trimAllStrings(data), error: null }
 }
 
 export async function getReportLogos(surveyId: string) {
@@ -323,6 +343,9 @@ export async function shareReport(
   reportTitle: string
 ) {
   const supabase = createServiceRoleClient()
+  if (!supabase) {
+    return { success: false, error: "Server configuration error (missing service role key)." }
+  }
 
   try {
     // Fetch logos to include in the shared report
