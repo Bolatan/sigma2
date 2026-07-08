@@ -271,8 +271,15 @@ export async function generateCustomReport(
 
     if (surveyError) throw surveyError
 
-    const { data: reportData, error: dataError } = await getReportDataForEditing(surveyId, sections)
+    const { data: rawReportData, error: dataError } = await getReportDataForEditing(surveyId, sections)
     if (dataError) throw new Error(dataError)
+
+    // Filter out 'background' and 'objectives' from study_overview
+    const reportData = { ...rawReportData };
+    if (reportData.study_overview) {
+      const { background, objectives, ...rest } = reportData.study_overview;
+      reportData.study_overview = rest;
+    }
 
     let fileContent: Buffer | Uint8Array
     let fileName = `${survey.title.replace(/\s+/g, "_")}_Report`

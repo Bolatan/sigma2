@@ -38,8 +38,6 @@ interface RawResponseData {
 
 interface StudyOverviewData {
   project_name: string
-  background: string
-  objectives: string
   methodology: string
   total_responses: number
   company_name: string
@@ -242,8 +240,6 @@ const ReportPdf = ({
   // Defensively create a sanitized study_overview object to prevent crashes
   const sanitizedStudyOverview = {
     project_name: studyOverview?.project_name ?? "",
-    background: studyOverview?.background ?? "",
-    objectives: studyOverview?.objectives ?? "",
     methodology: studyOverview?.methodology ?? "",
     total_responses: Number(studyOverview?.total_responses ?? 0),
     company_name: studyOverview?.company_name ?? "",
