@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { logUserAction } from "@/lib/server/audit-log";
 
 export async function createTeam(name: string) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -56,7 +56,7 @@ export async function createTeam(name: string) {
 }
 
 export async function inviteTeamMember(teamId: string, email: string, role: "editor" | "viewer") {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) {
@@ -97,7 +97,7 @@ export async function inviteTeamMember(teamId: string, email: string, role: "edi
   }
 
 export async function updateMemberRole(teamId: string, userId: string, role: "editor" | "viewer" | "owner") {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -126,7 +126,7 @@ export async function updateMemberRole(teamId: string, userId: string, role: "ed
 }
 
 export async function removeTeamMember(teamId: string, userId: string) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -154,7 +154,7 @@ export async function removeTeamMember(teamId: string, userId: string) {
 }
 
 export async function deleteTeam(teamId: string) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

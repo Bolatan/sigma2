@@ -31,7 +31,7 @@ export async function getSettings() {
 export async function updateSettings(
   formData: FormData
 ): Promise<{ success: boolean; message: string }> {
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const updates = Array.from(formData.entries()).map(([key, value]) => ({
     key,
@@ -65,7 +65,7 @@ export async function updateSettings(
 
 export async function getReportConfiguration(companyId: string): Promise<{ sections:string[] } | null> {
   if (!companyId) return null;
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from("report_configurations")
     .select("sections")
@@ -85,7 +85,7 @@ export async function saveReportConfiguration(
   sections: string[]
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const supabase = createClient();
+    const supabase = await createClient();
 
     // Validate user is admin
     const {

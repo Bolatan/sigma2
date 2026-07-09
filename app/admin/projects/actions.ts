@@ -17,7 +17,7 @@ const ProjectUpdateSchema = z.object({
 });
 
 async function checkAdmin() {
-    const supabase = createClient()
+    const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) throw new Error("Not authenticated")
     const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
@@ -27,7 +27,7 @@ async function checkAdmin() {
 export async function createProject(prevState: any, formData: FormData) {
     try {
         await checkAdmin();
-        const supabase = createClient();
+        const supabase = await createClient();
         const rawData = Object.fromEntries(formData.entries());
         const validated = ProjectSchema.safeParse(rawData);
 
@@ -55,7 +55,7 @@ export async function createProject(prevState: any, formData: FormData) {
 export async function updateProject(prevState: any, formData: FormData) {
     try {
         await checkAdmin();
-        const supabase = createClient();
+        const supabase = await createClient();
         const rawData = Object.fromEntries(formData.entries());
         const validated = ProjectUpdateSchema.safeParse(rawData);
 
@@ -84,7 +84,7 @@ export async function updateProject(prevState: any, formData: FormData) {
 export async function deleteProject(projectId: string) {
     try {
         await checkAdmin();
-        const supabase = createClient();
+        const supabase = await createClient();
 
         if (!projectId) {
             return { success: false, message: "Project ID is required." }

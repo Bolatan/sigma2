@@ -8,7 +8,7 @@ import { z } from "zod"
 import { logUserAction } from "@/lib/server/audit-log"
 
 export async function getCompanies() {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data, error } = await supabase.from("companies").select("id, name")
 
   if (error) {
@@ -32,7 +32,7 @@ export async function createCompany(formData: FormData) {
     return { success: false, message: "Invalid company name." }
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()

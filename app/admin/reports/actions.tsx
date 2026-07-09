@@ -18,7 +18,7 @@ const fromBase64 = (str: string) => {
 }
 
 export async function getReportDataForEditing(surveyId: string, sections: string[]) {
-  const supabase = createClient()
+  const supabase = await createClient()
   if (!supabase) return { data: null, error: "Supabase client not initialized" }
 
   const { data, error } = await supabase.rpc("get_custom_report_data", {
@@ -35,7 +35,7 @@ export async function getReportDataForEditing(surveyId: string, sections: string
 }
 
 export async function getReportLogos(surveyId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
   if (!supabase) return { data: null, error: "Supabase client not initialized" }
 
   const { data: survey, error } = await supabase
@@ -66,7 +66,7 @@ export async function uploadReportLogo(
   logoType: "company" | "agency" | "left" | "right",
   formData: FormData
 ) {
-  const supabase = createClient()
+  const supabase = await createClient()
   if (!supabase) return { data: null, error: "Supabase client not initialized" }
 
   const file = formData.get("file") as File
@@ -133,7 +133,7 @@ export async function deleteReportLogo(
   surveyId: string,
   logoType: "company" | "agency" | "left" | "right"
 ) {
-  const supabase = createClient()
+  const supabase = await createClient()
   if (!supabase) return { data: null, error: "Supabase client not initialized" }
 
   const { data: survey, error: fetchError } = await supabase
@@ -259,7 +259,7 @@ export async function generateCustomReport(
   companyLogoUrl?: string,
   agencyLogoUrl?: string
 ) {
-  const supabase = createClient()
+  const supabase = await createClient()
   if (!supabase) return { success: false, error: "Supabase client not initialized", fileContent: null, fileName: null, mimeType: null }
 
   try {

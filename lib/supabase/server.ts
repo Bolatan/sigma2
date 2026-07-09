@@ -2,7 +2,7 @@ import { createServerClient as createServerClientSSR, type CookieOptions } from 
 import { cookies } from "next/headers"
 import { createClient as createClientJS } from "@supabase/supabase-js"
 
-export const createClient = () => {
+export const createClient = async () => {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
@@ -12,18 +12,18 @@ export const createClient = () => {
     }
   }
 
+  const cookieStore = await cookies()
+
   return createServerClientSSR(
     supabaseUrl || 'https://placeholder.supabase.co',
     supabaseAnonKey || 'placeholder',
     {
       cookies: {
         get(name: string) {
-          const cookieStore = cookies()
           return cookieStore.get(name)?.value
         },
         set(name: string, value: string, options: CookieOptions) {
           try {
-            const cookieStore = cookies()
             cookieStore.set({ name, value, ...options })
           } catch (error) {
             // The `set` method was called from a Server Component.
@@ -33,7 +33,6 @@ export const createClient = () => {
         },
         remove(name: string, options: CookieOptions) {
           try {
-            const cookieStore = cookies()
             cookieStore.set({ name, value: "", ...options })
           } catch (error) {
             // The `remove` method was called from a Server Component.

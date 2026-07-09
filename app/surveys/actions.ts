@@ -45,7 +45,7 @@ export async function uploadFile(
   const userIdFromForm = formData.get("user_id") as string
 
   const isOfflineSync = source === "offline-sync"
-  const supabase = isOfflineSync ? createServiceRoleClient() : createClient()
+  const supabase = isOfflineSync ? createServiceRoleClient() : await createClient()
 
   if (!supabase) {
     return { success: false, error: "Failed to create Supabase client" }

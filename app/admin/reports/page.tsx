@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { CreateReportButton } from "./components/create-report-button";
 
 export default async function ReportsPage() {
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const { data: reports, error } = await supabase
     .from("scheduled_reports")

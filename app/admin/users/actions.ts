@@ -31,7 +31,7 @@ export async function createUser(formData: FormData) {
     }
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data: authData, error: adminError } = await supabase.auth.getUser()
 
@@ -89,7 +89,7 @@ export async function createUser(formData: FormData) {
 }
 
 export async function getUsers() {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data: authData, error: adminError } = await supabase.auth.getUser()
 
@@ -142,7 +142,7 @@ export async function deleteUser(formData: FormData) {
     }
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const {
     data: { user: adminUser },
@@ -247,7 +247,7 @@ export async function updateUser(formData: FormData) {
     }
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const {
     data: { user: adminUser },
