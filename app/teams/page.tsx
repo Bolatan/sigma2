@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { TeamManagement } from "@/components/team-management";
 
 export default async function TeamsPage() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

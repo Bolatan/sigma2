@@ -24,7 +24,7 @@ const fromBase64 = (str: string): Uint8Array => {
 export async function sendScheduledReportNow(
   reportId: string,
 ): Promise<{ success: boolean; error?: string }> {
-  const supabase = createClient()
+  const supabase = await createClient()
   const supabaseAdmin = createServiceRoleClient()
 
   if (!supabaseAdmin) {

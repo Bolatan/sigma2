@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server"
 import { logUserAction } from "@/lib/server/audit-log"
 
 export async function deleteSurvey(surveyId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const {
     data: { user },
@@ -47,7 +47,7 @@ export async function saveSurvey(
   },
   questions: any[]
 ) {
-  const supabase = createClient()
+  const supabase = await createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
@@ -144,7 +144,7 @@ export async function saveSurvey(
 }
 
 export async function updateQuestion(questionId: string, updates: any) {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { error } = await supabase
     .from("questions")
     .update(updates)
@@ -168,7 +168,7 @@ export async function saveReportConfiguration(
   reportType: string,
   sections: any
 ) {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { error } = await supabase
     .from("report_configurations")
     .upsert(

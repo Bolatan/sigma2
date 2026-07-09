@@ -8,6 +8,10 @@ import { redirect } from "next/navigation"
 export async function loginWithPassword(identifier, password) {
   const supabase = await createClient()
 
+  if (process.env.NEXT_PUBLIC_SUPABASE_URL === 'https://placeholder.supabase.co' || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    return { success: false, error: "Authentication service is not configured. Please check environment variables." }
+  }
+
   try {
     const trimmedIdentifier = identifier.trim()
     let email: string
