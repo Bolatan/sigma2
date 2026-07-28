@@ -28,3 +28,75 @@ Continue building your app on:
 2. Deploy your chats from the v0 interface
 3. Changes are automatically pushed to this repository
 4. Vercel deploys the latest version from this repository
+
+---
+
+## Troubleshooting: Supabase Connection Issues
+
+### Why does the app reference the old Supabase project (`luooeqxeguqchvvycinz`)?
+
+If you are seeing an error like:
+`TypeError: fetch failed (cause: Error: getaddrinfo ENOTFOUND luooeqxeguqchvvycinz.supabase.co)`
+
+This is because **Next.js inlines environment variables prefixed with `NEXT_PUBLIC_` during the build phase** (when Vercel compiles your application, or when you run `pnpm run build` locally).
+
+If you migrated your database to the new Supabase project (`axvptdeixcffyyqryphn`), but did not trigger a new Vercel deployment/rebuild after updating your environment variables, the compiled site will continue trying to connect to the old, deleted project URL that was inlined during the previous build.
+
+---
+
+### Step-by-Step Resolution Guide
+
+If you have already followed basic steps and are still seeing the old Supabase URL being referenced, please carefully check the following advanced scenarios:
+
+#### Scenario A: The Vercel Deployment is Caching the Build
+Sometimes Vercel's build process reuses previous build caches to speed up deployments. This can result in old inlined env variables persisting.
+1. Go to your **Vercel Project Dashboard**.
+2. Click the **Deployments** tab.
+3. Click on the latest deployment to open its detail page.
+4. Click the **three dots (`...`)** next to the redeploy buttons, and select **Redeploy**.
+5. **CRITICAL:** Ensure you select **"Clear Cache and Redeploy"** (not a standard redeploy). This forces Next.js to discard all build artifacts and perform a complete rebuild, pulling your updated environment variables from scratch.
+
+#### Scenario B: Wrong Vercel Environment (Production vs. Preview vs. Development)
+Vercel environment variables can be configured to apply to only certain environments.
+1. Go to your Vercel project **Settings** -> **Environment Variables**.
+2. Find `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`.
+3. Check the checkboxes under **Environments** for each variable. Ensure **Production**, **Preview**, and **Development** are all checked. If they were only checked for "Production", your preview branch builds and local deployments via Vercel CLI will still use the old/default values!
+4. Save the changes and trigger a clean redeployment.
+
+#### Scenario C: System / Terminal Environment Variables Overriding local files
+In Next.js, **system/terminal environment variables take absolute precedence over `.env` and `.env.local` files**. If you have exported these variables in your terminal session or shell profile (like `.bashrc`, `.zshrc`, or Windows System Properties), Next.js will ignore your local files completely!
+1. Check your terminal for active overrides by running:
+   ```bash
+   echo $NEXT_PUBLIC_SUPABASE_URL
+   ```
+2. If it prints the old URL (`luooeqxeguqchvvycinz.supabase.co`), it is defined in your terminal environment.
+3. Clear it from your current terminal session:
+   ```bash
+   unset NEXT_PUBLIC_SUPABASE_URL
+   unset NEXT_PUBLIC_SUPABASE_ANON_KEY
+   unset SUPABASE_SERVICE_ROLE_KEY
+   ```
+4. Verify your terminal profile files (e.g. `~/.bash_profile`, `~/.bashrc`, `~/.zshrc`, or `.env` templates in parent folders) do not have hardcoded exports for these variables.
+
+#### Scenario D: Next.js Local Cache is Not Cleared
+If you are running the application locally (`pnpm run dev` or `pnpm run build`), Next.js caches components and page pre-render data under `.next/`.
+1. Stop your development server.
+2. Delete the `.next/` cache directory and local node_modules cache completely:
+   ```bash
+   rm -rf .next
+   ```
+3. Ensure your `.env.local` is fully updated with the new credentials:
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL=https://axvptdeixcffyyqryphn.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=your-new-anon-key
+   SUPABASE_SERVICE_ROLE_KEY=your-new-service-role-key
+   ```
+4. Run `pnpm run dev` (or `pnpm run build && pnpm run start`) to start fresh.
+
+#### Scenario E: Local Vercel CLI is Pulling Old Variables
+If you run your local server using Vercel CLI (`vercel dev`), it pulls environment variables from the Vercel project settings.
+1. Run the pull command again to overwrite your local cache:
+   ```bash
+   vercel env pull .env.local
+   ```
+2. Open `.env.local` and manually check that it contains the updated `https://axvptdeixcffyyqryphn.supabase.co` URL.
