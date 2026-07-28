@@ -100,3 +100,14 @@ If you run your local server using Vercel CLI (`vercel dev`), it pulls environme
    vercel env pull .env.local
    ```
 2. Open `.env.local` and manually check that it contains the updated `https://axvptdeixcffyyqryphn.supabase.co` URL.
+
+#### Scenario F: Vercel's Supabase Integration Left Behind Variables
+If you uninstalled the **Supabase Integration** on Vercel, the uninstallation does not always automatically clean up or delete the environment variables that the integration originally injected! This is a very common issue where Vercel retains the variables but marks them as standard environment variables, or leaves them locked.
+1. Go to your **Vercel Project Settings** -> **Environment Variables**.
+2. Look through the list of variables. If you see keys labeled `NEXT_PUBLIC_SUPABASE_URL` or `NEXT_PUBLIC_SUPABASE_ANON_KEY` that have a "Supabase" icon/label or are still showing the old URL (`https://luooeqxeguqchvvycinz.supabase.co`):
+   - **Click the three dots next to each of these variables and Delete them entirely.**
+3. Now, **manually add** your new Supabase variables as clean, standard variables:
+   - Name: `NEXT_PUBLIC_SUPABASE_URL` | Value: `https://axvptdeixcffyyqryphn.supabase.co`
+   - Name: `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Value: *(your new Supabase project's anon key)*
+   - Name: `SUPABASE_SERVICE_ROLE_KEY` | Value: *(your new Supabase project's service role key)*
+4. Go to **Deployments**, click the three dots (`...`) next to the latest deployment, and click **Redeploy** with **"Clear Cache and Redeploy"** checked. This forces Vercel to completely flush the old environment variable cache and compile with your new manual variables.
