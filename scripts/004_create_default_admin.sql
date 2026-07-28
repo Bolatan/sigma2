@@ -16,7 +16,8 @@ BEGIN
     -- If the user does not exist, create them
     IF admin_user_id IS NULL THEN
         -- Insert the new user into auth.users
-        INSERT INTO auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, recovery_token, recovery_sent_at, last_sign_in_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, email_change, email_change_sent_at, confirmed_at)
+        -- Removed confirmed_at as it is a generated column
+        INSERT INTO auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, recovery_token, recovery_sent_at, last_sign_in_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, email_change, email_change_sent_at)
         VALUES (
             '00000000-0000-0000-0000-000000000000',
             gen_random_uuid(),
@@ -34,8 +35,7 @@ BEGIN
             NOW(),
             '',
             '',
-            NULL,
-            NOW()
+            NULL
         ) RETURNING id INTO admin_user_id;
 
         RAISE NOTICE 'Admin user created with email: %', admin_email;
@@ -48,14 +48,14 @@ BEGIN
     -- We need to update it to 'admin'.
 
     -- Upsert the profile for the admin user to ensure their role is 'admin'
-    INSERT INTO public.profiles (id, username, email, full_name, role, company_name)
-    VALUES (admin_user_id, 'admin', admin_email, 'Admin User', 'admin', 'Survey Corp')
+    -- Removed company_name as it is no longer on profiles table
+    INSERT INTO public.profiles (id, username, email, full_name, role)
+    VALUES (admin_user_id, 'admin', admin_email, 'Admin User', 'admin')
     ON CONFLICT (id) DO UPDATE
     SET
         username = 'admin',
         full_name = 'Admin User',
         role = 'admin',
-        company_name = 'Survey Corp',
         updated_at = NOW();
 
     RAISE NOTICE 'Admin profile created/updated for user ID: %', admin_user_id;
