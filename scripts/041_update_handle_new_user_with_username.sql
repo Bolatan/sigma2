@@ -22,7 +22,7 @@ BEGIN
     v_company_id := NULL;
   END;
 
-  v_role := (new.raw_user_meta_data->>'role')::user_role;
+  v_role := COALESCE((new.raw_user_meta_data->>'role')::user_role, 'client'::user_role);
   -- Use the user's ID as a fallback if the username is not provided.
   v_username := COALESCE(new.raw_user_meta_data->>'username', new.id::text);
   v_full_name := new.raw_user_meta_data->>'full_name';
