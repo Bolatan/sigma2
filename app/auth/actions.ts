@@ -6,6 +6,21 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 
 export async function loginWithPassword(identifier, password) {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+
+  if (
+    !supabaseUrl ||
+    supabaseUrl === "https://placeholder.supabase.co" ||
+    !supabaseAnonKey ||
+    supabaseAnonKey === "placeholder"
+  ) {
+    return {
+      success: false,
+      error: "Supabase is not properly configured. Please check your environment variables or connection.",
+    }
+  }
+
   const supabase = await createClient()
 
   try {
@@ -70,7 +85,14 @@ export async function loginWithPassword(identifier, password) {
     const redirectUrl = userRole && roleRedirects[userRole] ? roleRedirects[userRole] : "/client/dashboard"
     return { success: true, redirectUrl }
   } catch (error: unknown) {
-    return { success: false, error: error instanceof Error ? error.message : "An error occurred" }
+    let message = "An error occurred"
+    if (error instanceof Error) {
+      message = error.message
+      if (message.toLowerCase().includes("fetch failed")) {
+        message = "Connection to the authentication server failed. Please check your network and configuration."
+      }
+    }
+    return { success: false, error: message }
   }
 }
 
