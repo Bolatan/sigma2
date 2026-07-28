@@ -6,6 +6,23 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 
 export async function loginWithPassword(identifier, password) {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+
+  if (
+    !supabaseUrl ||
+    !supabaseAnonKey ||
+    supabaseUrl === 'placeholder' ||
+    supabaseUrl.includes('placeholder') ||
+    supabaseAnonKey === 'placeholder' ||
+    supabaseAnonKey.includes('placeholder')
+  ) {
+    return {
+      success: false,
+      error: "Supabase is not configured yet. If this app is hosted on Vercel, please ensure NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY are set in your Vercel environment variables, and then trigger a new deployment for them to take effect."
+    }
+  }
+
   const supabase = await createClient()
 
   try {
@@ -70,7 +87,18 @@ export async function loginWithPassword(identifier, password) {
     const redirectUrl = userRole && roleRedirects[userRole] ? roleRedirects[userRole] : "/client/dashboard"
     return { success: true, redirectUrl }
   } catch (error: unknown) {
-    return { success: false, error: error instanceof Error ? error.message : "An error occurred" }
+    const message = error instanceof Error ? error.message : "An error occurred"
+    if (
+      message.toLowerCase().includes("fetch failed") ||
+      message.toLowerCase().includes("networkerror") ||
+      message.toLowerCase().includes("failed to fetch")
+    ) {
+      return {
+        success: false,
+        error: "Database connection failed (fetch failed). Please verify that the NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY values configured in Vercel are correct and matching your Supabase project settings. If you just updated them, remember to trigger a fresh redeploy in Vercel."
+      }
+    }
+    return { success: false, error: message }
   }
 }
 
