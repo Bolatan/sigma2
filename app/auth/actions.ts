@@ -5,6 +5,30 @@ import { logUserAction } from "@/lib/server/audit-log"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 
+function maskUrl(url: string | undefined): string {
+  if (!url) return "not set";
+  try {
+    const parsed = new URL(url);
+    const hostname = parsed.hostname;
+    const parts = hostname.split('.');
+    if (parts.length > 0) {
+      const subdomain = parts[0];
+      if (subdomain.length > 4) {
+        parts[0] = subdomain.substring(0, 4) + "*******";
+      } else {
+        parts[0] = "*******";
+      }
+    }
+    parsed.hostname = parts.join('.');
+    return parsed.toString();
+  } catch (e) {
+    if (url.length > 10) {
+      return url.substring(0, 4) + "********" + url.substring(url.length - 4);
+    }
+    return "********";
+  }
+}
+
 export async function loginWithPassword(identifier, password) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -93,9 +117,11 @@ export async function loginWithPassword(identifier, password) {
       message.toLowerCase().includes("networkerror") ||
       message.toLowerCase().includes("failed to fetch")
     ) {
+      const maskedUrl = maskUrl(supabaseUrl)
+      const keyLength = supabaseAnonKey ? supabaseAnonKey.length : 0
       return {
         success: false,
-        error: "Database connection failed (fetch failed). Please verify that the NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY values configured in Vercel are correct and matching your Supabase project settings. If you just updated them, remember to trigger a fresh redeploy in Vercel."
+        error: `Database connection failed (fetch failed). Configured URL: ${maskedUrl} (Anon Key Length: ${keyLength}). Important: Next.js inlines NEXT_PUBLIC_ variables during the build phase. If you recently updated your environment variables in Vercel, you must trigger a new deployment (rebuild) in Vercel for these changes to take effect on the site. Please also verify that the environment variables match your Supabase project settings.`
       }
     }
     return { success: false, error: message }
